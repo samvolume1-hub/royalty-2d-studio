@@ -116,3 +116,9 @@ The Pages Functions under `functions/api` preserve the v1.5.1 server contract wi
 Configure these **server-side Cloudflare Pages environment variables**: `GEMINI_API_KEY` and `AI_WORKER_URL`. Never put the Gemini key in a `VITE_*` variable. Keep the existing Worker and its `AI` binding intact. The Worker continues to provide the existing `2d`, `3d`, and `auto` styles and 1–4 variations.
 
 This API layer is a migration prerequisite, not a claim that the v1.5.1 React UI has already been imported or that the full production build has passed. The React source, editor components, and studio workflows still need to be migrated and tested as a separate step.
+
+## Film and Game workspace project backups
+
+The dual-workspace shell keeps Film projects, scenes, Game worlds and levels in browser-local storage. Use **Export workspace backup** in the studio header to save a portable JSON backup. Use **Import workspace backup** to restore it in another browser or after clearing local site data.
+
+Imports are limited to 1 MB and validate the project collections before replacing the current local workspace records. Keep an exported backup before importing another project's data. This planning layer does not yet represent a rendered film or a playable game build.
