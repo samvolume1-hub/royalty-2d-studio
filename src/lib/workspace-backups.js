@@ -12,7 +12,18 @@ function normalizeScenes(value, createId) {
   if (!Array.isArray(value) || value.length > MAX_ITEMS_PER_PROJECT) throw new Error('A film contains invalid or too many scenes.');
   return value.map(scene => {
     if (!isRecord(scene)) throw new Error('A scene entry is invalid.');
-    return { id: cleanText(scene.id, 100) || createId(), name: cleanText(scene.name, 70) || 'Untitled scene', notes: cleanText(scene.notes, 180) };
+    return {
+      id: cleanText(scene.id, 100) || createId(),
+      name: cleanText(scene.name, 70) || 'Untitled scene',
+      location: cleanText(scene.location, 100),
+      characters: cleanText(scene.characters, 160),
+      background: cleanText(scene.background, 140),
+      props: cleanText(scene.props, 140),
+      camera: cleanText(scene.camera, 80),
+      dialogue: cleanText(scene.dialogue, 180),
+      audio: cleanText(scene.audio, 140),
+      notes: cleanText(scene.notes, 180)
+    };
   });
 }
 
