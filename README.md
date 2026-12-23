@@ -102,3 +102,17 @@ $result.style
 ```
 
 The response includes `images` (an array for the studio) and `imageBase64` / `imageDataUrl` for simple single-image tests.
+
+
+## v1.5.1 React foundation migration — API compatibility layer
+
+The Pages Functions under `functions/api` preserve the v1.5.1 server contract without requiring an Express server in Cloudflare Pages:
+
+- `GET /api/health` reports configuration flags without exposing secrets.
+- `POST /api/character/analyze` uses Gemini Prompt Director.
+- `POST /api/character/auto-rig` uses Gemini Vision joint detection.
+- `POST /api/character/generate` proxies to the existing Cloudflare Workers AI image-generation Worker.
+
+Configure these **server-side Cloudflare Pages environment variables**: `GEMINI_API_KEY` and `AI_WORKER_URL`. Never put the Gemini key in a `VITE_*` variable. Keep the existing Worker and its `AI` binding intact. The Worker continues to provide the existing `2d`, `3d`, and `auto` styles and 1–4 variations.
+
+This API layer is a migration prerequisite, not a claim that the v1.5.1 React UI has already been imported or that the full production build has passed. The React source, editor components, and studio workflows still need to be migrated and tested as a separate step.
