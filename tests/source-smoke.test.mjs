@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createWorkspaceBackup, parseWorkspaceBackup } from '../src/lib/workspace-backups.js';
 
 const js = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
@@ -144,4 +145,40 @@ test('Film and Game workspaces support portable, validated project backups', () 
   assert.match(workspaces, /Array\.isArray\(parsed\.worlds\)/);
   assert.match(workspaces, /renderFilms\(\);renderWorlds\(\)/);
   assert.match(workspaces, /royalty-studio-workspace-backup\.json/);
+});
+
+
+test('workspace backup codec round-trips Film and Game projects safely', () => {
+  const original = {
+    films: [{ id: 'film-1', name: 'The Journey', scenes: [{ id: 'scene-1', name: 'Opening', notes: 'A new world' }] }],
+    worlds: [{ id: 'world-1', name: 'Discovery World', levels: [{ id: 'level-1', name: 'The Valley', type: 'Exploration' }] }],
+    selectedFilm: 'film-1',
+    selectedWorld: 'world-1'
+  };
+  const backup = createWorkspaceBackup(original, '2026-12-24T00:00:00.000Z');
+  assert.equal(backup.format, 'royalty-studio-workspaces');
+  assert.equal(backup.version, 2);
+  assert.deepEqual(parseWorkspaceBackup(JSON.parse(JSON.stringify(backup))), original);
+});
+
+test('workspace backup codec rejects malformed and oversized project collections', () => {
+  assert.throws(() => parseWorkspaceBackup({ app: 'Other App', films: [], worlds: [] }), /not a Royalty 2D Studio/);
+  assert.throws(() => parseWorkspaceBackup({ app: 'Royalty 2D Studio', films: [], worlds: 'invalid' }), /missing or exceeds/);
+  assert.throws(() => parseWorkspaceBackup({ format: 'royalty-studio-workspaces', films: Array(201).fill({}), worlds: [] }), /missing or exceeds/);
+  assert.throws(() => parseWorkspaceBackup({ format: 'royalty-studio-workspaces', films: [{ id: 'x', scenes: 'invalid' }], worlds: [] }), /invalid or too many scenes/);
+});
+
+test('workspace backup codec sanitizes labels and recovers missing selections', () => {
+  const restored = parseWorkspaceBackup({
+    format: 'royalty-studio-workspaces',
+    films: [{ id: 'f1', name: 'F'.repeat(100), scenes: [{ name: 'S'.repeat(100) }] }],
+    worlds: [{ id: 'w1', name: 'W', levels: [] }],
+    selectedFilm: 'missing',
+    selectedWorld: 'missing'
+  }, () => 'generated-id');
+  assert.equal(restored.films[0].name.length, 70);
+  assert.equal(restored.films[0].scenes[0].name.length, 70);
+  assert.equal(restored.films[0].scenes[0].id, 'generated-id');
+  assert.equal(restored.selectedFilm, 'f1');
+  assert.equal(restored.selectedWorld, 'w1');
 });
