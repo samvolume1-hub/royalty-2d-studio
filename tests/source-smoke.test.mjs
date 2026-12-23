@@ -142,6 +142,7 @@ test('Film and Game workspaces support portable, validated project backups', () 
   assert.match(backupCodec, /WORKSPACE_BACKUP_VERSION = 2/);
   assert.match(workspaces, /Export workspace backup/);
   assert.match(workspaces, /Import workspace backup/);
+  for (const id of ['scene-location', 'scene-characters', 'scene-background', 'scene-props', 'scene-camera', 'scene-dialogue', 'scene-audio']) assert.ok(workspaces.includes(`id=\"${id}\"`), `missing scene production field: ${id}`);
   assert.match(workspaces, /file\.size>1_000_000/);
   assert.match(workspaces, /await file\.text\(\)/);
   assert.match(workspaces, /Array\.isArray\(parsed\.films\)/);
@@ -153,7 +154,7 @@ test('Film and Game workspaces support portable, validated project backups', () 
 
 test('workspace backup codec round-trips Film and Game projects safely', () => {
   const original = {
-    films: [{ id: 'film-1', name: 'The Journey', scenes: [{ id: 'scene-1', name: 'Opening', notes: 'A new world' }] }],
+    films: [{ id: 'film-1', name: 'The Journey', scenes: [{ id: 'scene-1', name: 'Opening', location: 'Chipata', characters: 'Explorer, guide', background: 'Mountain village', props: 'Map, lantern', camera: 'Wide establishing shot', dialogue: 'We begin here.', audio: 'Orchestral theme', notes: 'A new world' }] }],
     worlds: [{ id: 'world-1', name: 'Discovery World', levels: [{ id: 'level-1', name: 'The Valley', type: 'Exploration' }] }],
     selectedFilm: 'film-1',
     selectedWorld: 'world-1'
