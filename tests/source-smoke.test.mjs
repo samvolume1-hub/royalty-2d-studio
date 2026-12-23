@@ -142,6 +142,9 @@ test('Film and Game workspaces support portable, validated project backups', () 
   assert.match(backupCodec, /WORKSPACE_BACKUP_VERSION = 2/);
   assert.match(workspaces, /Export workspace backup/);
   assert.match(workspaces, /Import workspace backup/);
+  assert.match(workspaces, /Interactive level map/);
+  assert.match(workspaces, /data-map-cell/);
+  for (const tile of ['grass', 'water', 'road', 'building', 'tree', 'mountain']) assert.ok(workspaces.includes(`data-brush=\"${tile}\"`), `missing map brush: ${tile}`);
   for (const id of ['scene-location', 'scene-characters', 'scene-background', 'scene-props', 'scene-camera', 'scene-dialogue', 'scene-audio']) assert.ok(workspaces.includes(`id=\"${id}\"`), `missing scene production field: ${id}`);
   assert.match(workspaces, /file\.size>1_000_000/);
   assert.match(workspaces, /await file\.text\(\)/);
@@ -155,9 +158,10 @@ test('Film and Game workspaces support portable, validated project backups', () 
 test('workspace backup codec round-trips Film and Game projects safely', () => {
   const original = {
     films: [{ id: 'film-1', name: 'The Journey', scenes: [{ id: 'scene-1', name: 'Opening', location: 'Chipata', characters: 'Explorer, guide', background: 'Mountain village', props: 'Map, lantern', camera: 'Wide establishing shot', dialogue: 'We begin here.', audio: 'Orchestral theme', notes: 'A new world' }] }],
-    worlds: [{ id: 'world-1', name: 'Discovery World', levels: [{ id: 'level-1', name: 'The Valley', type: 'Exploration' }] }],
+    worlds: [{ id: 'world-1', name: 'Discovery World', levels: [{ id: 'level-1', name: 'The Valley', type: 'Exploration', map: ['grass', 'water', ...Array(94).fill('grass')] }] }],
     selectedFilm: 'film-1',
-    selectedWorld: 'world-1'
+    selectedWorld: 'world-1',
+    selectedLevel: 'level-1'
   };
   const backup = createWorkspaceBackup(original, '2026-12-24T00:00:00.000Z');
   assert.equal(backup.format, 'royalty-studio-workspaces');
@@ -193,4 +197,32 @@ test('Vite entry point retains the safe front-reference workflow', () => {
   assert.match(staged, /\/api\/character\/generate/);
   assert.match(staged, /styleText/);
   assert.match(staged, /3d/);
+});
+
+
+test('game tilemap editor saves and restores a 12 by 8 map', () => {
+  const codec = parseWorkspaceBackup(createWorkspaceBackup({
+    films: [],
+    worlds: [{ id: 'world-1', name: 'Discovery World', levels: [{ id: 'level-1', name: 'The Valley', type: 'Exploration', map: ['water', ...Array(95).fill('grass')] }] }],
+    selectedWorld: 'world-1',
+    selectedLevel: 'level-1'
+  }));
+  const level = codec.worlds[0].levels[0];
+  assert.equal(level.map.length, 96);
+  assert.equal(level.map[0], 'water');
+  assert.equal(level.map[95], 'grass');
+  assert.equal(codec.selectedLevel, 'level-1');
+});
+
+test('game tilemap backup sanitizes unknown tile types and missing selections', () => {
+  const codec = parseWorkspaceBackup({
+    format: 'royalty-studio-workspaces',
+    films: [],
+    worlds: [{ id: 'world-1', name: 'World', levels: [{ id: 'level-1', name: 'Level', type: 'Exploration', map: ['lava'] }] }],
+    selectedWorld: 'world-1',
+    selectedLevel: 'missing'
+  });
+  assert.equal(codec.worlds[0].levels[0].map.length, 96);
+  assert.equal(codec.worlds[0].levels[0].map[0], 'grass');
+  assert.equal(codec.selectedLevel, 'level-1');
 });
