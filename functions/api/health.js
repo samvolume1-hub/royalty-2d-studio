@@ -1,4 +1,4 @@
-import { json } from "../../_shared/gemini.js";
+import { json } from "../_shared/gemini.js";
 
 export function onRequestGet({ env }) {
   return json({
