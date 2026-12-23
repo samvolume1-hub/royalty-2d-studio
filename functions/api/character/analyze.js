@@ -1,4 +1,4 @@
-import { errorResponse, gemini, json, readJson } from "../../../_shared/gemini.js";
+import { errorResponse, gemini, json, readJson } from "../../_shared/gemini.js";
 
 const SPEC_SCHEMA = {
   type: "object",

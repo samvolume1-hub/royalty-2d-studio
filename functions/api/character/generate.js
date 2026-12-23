@@ -1,4 +1,4 @@
-import { json, readJson } from "../../../_shared/gemini.js";
+import { json, readJson } from "../../_shared/gemini.js";
 
 export async function onRequestPost({ request, env }) {
   const body = await readJson(request);

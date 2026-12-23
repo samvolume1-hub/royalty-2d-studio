@@ -1,4 +1,4 @@
-import { errorResponse, gemini, json, readJson } from "../../../_shared/gemini.js";
+import { errorResponse, gemini, json, readJson } from "../../_shared/gemini.js";
 
 const JOINTS = ["root", "head", "neck", "chest", "pelvis", "lShoulder", "lElbow", "lWrist", "rShoulder", "rElbow", "rWrist", "lHip", "lKnee", "lAnkle", "rHip", "rKnee", "rAnkle"];
 const JOINT_SCHEMA = {
