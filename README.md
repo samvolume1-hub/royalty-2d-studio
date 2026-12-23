@@ -122,3 +122,6 @@ This API layer is a migration prerequisite, not a claim that the v1.5.1 React UI
 The dual-workspace shell keeps Film projects, scenes, Game worlds and levels in browser-local storage. Use **Export workspace backup** in the studio header to save a portable JSON backup. Use **Import workspace backup** to restore it in another browser or after clearing local site data.
 
 Imports are limited to 1 MB and validate the project collections before replacing the current local workspace records. Keep an exported backup before importing another project's data. This planning layer does not yet represent a rendered film or a playable game build.
+
+
+Film scene sheets now capture the scene title, location, characters, background, props, camera direction, dialogue, audio cues and production notes. These are planning records; they do not yet render a multi-layer film or replace the Character Forge animation tools.
