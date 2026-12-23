@@ -135,9 +135,11 @@ test('AI Worker keeps provider credentials server-side and validates prompt and 
 
 
 const workspaces = readFileSync(new URL('../src/workspaces.js', import.meta.url), 'utf8');
+const backupCodec = readFileSync(new URL('../src/lib/workspace-backups.js', import.meta.url), 'utf8');
 
 test('Film and Game workspaces support portable, validated project backups', () => {
-  assert.match(workspaces, /format:'royalty-studio-workspaces',version:2/);
+  assert.match(backupCodec, /WORKSPACE_BACKUP_FORMAT = 'royalty-studio-workspaces'/);
+  assert.match(backupCodec, /WORKSPACE_BACKUP_VERSION = 2/);
   assert.match(workspaces, /Export workspace backup/);
   assert.match(workspaces, /Import workspace backup/);
   assert.match(workspaces, /file\.size>1_000_000/);
