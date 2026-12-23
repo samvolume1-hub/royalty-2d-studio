@@ -125,3 +125,6 @@ Imports are limited to 1 MB and validate the project collections before replacin
 
 
 Film scene sheets now capture the scene title, location, characters, background, props, camera direction, dialogue, audio cues and production notes. These are planning records; they do not yet render a multi-layer film or replace the Character Forge animation tools.
+
+
+The Game Development workspace now includes an interactive 12 × 8 top-down tilemap editor for each level. The first palette includes grass, water, road, building, tree and mountain tiles. Map edits are saved with the level in browser storage and included in workspace backups. This is a 2D level-layout prototype, not yet a playable runtime or game export pipeline.
