@@ -61,4 +61,33 @@ document.getElementById('scene-form').addEventListener('submit',e=>{e.preventDef
 document.getElementById('world-form').addEventListener('submit',e=>{e.preventDefault();const name=document.getElementById('world-name').value.trim();if(!name)return;const w={id:id(),name,levels:[]};data.worlds.push(w);data.selectedWorld=w.id;document.getElementById('world-name').value='';persist();renderWorlds();setStatus('world-status','Game world created and saved in this browser.');});
 document.getElementById('level-form').addEventListener('submit',e=>{e.preventDefault();const w=data.worlds.find(x=>x.id===data.selectedWorld);if(!w){setStatus('level-status','Create or select a game world first.');return;}w.levels.push({id:id(),name:document.getElementById('level-name').value.trim(),type:document.getElementById('level-type').value});document.getElementById('level-form').reset();persist();renderWorlds();setStatus('level-status','Level added to the selected world.');});
 renderFilms();renderWorlds();
-const exportButton=document.createElement('button');exportButton.className='royalty-action';exportButton.textContent='Export workspace plan';exportButton.addEventListener('click',()=>{const blob=new Blob([JSON.stringify({app:'Royalty 2D Studio',version:1,exportedAt:new Date().toISOString(),...data},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='royalty-studio-workspace-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});shell.querySelector('.royalty-head').append(exportButton);
+const exportButton=document.createElement('button');
+exportButton.className='royalty-action';
+exportButton.textContent='Export workspace backup';
+exportButton.addEventListener('click',()=>{
+  const backup={format:'royalty-studio-workspaces',version:2,app:'Royalty 2D Studio',exportedAt:new Date().toISOString(),...data};
+  const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='royalty-studio-workspace-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+const importButton=document.createElement('button');
+importButton.className='royalty-action';
+importButton.textContent='Import workspace backup';
+const importInput=document.createElement('input');
+importInput.type='file';importInput.accept='application/json,.json';importInput.hidden=true;importInput.setAttribute('aria-label','Choose a Royalty Studio workspace backup');
+importButton.addEventListener('click',()=>importInput.click());
+importInput.addEventListener('change',async()=>{
+  const file=importInput.files?.[0];if(!file)return;
+  if(file.size>1_000_000){setStatus('film-status','Backup is too large. Choose a JSON file under 1 MB.');importInput.value='';return;}
+  try{
+    const parsed=JSON.parse(await file.text());
+    if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||!['royalty-studio-workspaces','Royalty 2D Studio'].includes(parsed.format||parsed.app))throw new Error('This is not a Royalty 2D Studio workspace backup.');
+    if(!Array.isArray(parsed.films)||!Array.isArray(parsed.worlds)||parsed.films.length>200||parsed.worlds.length>200)throw new Error('Backup project data is missing or exceeds the supported limits.');
+    const cleanText=(v,max)=>String(v??'').slice(0,max);
+    const films=parsed.films.map(f=>({id:cleanText(f?.id,100)||id(),name:cleanText(f?.name,70)||'Untitled film',scenes:Array.isArray(f?.scenes)?f.scenes.slice(0,500).map(x=>({id:cleanText(x?.id,100)||id(),name:cleanText(x?.name,70)||'Untitled scene',notes:cleanText(x?.notes,180)})):[]}));
+    const worlds=parsed.worlds.map(w=>({id:cleanText(w?.id,100)||id(),name:cleanText(w?.name,70)||'Untitled world',levels:Array.isArray(w?.levels)?w.levels.slice(0,500).map(x=>({id:cleanText(x?.id,100)||id(),name:cleanText(x?.name,70)||'Untitled level',type:cleanText(x?.type,40)||'Exploration'})):[]}));
+    data={films,worlds,selectedFilm:films.some(x=>x.id===parsed.selectedFilm)?parsed.selectedFilm:(films[0]?.id||null),selectedWorld:worlds.some(x=>x.id===parsed.selectedWorld)?parsed.selectedWorld:(worlds[0]?.id||null)};
+    persist();renderFilms();renderWorlds();setStatus('film-status','Workspace backup imported. Your local projects have been restored.');setStatus('world-status','Workspace backup imported.');
+  }catch(error){setStatus('film-status',error instanceof Error?error.message:'Could not import this backup.');}
+  importInput.value='';
+});
+shell.querySelector('.royalty-head').append(exportButton,importButton,importInput);
