@@ -130,3 +130,18 @@ test('AI Worker keeps provider credentials server-side and validates prompt and 
   assert.doesNotMatch(js, /OPENAI_API_KEY/);
   assert.match(worker, /mimeType: "image\/jpeg"/);
 });
+
+
+const workspaces = readFileSync(new URL('../src/workspaces.js', import.meta.url), 'utf8');
+
+test('Film and Game workspaces support portable, validated project backups', () => {
+  assert.match(workspaces, /format:'royalty-studio-workspaces',version:2/);
+  assert.match(workspaces, /Export workspace backup/);
+  assert.match(workspaces, /Import workspace backup/);
+  assert.match(workspaces, /file\.size>1_000_000/);
+  assert.match(workspaces, /await file\.text\(\)/);
+  assert.match(workspaces, /Array\.isArray\(parsed\.films\)/);
+  assert.match(workspaces, /Array\.isArray\(parsed\.worlds\)/);
+  assert.match(workspaces, /renderFilms\(\);renderWorlds\(\)/);
+  assert.match(workspaces, /royalty-studio-workspace-backup\.json/);
+});
