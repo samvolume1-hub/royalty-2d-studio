@@ -2,6 +2,8 @@ export const WORKSPACE_BACKUP_FORMAT = 'royalty-studio-workspaces';
 export const WORKSPACE_BACKUP_VERSION = 2;
 const MAX_PROJECTS = 200;
 const MAX_ITEMS_PER_PROJECT = 500;
+const MAP_SIZE = 96;
+const VALID_TILES = new Set(['grass', 'water', 'road', 'building', 'tree', 'mountain']);
 
 const makeId = () => globalThis.crypto?.randomUUID?.() || `restored-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 const cleanText = (value, max) => String(value ?? '').slice(0, max);
@@ -32,7 +34,8 @@ function normalizeLevels(value, createId) {
   if (!Array.isArray(value) || value.length > MAX_ITEMS_PER_PROJECT) throw new Error('A game world contains invalid or too many levels.');
   return value.map(level => {
     if (!isRecord(level)) throw new Error('A level entry is invalid.');
-    return { id: cleanText(level.id, 100) || createId(), name: cleanText(level.name, 70) || 'Untitled level', type: cleanText(level.type, 40) || 'Exploration' };
+    const map = Array.from({ length: MAP_SIZE }, (_, index) => VALID_TILES.has(level.map?.[index]) ? level.map[index] : 'grass');
+    return { id: cleanText(level.id, 100) || createId(), name: cleanText(level.name, 70) || 'Untitled level', type: cleanText(level.type, 40) || 'Exploration', map };
   });
 }
 
@@ -45,7 +48,8 @@ export function createWorkspaceBackup(data, exportedAt = new Date().toISOString(
     films: Array.isArray(data?.films) ? data.films : [],
     worlds: Array.isArray(data?.worlds) ? data.worlds : [],
     selectedFilm: data?.selectedFilm ?? null,
-    selectedWorld: data?.selectedWorld ?? null
+    selectedWorld: data?.selectedWorld ?? null,
+    selectedLevel: data?.selectedLevel ?? null
   };
 }
 
@@ -64,10 +68,13 @@ export function parseWorkspaceBackup(value, createId = makeId) {
     if (!isRecord(world)) throw new Error('A game world entry is invalid.');
     return { id: cleanText(world.id, 100) || createId(), name: cleanText(world.name, 70) || 'Untitled world', levels: normalizeLevels(world.levels, createId) };
   });
+  const selectedWorld = worlds.some(item => item.id === value.selectedWorld) ? value.selectedWorld : (worlds[0]?.id || null);
+  const activeWorld = worlds.find(item => item.id === selectedWorld);
   return {
     films,
     worlds,
     selectedFilm: films.some(item => item.id === value.selectedFilm) ? value.selectedFilm : (films[0]?.id || null),
-    selectedWorld: worlds.some(item => item.id === value.selectedWorld) ? value.selectedWorld : (worlds[0]?.id || null)
+    selectedWorld,
+    selectedLevel: activeWorld?.levels.some(item => item.id === value.selectedLevel) ? value.selectedLevel : (activeWorld?.levels[0]?.id || null)
   };
 }
