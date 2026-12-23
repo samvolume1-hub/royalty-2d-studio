@@ -1,0 +1,62 @@
+export const WORKSPACE_BACKUP_FORMAT = 'royalty-studio-workspaces';
+export const WORKSPACE_BACKUP_VERSION = 2;
+const MAX_PROJECTS = 200;
+const MAX_ITEMS_PER_PROJECT = 500;
+
+const makeId = () => globalThis.crypto?.randomUUID?.() || `restored-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+const cleanText = (value, max) => String(value ?? '').slice(0, max);
+const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+function normalizeScenes(value, createId) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MAX_ITEMS_PER_PROJECT) throw new Error('A film contains invalid or too many scenes.');
+  return value.map(scene => {
+    if (!isRecord(scene)) throw new Error('A scene entry is invalid.');
+    return { id: cleanText(scene.id, 100) || createId(), name: cleanText(scene.name, 70) || 'Untitled scene', notes: cleanText(scene.notes, 180) };
+  });
+}
+
+function normalizeLevels(value, createId) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MAX_ITEMS_PER_PROJECT) throw new Error('A game world contains invalid or too many levels.');
+  return value.map(level => {
+    if (!isRecord(level)) throw new Error('A level entry is invalid.');
+    return { id: cleanText(level.id, 100) || createId(), name: cleanText(level.name, 70) || 'Untitled level', type: cleanText(level.type, 40) || 'Exploration' };
+  });
+}
+
+export function createWorkspaceBackup(data, exportedAt = new Date().toISOString()) {
+  return {
+    format: WORKSPACE_BACKUP_FORMAT,
+    version: WORKSPACE_BACKUP_VERSION,
+    app: 'Royalty 2D Studio',
+    exportedAt,
+    films: Array.isArray(data?.films) ? data.films : [],
+    worlds: Array.isArray(data?.worlds) ? data.worlds : [],
+    selectedFilm: data?.selectedFilm ?? null,
+    selectedWorld: data?.selectedWorld ?? null
+  };
+}
+
+export function parseWorkspaceBackup(value, createId = makeId) {
+  if (!isRecord(value) || ![WORKSPACE_BACKUP_FORMAT, 'Royalty 2D Studio'].includes(value.format || value.app)) {
+    throw new Error('This is not a Royalty 2D Studio workspace backup.');
+  }
+  if (!Array.isArray(value.films) || !Array.isArray(value.worlds) || value.films.length > MAX_PROJECTS || value.worlds.length > MAX_PROJECTS) {
+    throw new Error('Backup project data is missing or exceeds the supported limits.');
+  }
+  const films = value.films.map(film => {
+    if (!isRecord(film)) throw new Error('A film project entry is invalid.');
+    return { id: cleanText(film.id, 100) || createId(), name: cleanText(film.name, 70) || 'Untitled film', scenes: normalizeScenes(film.scenes, createId) };
+  });
+  const worlds = value.worlds.map(world => {
+    if (!isRecord(world)) throw new Error('A game world entry is invalid.');
+    return { id: cleanText(world.id, 100) || createId(), name: cleanText(world.name, 70) || 'Untitled world', levels: normalizeLevels(world.levels, createId) };
+  });
+  return {
+    films,
+    worlds,
+    selectedFilm: films.some(item => item.id === value.selectedFilm) ? value.selectedFilm : (films[0]?.id || null),
+    selectedWorld: worlds.some(item => item.id === value.selectedWorld) ? value.selectedWorld : (worlds[0]?.id || null)
+  };
+}
