@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createWorkspaceBackup, parseWorkspaceBackup } from '../src/lib/workspace-backups.js';
 
-const js = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+const js = readFileSync(new URL('../standalone.html', import.meta.url), 'utf8');
+const staged = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
 
 test('all required character controls are present', () => {
@@ -181,4 +182,12 @@ test('workspace backup codec sanitizes labels and recovers missing selections', 
   assert.equal(restored.films[0].scenes[0].id, 'generated-id');
   assert.equal(restored.selectedFilm, 'f1');
   assert.equal(restored.selectedWorld, 'w1');
+});
+
+
+test('Vite entry point retains the safe front-reference workflow', () => {
+  for (const id of ['mode', 'brief', 'upload', 'generate', 'approve', 'download']) assert.ok(staged.includes(`id="${id}"`), `missing staged workflow control: ${id}`);
+  assert.match(staged, /\/api\/character\/generate/);
+  assert.match(staged, /styleText/);
+  assert.match(staged, /3d/);
 });
