@@ -1,3 +1,4 @@
+import { createWorkspaceBackup, parseWorkspaceBackup } from './lib/workspace-backups.js';
 /* Royalty 2D Studio — dual-workspace foundation.
    Keeps the existing Character Forge mounted intact (including AI 2D/3D generation).
    Film and Game workspaces share a small local project registry for this first milestone. */
@@ -65,7 +66,7 @@ const exportButton=document.createElement('button');
 exportButton.className='royalty-action';
 exportButton.textContent='Export workspace backup';
 exportButton.addEventListener('click',()=>{
-  const backup={format:'royalty-studio-workspaces',version:2,app:'Royalty 2D Studio',exportedAt:new Date().toISOString(),...data};
+  const backup=createWorkspaceBackup(data);
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='royalty-studio-workspace-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
@@ -82,10 +83,7 @@ importInput.addEventListener('change',async()=>{
     const parsed=JSON.parse(await file.text());
     if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||!['royalty-studio-workspaces','Royalty 2D Studio'].includes(parsed.format||parsed.app))throw new Error('This is not a Royalty 2D Studio workspace backup.');
     if(!Array.isArray(parsed.films)||!Array.isArray(parsed.worlds)||parsed.films.length>200||parsed.worlds.length>200)throw new Error('Backup project data is missing or exceeds the supported limits.');
-    const cleanText=(v,max)=>String(v??'').slice(0,max);
-    const films=parsed.films.map(f=>({id:cleanText(f?.id,100)||id(),name:cleanText(f?.name,70)||'Untitled film',scenes:Array.isArray(f?.scenes)?f.scenes.slice(0,500).map(x=>({id:cleanText(x?.id,100)||id(),name:cleanText(x?.name,70)||'Untitled scene',notes:cleanText(x?.notes,180)})):[]}));
-    const worlds=parsed.worlds.map(w=>({id:cleanText(w?.id,100)||id(),name:cleanText(w?.name,70)||'Untitled world',levels:Array.isArray(w?.levels)?w.levels.slice(0,500).map(x=>({id:cleanText(x?.id,100)||id(),name:cleanText(x?.name,70)||'Untitled level',type:cleanText(x?.type,40)||'Exploration'})):[]}));
-    data={films,worlds,selectedFilm:films.some(x=>x.id===parsed.selectedFilm)?parsed.selectedFilm:(films[0]?.id||null),selectedWorld:worlds.some(x=>x.id===parsed.selectedWorld)?parsed.selectedWorld:(worlds[0]?.id||null)};
+    data=parseWorkspaceBackup(parsed);
     persist();renderFilms();renderWorlds();setStatus('film-status','Workspace backup imported. Your local projects have been restored.');setStatus('world-status','Workspace backup imported.');
   }catch(error){setStatus('film-status',error instanceof Error?error.message:'Could not import this backup.');}
   importInput.value='';
