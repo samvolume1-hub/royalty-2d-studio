@@ -55,3 +55,15 @@ npm run build
 ```
 
 A passing CI build does not replace a live browser test of the deployed Worker and preview application.
+## Preview acceptance checklist
+
+After each preview deployment, verify these flows in a real browser:
+
+1. Open Character & AI Forge; draw and edit a character, switch turnaround views, import a PNG, inspect rig controls, play an animation and export a character asset.
+2. Open the AI image prompt drawer; generate one 2D image and one 3D-style image through the existing Worker, then load an output into the character canvas.
+3. Create a film, add two scenes with different durations, switch the preview scene and export a short WebM animatic.
+4. Create a game world and level; paint a wall of water or mountains, place a treasure, start playtest, move with WASD/arrows, verify collision and collect the treasure.
+5. Export a workspace backup, reload the preview, and import the backup to confirm persistence.
+6. Repeat layout and interaction checks at desktop, tablet and mobile widths.
+
+Keep a portable workspace backup before testing imports. Browser-local projects do not automatically sync between devices.
