@@ -36,14 +36,14 @@ style.textContent+=`
 .royalty-item button{font-weight:850!important}
 #shared-character-library .royalty-item>span:before{content:'◉';display:inline-grid;place-items:center;width:22px;height:22px;margin-right:8px;border-radius:6px;background:#342844;color:#e2c48c;font-size:13px;vertical-align:middle}
 #motion-clip-library .royalty-item>span:before{content:'▶';display:inline-grid;place-items:center;width:22px;height:22px;margin-right:8px;border-radius:6px;background:#342844;color:#e2c48c;font-size:10px;vertical-align:middle}
-@media(max-width:720px){.royalty-nav{display:flex!important;gap:5px!important;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}.royalty-nav button{flex:0 0 auto;width:auto!important}}
+@media(max-width:720px){.royalty-nav{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px!important;overflow:visible!important;flex-wrap:initial!important}.royalty-nav button{width:100%!important;min-width:0;white-space:normal!important;justify-content:center}}
 `;
 const shell = document.createElement('main');
 shell.className = 'royalty-shell';
 shell.innerHTML = `
 <header class="royalty-head"><div class="royalty-brand"><div class="royalty-mark">R</div><div><strong>ROYALTY 2D STUDIO</strong><small>ONE CREATIVE ENGINE · TWO WORLDS</small></div></div><span class="royalty-muted">AI + 2D + 3D · Creative workspace</span></header>
 <nav class="royalty-nav" aria-label="Studio workspaces">
-<button data-view="home" aria-current="page">Studio Home</button><button data-view="film">Film Animation</button><button data-view="game">Game Development</button><button data-view="animation">Animation Engine</button><button data-view="forge">Character & AI Forge</button>
+<button data-view="home" aria-current="page" aria-label="Studio Home" title="Studio Home">⌂ Home</button><button data-view="film" aria-label="Film Animation" title="Film Animation">🎬 Film</button><button data-view="game" aria-label="Game Development" title="Game Development">🎮 Game</button><button data-view="animation" aria-label="Animation Engine" title="Animation Engine">🎞 Motion</button><button data-view="forge" aria-label="Character and AI Forge" title="Character and AI Forge">✦ Forge</button>
 </nav>
 <section class="royalty-pane active" data-pane="home">
 <div class="royalty-hero"><div class="royalty-kicker">CREATE · ANIMATE · BUILD · EXPLORE</div><h1>One studio. Two creative worlds.</h1><p>Build animated films and playable game worlds with shared characters, artwork and creative assets. The existing Character Forge remains available, including its connected AI character generation and 2D/3D image modes.</p></div>
