@@ -81,9 +81,13 @@ production.innerHTML=`
  <div class="royalty-production-bar">
   <strong>ROYALTY 2D STUDIO</strong>
   <input class="project-name" aria-label="Project name" value="Untitled Character Project">
+  <button class="rp-button" data-editor-action="save-project">Save</button>
   <button class="rp-button" data-editor-action="undo">Undo</button>
   <button class="rp-button" data-editor-action="redo">Redo</button>
   <button class="rp-button" data-editor-action="reset">Reset</button>
+  <button class="rp-button" data-editor-action="import-png-top">Import</button>
+  <button class="rp-button" data-editor-action="export-png-top">PNG</button>
+  <button class="rp-button" data-editor-action="export">SVG</button>
   <button class="rp-button active" data-mode="2d" aria-pressed="true">2D Plain</button>
   <button class="rp-button" data-mode="3d" aria-pressed="false" title="2.5D camera preview of the current vector artwork; native 3D mesh editing is a separate engine milestone">3D Plain</button>
   <button class="rp-button" data-expand="main">Expand View</button>
@@ -190,11 +194,11 @@ production.addEventListener('click',event=>{
  if(button.dataset.sideView)selectSideView(button.dataset.sideView);
  if(button.dataset.expand==='main'){
   production.querySelector('.rp-viewport-main').classList.toggle('rp-fullscreen');
-  production.classList.toggle('rp-main-expanded');
+  const expanded=production.classList.toggle('rp-main-expanded');production.style.gridTemplateColumns=expanded?'minmax(0,1fr)':'';
  }
  if(button.dataset.expand==='side'){
   const side=production.querySelector('.rp-viewport-side');side.hidden=!side.hidden;
-  production.classList.toggle('rp-side-hidden',side.hidden);
+  production.classList.toggle('rp-side-hidden',side.hidden);production.style.gridTemplateColumns=side.hidden?'minmax(0,1fr)':'';
  }
 });
 function selectSideView(view){
@@ -269,6 +273,8 @@ function installEditor(){
  doc.addEventListener('click',e=>{if(e.target.closest('button,input,select,textarea'))scheduleSideSync();},true);
  doc.addEventListener('change',scheduleSideSync,true);
  doc.addEventListener('input',scheduleSideSync,true);
+ const projectName=production.querySelector('.project-name'),characterName=doc.querySelector('#character-name');
+ if(projectName&&characterName){projectName.value=characterName.value||projectName.value;projectName.addEventListener('change',()=>{characterName.value=projectName.value;characterName.dispatchEvent(new Event('change',{bubbles:true}));});}
  selectSideView('side');
  return true;
 }
