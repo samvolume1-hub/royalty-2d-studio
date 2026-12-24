@@ -56,3 +56,20 @@ test('secondary dock is collapsed by default and all controls use compact sizing
  assert.match(source,/\.royalty-inner-tabs button\{[^}]*font-size:9px/);
  assert.match(source,/\.canvas-card button,\.royalty-inner-dock button[^}]*min-height:21px/);
 });
+
+
+test('viewport windows can be hidden and reopened from persistent controls',()=>{
+ assert.match(source,/data-window-toggle="main"/);
+ assert.match(source,/data-window-toggle="side"/);
+ assert.match(source,/rp-main-hidden/);
+ assert.match(source,/rp-side-hidden/);
+ assert.match(source,/control\.textContent=hiding\?'Show':'Hide'/);
+});
+
+test('desktop workspace is bounded to the application window with a consistent control scale',()=>{
+ assert.match(source,/height:100dvh!important;min-height:0!important;max-height:100dvh!important/);
+ assert.match(source,/\.royalty-production\{box-sizing:border-box;flex:1 1 auto;min-height:0!important/);
+ assert.match(source,/grid-template-rows:36px minmax\(0,1fr\) auto/);
+ assert.match(source,/\.rp-button\{box-sizing:border-box;font:600 11px\/1\.2 Inter,system-ui,sans-serif!important;min-height:28px/);
+ assert.match(source,/\.rp-dock-panel button,\.rp-dock-panel input,\.rp-dock-panel select\{font:500 12px\/1\.25 Inter,system-ui,sans-serif!important;min-height:30px/);
+});
