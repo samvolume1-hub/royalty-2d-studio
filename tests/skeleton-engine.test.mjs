@@ -49,3 +49,24 @@ test('weighted vertex deformation blends transforms deterministically',()=>{
 test('unweighted vertices remain unchanged',()=>{
  assert.deepEqual(deformWeightedVertices([{x:4,y:7}],[[]],{}),[{x:4,y:7}]);
 });
+
+import {createWorkspaceBackup,parseWorkspaceBackup} from '../src/lib/workspace-backups.js';
+import {upsertSharedCharacterAsset} from '../src/lib/shared-assets.js';
+
+test('rig data stays attached to shared characters and survives project backup restore',()=>{
+ const rig=createHumanoidSkeleton({id:'character-rig',name:'Character Rig'});
+ const asset={id:'character-1',name:'Mira',svg:'<svg xmlns="http://www.w3.org/2000/svg"></svg>',rig};
+ const characters=upsertSharedCharacterAsset([],asset);
+ assert.equal(characters[0].rig.bones.length,16);
+ const backup=createWorkspaceBackup({films:[],worlds:[],characters,animations:[]});
+ const restored=parseWorkspaceBackup(JSON.parse(JSON.stringify(backup)));
+ assert.equal(restored.characters[0].rig.id,'character-rig');
+ assert.equal(restored.characters[0].rig.bones.find(b=>b.id==='head').parent,'neck');
+});
+
+test('shared character updates do not discard an existing rig document',()=>{
+ const rig=createHumanoidSkeleton({id:'preserved-rig'});
+ const first=upsertSharedCharacterAsset([],{id:'character-2',name:'Nova',svg:'<svg></svg>',rig});
+ const next=upsertSharedCharacterAsset(first,{id:'character-2',name:'Nova',svg:'<svg><g/></svg>',style:'comic'});
+ assert.equal(next[0].rig.id,'preserved-rig');
+});
