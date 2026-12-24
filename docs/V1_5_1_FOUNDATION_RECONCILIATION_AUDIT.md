@@ -20,10 +20,20 @@ The existing Cloudflare image-generation Worker is retained. Pages proxies `POST
 
 The 3D generation option currently returns a stylized 3D-looking image, not a native editable 3D mesh. Do not describe it as a mesh exporter.
 
+## Shared character engine
+
+- The standalone Forge publishes its current vector character SVG and design metadata to the parent studio using a same-origin `postMessage` bridge.
+- The studio stores a shared local character library and provides Film and Game assignment actions.
+- Film assignment carries the selected character into the film's existing scenes and newly created scenes.
+- Game assignment stores the selected character on the world and renders its SVG as the playtest player avatar.
+- Workspace backups retain shared character SVG artwork, scene character IDs and game-world character assignments. The backup parser keeps old backups without these fields compatible.
+- This bridge covers current Forge vector artwork. AI-generated image results and imported PNG assets are not yet automatically converted into layered shared assets.
+
 ## Film and Game workspaces
 
 ### Film
 - Local film projects and editable scene sheets.
+- Shared Forge character assignment at film and scene level.
 - Per-scene duration, storyboard preview and previous/next scene controls.
 - WebM export of a timed storyboard animatic.
 - Final multi-layer character compositing, camera animation, audio mixing and finished film rendering remain future milestones.
@@ -31,7 +41,7 @@ The 3D generation option currently returns a stylized 3D-looking image, not a na
 ### Game
 - Local game worlds and 12 × 8 tile maps.
 - Terrain plus treasure, NPC and portal object placement.
-- Playtest board with WASD/arrow movement, solid-terrain collision and treasure collection.
+- Playtest board with WASD/arrow movement, solid-terrain collision, treasure collection and the assigned shared character as the player avatar.
 - Full physics, vehicle systems, combat, enemy AI, quest progression, dialogue, level transitions and packaged builds remain future milestones.
 
 Both workspaces support browser-local autosave and validated portable JSON backups. Browser-local storage is not cloud sync.
