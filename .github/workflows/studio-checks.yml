@@ -6,6 +6,7 @@ on:
       - feat/v151-react-foundation-migration
       - fix/remove-duplicate-animation-entry
       - feat/royalty-command-centre-gui
+      - ui/add-screen-edge-breathing-room
   pull_request:
     branches:
       - main
