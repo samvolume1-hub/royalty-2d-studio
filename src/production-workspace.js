@@ -16,7 +16,7 @@ body{overflow-x:hidden!important}
 .royalty-brand strong{color:#f2f1eb!important;letter-spacing:1.6px!important}
 .royalty-brand small{color:#9da2a4!important}
 .royalty-mark{width:34px!important;height:34px!important;border-radius:8px!important;background:#b99a59!important;color:#171717!important}
-.royalty-production{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:9px;min-height:calc(100dvh - 105px)}
+.royalty-production{display:grid;grid-template-columns:minmax(0,3fr) 6px minmax(220px,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:9px;min-height:calc(100dvh - 105px)}
 .royalty-production-bar{grid-column:1/-1;display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 9px;border:1px solid #383e40;border-radius:8px;background:#202528}
 .royalty-production-bar strong{font-size:11px;letter-spacing:1.3px;color:#e8e8e2}
 .royalty-production-bar .project-name{flex:1;min-width:100px;background:#171c1f;border:1px solid #41494b;border-radius:5px;padding:7px 9px;color:#e6e8e8;font-size:11px}
@@ -25,12 +25,16 @@ body{overflow-x:hidden!important}
 .rp-button[aria-pressed=true],.rp-button.active{background:#454c4f;border-color:#929b9d;color:#fff}
 .rp-viewport{min-width:0;min-height:420px;position:relative;overflow:hidden;border:1px solid #454d4f;border-radius:9px;background:#777d80}
 .rp-viewport-main{grid-column:1;grid-row:2}
-.rp-viewport-side{grid-column:2;grid-row:2;display:flex;flex-direction:column}
+.rp-divider{grid-column:2;grid-row:2;cursor:col-resize;position:relative;touch-action:none;border-radius:5px;background:#3e4649;min-height:100%;outline:none}
+.rp-divider:after{content:'';position:absolute;left:2px;top:45%;height:10%;width:2px;border-radius:3px;background:#aeb6b7}
+.rp-divider:focus-visible{outline:2px solid #c3a467;outline-offset:2px}
+.rp-viewport-side{grid-column:3;grid-row:2;display:flex;flex-direction:column}
 .royalty-production.rp-side-hidden{grid-template-columns:minmax(0,1fr)}
 .royalty-production.rp-side-hidden .rp-viewport-main{grid-column:1/-1}
+.royalty-production.rp-side-hidden .rp-divider{display:none!important}
 .royalty-production.rp-main-expanded{grid-template-columns:minmax(0,1fr)}
 .royalty-production.rp-main-expanded .rp-viewport-main{grid-column:1/-1}
-.royalty-production.rp-main-expanded .rp-viewport-side{display:none!important}
+.royalty-production.rp-main-expanded .rp-viewport-side,.royalty-production.rp-main-expanded .rp-divider{display:none!important}
 .rp-viewport-label{position:absolute;z-index:3;left:12px;top:10px;padding:5px 7px;background:#252a2cbb;color:#e4e7e7;border:1px solid #aeb5b644;border-radius:4px;font-size:9px;letter-spacing:1px;pointer-events:none}
 .rp-frame{width:100%;height:100%;min-height:420px;border:0;display:block;background:#777d80}
 .rp-side-controls{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:7px;background:#252b2e;border-bottom:1px solid #4a5153}
@@ -85,6 +89,7 @@ production.innerHTML=`
   <button class="rp-button" data-expand="main">Expand View</button>
  </div>
  <section class="rp-viewport rp-viewport-main"><span class="rp-viewport-label">MAIN VIEWPORT · CAMERA · GRID</span><div class="rp-main-host"></div></section>
+ <div class="rp-divider" role="separator" aria-orientation="vertical" aria-label="Resize main and secondary viewports" tabindex="0"></div>
  <section class="rp-viewport rp-viewport-side">
   <div class="rp-side-controls"><span>ORTHOGRAPHIC VIEW</span><div><button class="rp-button active" data-side-view="side" aria-pressed="true">SIDE</button><button class="rp-button" data-side-view="back" aria-pressed="false">BACK</button><button class="rp-button" data-side-view="top" aria-pressed="false">TOP</button></div><button class="rp-button" data-expand="side" title="Hide secondary viewport">×</button></div>
   <div class="rp-side-stage"><div class="empty">Loading synchronized view…</div></div>
@@ -263,6 +268,7 @@ function installEditor(){
  if(canvas){canvasObserver=new MutationObserver(()=>{if(!syncing)scheduleSideSync();});canvasObserver.observe(canvas,{childList:true,subtree:true,attributes:true});}
  doc.addEventListener('click',e=>{if(e.target.closest('button,input,select,textarea'))scheduleSideSync();},true);
  doc.addEventListener('change',scheduleSideSync,true);
+ doc.addEventListener('input',scheduleSideSync,true);
  selectSideView('side');
  return true;
 }
@@ -270,3 +276,12 @@ frame.addEventListener('load',()=>{let attempts=0;const timer=setInterval(()=>{a
 if(frame.contentDocument?.readyState==='complete')installEditor();
 activateDock('animation');
 selectSideView('side');
+
+const divider=production.querySelector('.rp-divider');
+let resizing=false;
+divider.addEventListener('pointerdown',event=>{if(production.classList.contains('rp-main-expanded')||production.classList.contains('rp-side-hidden'))return;resizing=true;divider.setPointerCapture?.(event.pointerId);event.preventDefault();});
+divider.addEventListener('pointermove',event=>{if(!resizing)return;const rect=production.getBoundingClientRect(),left=Math.max(320,Math.min(rect.width-230,event.clientX-rect.left));production.style.gridTemplateColumns=left+'px 6px minmax(200px,1fr)';});
+const stopResize=()=>{resizing=false;};
+divider.addEventListener('pointerup',stopResize);divider.addEventListener('pointercancel',stopResize);
+divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();const rect=production.getBoundingClientRect(),current=parseFloat(getComputedStyle(production).gridTemplateColumns.split(' ')[0])||rect.width*.75,next=Math.max(320,Math.min(rect.width-230,current+(event.key==='ArrowRight'?24:-24)));production.style.gridTemplateColumns=next+'px 6px minmax(200px,1fr)';});
+
