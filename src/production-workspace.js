@@ -1,3 +1,4 @@
+import { createSceneStage } from './lib/scene-stage.js';
 /* Royalty 2D Studio — unified production workspace.
    Consolidates the existing creative tools into one viewport-led environment.
    Existing editor and workspace DOM is moved, not recreated, so its event handlers and project state remain live. */
@@ -257,8 +258,9 @@ function renderAssets(){
   const meta=document.createElement('small');meta.textContent=item.category+' · v'+(item.version||'1.0.0')+' · '+(item.tested?'Tested':'Not tested')+' · '+(item.approved?'Approved':'Draft')+' · '+(item.provenance||'Unknown source')+' · '+(item.license||'Licence not recorded');
   const approve=document.createElement('button');approve.className='rp-button';approve.textContent=item.approved?'Revoke approval':'Approve';approve.disabled=!item.tested&&!item.approved;approve.title=approve.disabled?'Mark this asset as tested before approval.':'';approve.onclick=()=>{if(!item.tested){assetStatus.textContent='Test this asset before approving it for reuse.';return;}item.approved=!item.approved;saveAssets();};
   const download=document.createElement('button');download.className='rp-button';download.textContent='Download';download.onclick=()=>{const a=document.createElement('a');a.href=item.data;a.download=item.filename||'royalty-asset';a.click();};
+  const addToScene=document.createElement('button');addToScene.className='rp-button';addToScene.textContent='Add to Scene';addToScene.disabled=item.format==='audio';addToScene.title=item.format==='audio'?'Audio assets cannot be placed as visual scene objects.':'Place this 2D asset in the scene with independent X/Y/Z depth.';addToScene.onclick=()=>{const scene=frame.contentWindow?.royaltySceneStage;const result=scene?.addObject({id:'asset-'+item.id,name:item.name,src:item.data});assetStatus.textContent=result?.ok?'Added '+item.name+' to the scene. Adjust its X/Y/Z position in Scene Stage.':(result?.reason||'Open the editor before adding scene objects.');};
   const remove=document.createElement('button');remove.className='rp-button';remove.textContent='Remove';remove.onclick=()=>{assets=assets.filter(x=>x.id!==item.id);saveAssets();};
-  card.append(preview,title,meta,approve,download,remove);assetList.append(card);
+  card.append(preview,title,meta,approve,download,addToScene,remove);assetList.append(card);
  }
 }
 function saveAssets(){try{localStorage.setItem(assetKey,JSON.stringify(assets));renderAssets();}catch{assetStatus.textContent='Library storage is full. Remove large assets or export files individually.';}}
@@ -300,6 +302,7 @@ production.addEventListener('click',event=>{
   production.classList.toggle('rp-mode-3d',is3d);production.classList.toggle('rp-mode-2d',!is3d);
   const doc=frame.contentDocument,stage=doc?.querySelector('.stage'),svg=doc?.querySelector('#canvas');
   if(stage){stage.classList.toggle('rp-mode-3d',is3d);stage.classList.toggle('rp-mode-2d',!is3d);}
+  doc?.defaultView?.royaltySceneStage?.setMode(button.dataset.mode);
   if(svg){svg.style.transform='none';svg.style.transformOrigin='center center';}
   production.querySelectorAll('.rp-camera-views button').forEach(control=>control.disabled=!is3d);
   production.dataset.cameraView=is3d?'front':'2d';
@@ -338,6 +341,7 @@ function selectSideView(view){
  const cube=production.querySelector('.rp-viewport-side .rp-orientation-cube');
  if(cube){cube.classList.remove('rp-cube-front','rp-cube-side','rp-cube-back','rp-cube-left','rp-cube-top','rp-cube-bottom');cube.classList.add('rp-cube-'+view);cube.dataset.orientation=view;}
  production.classList.remove('rp-camera-front','rp-camera-side','rp-camera-back','rp-camera-left','rp-camera-top','rp-camera-bottom');production.classList.add('rp-camera-'+view);
+ frame.contentWindow?.royaltySceneStage?.setCamera(view);
  const stage=production.querySelector('.rp-side-stage');if(!stage)return;
  const cubeInStage=stage.querySelector('.rp-orientation-cube');stage.replaceChildren();
  const message=document.createElement('div');message.className='empty';
@@ -354,19 +358,6 @@ function installEditor(){
  if(!appShell||!workspace||!canvasCard)return false;
  doc.documentElement.dataset.royaltyUnified='yes';
  const dock=doc.createElement('section');dock.className='royalty-inner-dock';dock.innerHTML='<div class="royalty-inner-tabs"><button data-inner="tools">Tools</button><button data-inner="brief">Character</button><button data-inner="ai">AI Forge</button><button data-inner="rig">Rig</button><button data-inner="motion">Motion</button><button data-inner="sheet">Assets</button></div><div class="royalty-inner-panels"><div data-inner-panel="tools"></div><div data-inner-panel="brief" hidden></div><div data-inner-panel="ai" hidden></div><div data-inner-panel="rig" hidden></div><div data-inner-panel="motion" hidden></div><div data-inner-panel="sheet" hidden></div></div>';
- const viewport3dStyle=doc.createElement('style');viewport3dStyle.id='rp-3d-workspace-grid';viewport3dStyle.textContent=`
-  .stage{position:relative!important;isolation:isolate!important;overflow:hidden!important}
-  .stage.rp-mode-3d::before{content:'';position:absolute;z-index:0;left:-12%;top:42%;width:124%;height:100%;pointer-events:none;transform:perspective(680px) rotateX(59deg);transform-origin:top center;background-image:linear-gradient(#c6d0d866 1px,transparent 1px),linear-gradient(90deg,#c6d0d866 1px,transparent 1px);background-size:34px 34px;border-top:1px solid #c3a467aa;box-shadow:0 -12px 28px #171a1d22}
-  .stage.rp-mode-3d::after{content:'';position:absolute;z-index:0;left:50%;top:56%;width:34%;height:2px;pointer-events:none;background:#e35e57;transform-origin:left center}
-  .stage.rp-mode-3d.rp-camera-left::before{transform:perspective(680px) rotateX(59deg) rotateZ(90deg)}
-  .stage.rp-mode-3d.rp-camera-back::before{transform:perspective(680px) rotateX(59deg) rotateZ(180deg)}
-  .stage.rp-mode-3d.rp-camera-side::before{transform:perspective(680px) rotateX(59deg) rotateZ(-90deg)}
-  .stage.rp-mode-3d.rp-camera-top::before{top:0;height:100%;transform:none;background-size:28px 28px}
-  .stage.rp-mode-3d.rp-camera-bottom::before{top:0;height:100%;transform:perspective(680px) rotateX(180deg)}
-  .stage.rp-mode-3d #canvas{position:relative;z-index:1}
-  .stage.rp-mode-2d::before,.stage.rp-mode-2d::after{content:none!important}
- `;
- doc.head.append(viewport3dStyle);
  const innerStyle=doc.createElement('style');innerStyle.textContent=`
  html,body,#app{background:#777d80!important;color:#e7e9e9!important;max-width:none!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important}
  .app-shell{display:flex!important;flex-direction:column!important;gap:0!important;height:100%!important;min-height:0!important}
@@ -413,6 +404,7 @@ function installEditor(){
  setInner('tools');
  const canvas=doc.querySelector('#canvas');
  if(canvas){canvas.replaceChildren();canvas.setAttribute('aria-label','Empty production canvas');const rig=doc.querySelector('#rig-overlay');if(rig)rig.replaceChildren();const ref=doc.querySelector('#imported-png-reference');if(ref){ref.removeAttribute('src');ref.hidden=true;}const deform=doc.querySelector('#rig-deform-preview');if(deform)deform.hidden=true;canvasObserver=new MutationObserver(()=>{if(!syncing)scheduleSideSync();});canvasObserver.observe(canvas,{childList:true,subtree:true,attributes:true});}
+ const sceneStage=createSceneStage(doc,{stage:doc.querySelector('.stage'),storageKey:'royalty-2d-scene-stage-v1'});doc.defaultView.royaltySceneStage=sceneStage;
  doc.addEventListener('click',e=>{if(e.target.closest('button,input,select,textarea'))scheduleSideSync();},true);
  doc.addEventListener('change',scheduleSideSync,true);
  doc.addEventListener('input',scheduleSideSync,true);
