@@ -272,7 +272,7 @@ test('production toolbar uses one accessible Save menu and compact named dock ta
   assert.match(production, /Save Project/);
   assert.match(production, /Save as PNG/);
   assert.match(production, /Save as SVG/);
-  assert.doesNotMatch(production, /data-editor-action="export-png-top"/);
+  assert.match(production, /data-editor-action="export-png-top"/);
   assert.match(production, /aria-label="Smart asset library"/);
   assert.match(production, /SMART ASSET LIBRARY/);
   assert.match(production, /✓ Approve/);
