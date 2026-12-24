@@ -1,0 +1,414 @@
+/* Royalty 2D Studio — unified production workspace.
+   Consolidates the existing creative tools into one viewport-led environment.
+   Existing editor and workspace DOM is moved, not recreated, so its event handlers and project state remain live. */
+const shell=document.querySelector('.royalty-shell');
+if(!shell) throw new Error('Production workspace could not find the studio shell.');
+const forge=shell.querySelector('[data-pane="forge"]');
+const frame=forge?.querySelector('iframe');
+if(!frame) throw new Error('Character editor frame is missing.');
+
+const style=document.createElement('style');
+style.textContent=`
+html,body,#app{margin:0!important;min-height:100%!important;background:#171a1d!important;color:#e6e8e8!important}
+body{overflow-x:hidden!important}
+.royalty-shell{max-width:none!important;width:100%!important;margin:0!important;padding:12px clamp(12px,1.8vw,28px) 24px!important;color:#e6e8e8!important;background:#171a1d!important}
+.royalty-head{display:flex!important;align-items:center!important;min-height:46px;margin:0 0 10px!important;padding:0 2px!important}
+.royalty-brand strong{color:#f2f1eb!important;letter-spacing:1.6px!important}
+.royalty-brand small{color:#9da2a4!important}
+.royalty-mark{width:34px!important;height:34px!important;border-radius:8px!important;background:#b99a59!important;color:#171717!important}
+.royalty-production{display:grid;grid-template-columns:minmax(0,3fr) 6px minmax(220px,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:7px;height:calc(100dvh - 105px);min-height:520px}
+.royalty-production-bar{grid-column:1/-1;display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 9px;border:1px solid #383e40;border-radius:8px;background:#202528}
+.royalty-production-bar strong{font-size:11px;letter-spacing:1.3px;color:#e8e8e2}
+.royalty-production-bar .project-name{flex:1;min-width:100px;background:#171c1f;border:1px solid #41494b;border-radius:5px;padding:7px 9px;color:#e6e8e8;font-size:11px}
+.royalty-production button{font:600 9px/1.15 inherit;cursor:pointer;min-height:24px}
+.royalty-production-bar button{padding:4px 7px!important;min-height:25px!important}
+.royalty-production-bar .project-name{padding:4px 7px!important;min-height:25px!important}
+.royalty-production-bar{gap:5px;min-height:32px;padding:4px 7px}
+.rp-button{border:1px solid #4b5355;background:#2a3033;color:#dce0df;border-radius:4px;padding:4px 7px;font-size:9px;line-height:1.1;min-height:23px}
+.rp-button[aria-pressed=true],.rp-button.active{background:#454c4f;border-color:#929b9d;color:#fff}
+.rp-viewport{min-width:0;min-height:0;height:100%;position:relative;overflow:hidden;border:1px solid #454d4f;border-radius:9px;background:#777d80}
+.rp-viewport-main{grid-column:1;grid-row:2;min-height:0;height:100%}
+.rp-main-host{position:absolute;inset:0;overflow:hidden}
+.rp-divider{grid-column:2;grid-row:2;cursor:col-resize;position:relative;touch-action:none;border-radius:5px;background:#3e4649;min-height:100%;outline:none}
+.rp-divider:after{content:'';position:absolute;left:2px;top:45%;height:10%;width:2px;border-radius:3px;background:#aeb6b7}
+.rp-divider:focus-visible{outline:2px solid #c3a467;outline-offset:2px}
+.rp-viewport-side{grid-column:3;grid-row:2;display:flex;flex-direction:column;min-height:0}
+.royalty-production.rp-side-hidden{grid-template-columns:minmax(0,1fr)}
+.royalty-production.rp-side-hidden .rp-viewport-main{grid-column:1/-1}
+.royalty-production.rp-side-hidden .rp-divider{display:none!important}
+.royalty-production.rp-main-expanded{grid-template-columns:minmax(0,1fr)}
+.royalty-production.rp-main-expanded .rp-viewport-main{grid-column:1/-1}
+.royalty-production.rp-main-expanded .rp-viewport-side,.royalty-production.rp-main-expanded .rp-divider{display:none!important}
+.rp-viewport-label{position:absolute;z-index:3;left:12px;top:10px;padding:5px 7px;background:#252a2cbb;color:#e4e7e7;border:1px solid #aeb5b644;border-radius:4px;font-size:9px;letter-spacing:1px;pointer-events:none}
+.rp-frame{position:absolute;inset:0;width:100%;height:100%;min-height:0;border:0;display:block;background:#777d80}
+.rp-side-controls{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:7px;background:#252b2e;border-bottom:1px solid #4a5153}
+.rp-side-controls span{font-size:9px;color:#d5d9d9;letter-spacing:1px}
+.rp-side-controls .rp-button{padding:3px 6px;min-height:21px}
+.rp-side-stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;background-color:#777d80;background-image:linear-gradient(#a8adaf35 1px,transparent 1px),linear-gradient(90deg,#a8adaf35 1px,transparent 1px);background-size:28px 28px}
+.rp-side-stage svg{width:90%;height:90%;max-height:100%;overflow:visible}
+.rp-side-stage .empty{font-size:11px;color:#e2e5e5}
+.rp-dock{grid-column:1/-1;min-width:0;border:1px solid #3c4446;border-radius:6px;background:#202629;overflow:hidden;max-height:30vh}
+.rp-dock.rp-collapsed{max-height:38px}
+.rp-dock.rp-collapsed .rp-dock-panel{display:none!important}
+.rp-dock-tabs{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:4px;border-bottom:1px solid #3d4547;background:#252c2f}
+.rp-dock-tabs .rp-button{min-width:0;padding:4px 7px;min-height:23px}
+.rp-dock-panel{padding:7px;max-height:22vh;overflow:auto;font-size:11px}
+.rp-dock-panel[hidden]{display:none!important}
+.rp-dock-panel>.royalty-pane{display:block!important}
+.rp-dock-panel .royalty-hero{margin:0 0 10px;padding:12px 15px;background:#292f32;border:1px solid #454d4f;border-radius:6px}
+.rp-dock-panel .royalty-hero h1{font-size:15px;margin:4px 0}
+.rp-dock-panel .royalty-hero p,.rp-dock-panel .royalty-card p{color:#b6bdbf}
+.rp-dock-panel .royalty-card{background:#282f32;border-color:#485154;border-radius:6px;padding:8px}
+.rp-dock-panel button,.rp-dock-panel input,.rp-dock-panel select{font-size:10px!important;padding:4px 7px!important;min-height:23px}
+.rp-dock-panel .royalty-item,.rp-dock-panel .royalty-step{background:#202629;border-color:#414a4d}
+.rp-dock-panel .royalty-action{background:#333b3e;border-color:#5b6568;color:#e5e8e8;border-radius:5px}
+.rp-dock-panel .royalty-action.primary{background:#c3a467;border-color:#d6bd8e;color:#191919}
+.rp-dock-panel .royalty-form input,.rp-dock-panel .royalty-form select{background:#171c1f;border-color:#4a5355;color:#edf0ef}
+.rp-dock-panel .royalty-kicker,.rp-dock-panel .royalty-status{color:#d3bc8a}
+.rp-assets{display:grid;grid-template-columns:minmax(180px,260px) 1fr;gap:12px}
+.rp-assets form{display:grid;gap:8px;align-content:start}
+.rp-assets input,.rp-assets select{width:100%;padding:8px;background:#171c1f;color:#e7e9e9;border:1px solid #4b5557;border-radius:5px}
+.rp-assets-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.rp-asset-card{padding:9px;border:1px solid #465053;border-radius:6px;background:#252c2f;min-width:0}
+.rp-asset-card img{width:100%;height:90px;object-fit:contain;background:#777d80;border-radius:4px}
+.rp-asset-card b,.rp-asset-card small{display:block;overflow-wrap:anywhere}
+.rp-asset-card small{color:#aeb7b8;margin:4px 0 8px}
+.rp-asset-card button{margin:2px 4px 0 0}
+.rp-dock-status{font-size:10px;color:#cbb987;margin-top:7px;min-height:14px}
+.royalty-nav,.royalty-pane[data-pane="home"],.royalty-pane[data-pane="forge"]{display:none!important}
+@media(max-width:900px){.royalty-production{grid-template-columns:minmax(0,1fr) minmax(190px,.38fr);height:calc(100dvh - 100px);min-height:480px}.rp-viewport{min-height:0}.rp-frame{min-height:0}}
+@media(max-width:680px){.royalty-shell{padding:8px!important}.royalty-production{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 190px auto;gap:6px;height:auto;min-height:calc(100dvh - 85px)}.rp-viewport-main{grid-column:1;grid-row:2;min-height:52vh}.rp-viewport-side{grid-column:1;grid-row:3;min-height:190px}.rp-frame{min-height:0}.rp-viewport{min-height:0}.rp-dock{grid-column:1;grid-row:4;max-height:32vh}.rp-dock-panel{max-height:22vh}.rp-assets{grid-template-columns:1fr}.royalty-production-bar{flex-wrap:wrap}.royalty-production-bar .project-name{flex:1 1 100%;order:2}}
+@media(prefers-reduced-motion:reduce){.royalty-production *{transition:none!important;animation:none!important}}
+/* Desktop application frame: keep every workspace region inside the available window. */
+html,body{height:100%;overflow:hidden!important}
+#app{height:100dvh;min-height:0!important;overflow:hidden!important}
+.royalty-shell{box-sizing:border-box!important;height:100dvh!important;min-height:0!important;max-height:100dvh!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;padding:12px clamp(20px,2.4vw,36px) 18px!important}
+.royalty-head{flex:0 0 44px!important;min-height:44px!important;margin:0 0 8px!important}
+.royalty-production{box-sizing:border-box;flex:1 1 auto;min-height:0!important;height:auto!important;max-height:calc(100dvh - 76px)!important;grid-template-rows:36px minmax(0,1fr) auto;overflow:hidden}
+.rp-viewport{height:auto!important;min-height:0!important}
+.rp-dock{max-height:min(28vh,220px);min-height:36px;flex:0 0 auto}
+.rp-dock.rp-collapsed{height:36px;max-height:36px}
+.rp-dock-panel{max-height:min(22vh,170px);overscroll-behavior:contain}
+.rp-dock-tabs{min-height:34px;box-sizing:border-box;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.rp-dock-tabs .rp-button{white-space:nowrap;flex:0 0 auto}
+.rp-window-tools{position:absolute;z-index:5;top:7px;right:8px;display:flex;gap:4px}
+.rp-window-tools .rp-button{min-width:27px;padding:3px 7px}
+.rp-viewport-main>.rp-window-tools{top:7px;right:8px}
+.rp-viewport-side>.rp-side-controls{padding:5px 7px;min-height:32px;box-sizing:border-box}
+.rp-window-toggle[aria-pressed=true]{border-color:#c3a467;color:#f1dfb8}
+.rp-viewport[hidden]{display:none!important}
+.royalty-production.rp-main-hidden{grid-template-columns:minmax(0,1fr)}
+.royalty-production.rp-main-hidden .rp-viewport-main,.royalty-production.rp-main-hidden .rp-divider{display:none!important}
+.royalty-production.rp-main-hidden .rp-viewport-side{grid-column:1/-1}
+.royalty-production.rp-side-hidden .rp-viewport-main{grid-column:1/-1}
+.royalty-production.rp-main-expanded .rp-viewport-main{grid-column:1/-1}
+.royalty-production-bar .rp-button,.rp-side-controls .rp-button,.rp-dock-tabs .rp-button{font:600 11px/1.2 Inter,system-ui,sans-serif!important;min-height:28px!important;padding:5px 9px!important;letter-spacing:.1px}
+.rp-button{box-sizing:border-box;font:600 11px/1.2 Inter,system-ui,sans-serif!important;min-height:28px;padding:5px 9px;letter-spacing:.1px}
+.rp-viewport-label{font-size:10px;line-height:1.2;padding:5px 8px}
+.rp-dock-panel,.rp-dock-panel *{font-size:12px}
+.rp-dock-panel h1{font-size:19px!important}.rp-dock-panel h2{font-size:16px!important}.rp-dock-panel h3{font-size:14px!important}
+.rp-dock-panel button,.rp-dock-panel input,.rp-dock-panel select{font:500 12px/1.25 Inter,system-ui,sans-serif!important;min-height:30px!important;padding:6px 9px!important}
+.rp-dock-panel label{font-size:12px;line-height:1.35}
+.rp-asset-card{font-size:12px}.rp-asset-card b{font-size:13px}.rp-asset-card small{font-size:11px}
+@media(max-width:900px) and (min-width:681px){
+ .royalty-shell{padding:10px 16px 14px!important}
+ .royalty-production{max-height:calc(100dvh - 72px)!important;grid-template-rows:36px minmax(0,1fr) auto}
+ .rp-dock{max-height:24vh}.rp-dock-panel{max-height:18vh}
+}
+@media(max-width:680px){
+ html,body,#app{height:auto!important;min-height:100%!important;overflow:auto!important}
+ .royalty-shell{height:auto!important;min-height:100dvh!important;max-height:none!important;overflow:visible!important;padding:10px!important}
+ .royalty-head{flex-basis:auto!important}
+ .royalty-production{flex:0 0 auto;max-height:none!important;height:auto!important;min-height:calc(100dvh - 75px)!important;overflow:visible;grid-template-rows:auto minmax(340px,58vh) minmax(150px,24vh) auto}
+ .rp-viewport-main{grid-column:1;grid-row:2;min-height:340px!important}
+ .rp-viewport-side{grid-column:1;grid-row:3;min-height:150px!important}
+ .rp-dock{grid-column:1;grid-row:4;max-height:38vh}
+ .rp-dock-panel{max-height:30vh}
+ .rp-dock-tabs{flex-wrap:nowrap}
+ .rp-window-tools{top:5px;right:5px}
+}
+
+/* Premium desktop fit + consistent control scale (final cascade overrides earlier exploratory sizing). */
+@media(min-width:681px){
+ html,body,#app{width:100%;height:100dvh;max-height:100dvh;overflow:hidden!important}
+ .royalty-shell{width:100%!important;height:100dvh!important;max-height:100dvh!important;min-height:0!important;box-sizing:border-box!important;overflow:hidden!important;padding:14px clamp(20px,2.2vw,34px) 18px!important;gap:0!important}
+ .royalty-head{flex:0 0 46px!important;height:46px!important;min-height:46px!important;margin:0 0 8px!important}
+ .royalty-production{flex:1 1 0!important;height:auto!important;min-height:0!important;max-height:none!important;box-sizing:border-box!important;overflow:hidden!important;grid-template-rows:auto minmax(0,1fr) auto!important;gap:8px!important}
+ .royalty-production-bar{display:flex!important;flex-wrap:wrap!important;align-content:center!important;gap:6px!important;min-height:38px!important;max-height:76px!important;box-sizing:border-box!important;padding:5px 8px!important;overflow:hidden!important}
+ .royalty-production-bar strong{font:700 12px/1.2 Inter,system-ui,sans-serif!important;letter-spacing:1px!important;white-space:nowrap}
+ .royalty-production-bar .project-name{flex:1 1 150px!important;min-width:120px!important;max-width:260px!important;font:500 12px/1.25 Inter,system-ui,sans-serif!important;min-height:32px!important;padding:6px 9px!important;box-sizing:border-box!important}
+ .rp-button,.royalty-production-bar .rp-button,.rp-side-controls .rp-button,.rp-dock-tabs .rp-button{box-sizing:border-box!important;font:600 12px/1.2 Inter,system-ui,sans-serif!important;min-height:32px!important;padding:6px 10px!important;white-space:nowrap!important}
+ .rp-viewport{min-height:0!important;height:auto!important;overflow:hidden!important}
+ .rp-viewport-main,.rp-viewport-side{min-height:0!important}
+ .rp-dock{min-height:38px!important;max-height:min(25vh,210px)!important;box-sizing:border-box!important;overflow:hidden!important}
+ .rp-dock.rp-collapsed{height:38px!important;max-height:38px!important}
+ .rp-dock-tabs{box-sizing:border-box!important;min-height:38px!important;max-height:38px!important;display:flex!important;align-items:center!important;gap:5px!important;padding:4px 6px!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important}
+ .rp-dock-panel{box-sizing:border-box!important;max-height:min(20vh,165px)!important;overflow:auto!important;padding:10px!important;font:400 13px/1.4 Inter,system-ui,sans-serif!important}
+ .rp-dock-panel *{line-height:1.35}
+ .rp-dock-panel h1{font-size:20px!important}.rp-dock-panel h2{font-size:17px!important}.rp-dock-panel h3{font-size:15px!important}
+ .rp-dock-panel button,.rp-dock-panel input,.rp-dock-panel select,.rp-dock-panel textarea{box-sizing:border-box!important;font:500 12px/1.25 Inter,system-ui,sans-serif!important;min-height:32px!important;padding:6px 9px!important}
+ .rp-dock-panel label{font-size:13px!important;line-height:1.4!important}
+ .rp-viewport-label{font:600 11px/1.2 Inter,system-ui,sans-serif!important;padding:6px 9px!important}
+ .rp-side-controls{min-height:38px!important;padding:5px 8px!important;gap:6px!important}
+ .rp-side-controls span{font:600 11px/1.2 Inter,system-ui,sans-serif!important}
+ .rp-assets{gap:14px!important;grid-template-columns:minmax(210px,290px) minmax(0,1fr)!important}
+ .rp-asset-card b{font-size:14px!important}.rp-asset-card small{font-size:12px!important;line-height:1.4!important}
+}
+@media(min-width:681px) and (max-height:700px){
+ .royalty-shell{padding-top:9px!important;padding-bottom:10px!important}
+ .royalty-head{flex-basis:38px!important;height:38px!important;min-height:38px!important;margin-bottom:5px!important}
+ .royalty-production-bar{min-height:34px!important;max-height:62px!important}
+ .rp-dock{max-height:min(22vh,150px)!important}
+ .rp-dock-panel{max-height:min(17vh,110px)!important;padding:7px!important}
+}
+
+
+/* Viewport camera system: clean perspective floor and independent XYZ axes. */
+.rp-camera-control{display:inline-flex!important;align-items:center;justify-content:center;gap:5px}.rp-camera-control svg{width:17px;height:17px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.rp-3d-guides{position:absolute;inset:0;z-index:2;pointer-events:none;display:none;overflow:hidden}.rp-mode-3d .rp-3d-guides{display:block!important}.rp-mode-2d .rp-3d-guides{display:none!important}
+.rp-3d-floor{position:absolute;left:-5%;top:43%;width:110%;height:100%;transform:perspective(700px) rotateX(58deg);transform-origin:top center;background-image:linear-gradient(#b9c6d066 1px,transparent 1px),linear-gradient(90deg,#b9c6d066 1px,transparent 1px);background-size:42px 42px;border-top:1px solid #c3a46799}
+.rp-3d-axis{position:absolute;left:50%;top:57%;width:38%;height:2px;transform-origin:left center;border-radius:2px;box-shadow:0 0 4px #101418}.rp-3d-axis.x{transform:rotate(0deg);background:#e35e57}.rp-3d-axis.y{width:27%;transform:rotate(-90deg);background:#83bd78}.rp-3d-axis.z{transform:rotate(90deg);background:#6e9fe5}
+.rp-3d-axis-label{position:absolute;font:700 11px Inter,system-ui,sans-serif;text-shadow:0 1px 3px #171a1d}.rp-3d-axis-label.x{right:8%;top:55%;color:#ef776d}.rp-3d-axis-label.y{left:49%;top:18%;color:#a5d897}.rp-3d-axis-label.z{left:52%;top:78%;color:#8bb7f1}
+.rp-orientation-cube{position:absolute;z-index:8;right:12px;top:48px;width:96px;height:96px;pointer-events:auto!important}.rp-orientation-cube svg,.rp-orientation-cube polygon{pointer-events:auto!important}.rp-orientation-cube svg{width:100%;height:100%;filter:drop-shadow(0 2px 5px #1118)}.rp-orientation-cube polygon{cursor:pointer;stroke:#e5d1a2;stroke-width:1.5;stroke-linejoin:round}.rp-orientation-cube polygon:focus{stroke:#fff;stroke-width:3;outline:none}.rp-orientation-cube .front{fill:#b99a59}.rp-orientation-cube .side{fill:#75613c}.rp-orientation-cube .top{fill:#e0c78e}.rp-orientation-cube text{font:700 10px Inter,system-ui,sans-serif;fill:#202020;text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+.rp-camera-views{position:absolute;z-index:9;right:12px;top:150px;display:flex;gap:3px;pointer-events:auto}.rp-camera-views .rp-button{min-width:28px;min-height:24px;padding:3px 5px;font-size:10px}.rp-camera-side .rp-3d-floor{transform:perspective(700px) rotateX(58deg) rotateZ(-18deg)}.rp-camera-top .rp-3d-floor{top:0;height:100%;transform:none;border:0;background-size:30px 30px}
+`;
+document.head.append(style);
+
+const production=document.createElement('section');
+production.className='royalty-production';
+production.innerHTML=`
+ <div class="royalty-production-bar">
+  <strong>ROYALTY 2D STUDIO</strong>
+  <input class="project-name" aria-label="Project name" value="Untitled Character Project">
+  <button class="rp-button" data-editor-action="save-project">Save</button>
+  <button class="rp-button" data-editor-action="undo">Undo</button>
+  <button class="rp-button" data-editor-action="redo">Redo</button>
+  <button class="rp-button" data-editor-action="reset">Reset</button>
+  <button class="rp-button" data-editor-action="import-png-top">Import</button>
+  <button class="rp-button" data-editor-action="export-png-top">PNG</button>
+  <button class="rp-button" data-editor-action="export">SVG</button>
+  <button class="rp-button active" data-mode="2d" aria-pressed="true">2D</button><button class="rp-button rp-camera-control" data-mode="3d" aria-pressed="false" title="Camera: switch to 3D perspective view" aria-label="Camera toggle 3D view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h4l1.5-2h6l1.5 2h4v11h-17z"/><circle cx="12" cy="13" r="4"/><path d="M19 4.5v2"/></svg><span>Camera</span></button>
+  
+  <button class="rp-button" data-window-toggle="main" aria-pressed="false">Hide Main</button><button class="rp-button" data-window-toggle="side" aria-pressed="false">Hide Side</button>
+ </div>
+ <section class="rp-viewport rp-viewport-main"><span class="rp-viewport-label">MAIN VIEWPORT · CAMERA · GRID</span><div class="rp-window-tools"><button class="rp-button" data-window-toggle="main" aria-pressed="false" title="Close main viewport">Hide</button><button class="rp-button" data-expand="main" title="Maximize main viewport">Maximize</button></div><div class="rp-main-host"></div><div class="rp-3d-guides" role="group" aria-label="3D viewport orientation controls"><div class="rp-3d-floor"></div><span class="rp-3d-axis x"></span><span class="rp-3d-axis y"></span><span class="rp-3d-axis z"></span><span class="rp-3d-axis-label x">X</span><span class="rp-3d-axis-label y">Y</span><span class="rp-3d-axis-label z">Z / DEPTH</span><div class="rp-orientation-cube" aria-label="3D orientation cube"><svg viewBox="0 0 100 100"><polygon class="face top" data-camera-view="top" role="button" tabindex="0" aria-label="Top camera view" points="50,8 86,28 50,48 14,28"/><polygon class="face front" data-camera-view="front" role="button" tabindex="0" aria-label="Front camera view" points="14,28 50,48 50,88 14,68"/><polygon class="face side" data-camera-view="side" role="button" tabindex="0" aria-label="Side camera view" points="50,48 86,28 86,68 50,88"/><text x="50" y="29">Y</text><text x="31" y="59">X</text><text x="68" y="59">Z</text><path d="M50 8V48M14 28L50 48L86 28M50 48V88" fill="none" stroke="#f2e7cb" stroke-width="1.5"/></svg></div><div class="rp-camera-views" aria-label="Camera view presets"><button class="rp-button" data-camera-view="front" title="Front view">F</button><button class="rp-button" data-camera-view="side" title="Side view">S</button><button class="rp-button" data-camera-view="top" title="Top view">T</button></div></div></section>
+ <div class="rp-divider" role="separator" aria-orientation="vertical" aria-label="Resize main and secondary viewports" tabindex="0"></div>
+ <section class="rp-viewport rp-viewport-side">
+  <div class="rp-side-controls"><span>ORTHOGRAPHIC VIEW</span><div><button class="rp-button active" data-side-view="side" aria-pressed="true">SIDE</button><button class="rp-button" data-side-view="back" aria-pressed="false">BACK</button><button class="rp-button" data-side-view="top" aria-pressed="false">TOP</button></div><button class="rp-button" data-window-toggle="side" aria-pressed="false" title="Close secondary viewport">Hide</button></div>
+  <div class="rp-side-stage"><div class="empty">Loading synchronized view…</div></div>
+ </section>
+ <section class="rp-dock">
+  <div class="rp-dock-tabs" role="tablist" aria-label="Production dock">
+   <button class="rp-button active" data-dock="animation" role="tab">Animation</button>
+   <button class="rp-button" data-dock="film" role="tab">Film</button>
+   <button class="rp-button" data-dock="game" role="tab">Game</button>
+   <button class="rp-button" data-dock="assets" role="tab">Smart Assets</button>
+   <button class="rp-button" data-dock="backup" role="tab">Backup</button><button class="rp-button" data-dock-collapse aria-expanded="false" title="Expand production dock">Dock +</button>
+  </div>
+  <div class="rp-dock-panel" data-dock-panel="animation"></div>
+  <div class="rp-dock-panel" data-dock-panel="film" hidden></div>
+  <div class="rp-dock-panel" data-dock-panel="game" hidden></div>
+  <div class="rp-dock-panel" data-dock-panel="assets" hidden></div>
+  <div class="rp-dock-panel" data-dock-panel="backup" hidden></div>
+ </section>`;
+shell.append(production);
+const mainHost=production.querySelector('.rp-main-host');
+frame.style.cssText='position:absolute;inset:0;display:block;width:100%;height:100%;min-height:0;border:0;border-radius:0;background:#777d80';
+mainHost.append(frame);
+const panes={animation:shell.querySelector('[data-pane="animation"]'),film:shell.querySelector('[data-pane="film"]'),game:shell.querySelector('[data-pane="game"]')};
+for(const name of ['animation','film','game']){
+ const pane=panes[name],target=production.querySelector('[data-dock-panel="'+name+'"]');
+ if(pane)target.append(pane);
+}
+const backupPanel=production.querySelector('[data-dock-panel="backup"]');
+const backupButtons=[...shell.querySelector('.royalty-head').querySelectorAll('button,input')];
+const backupWrap=document.createElement('div');backupWrap.className='royalty-card';
+backupWrap.innerHTML='<h3>Project portability</h3><p class="royalty-muted">Export a complete workspace backup before moving to another device. Import restores the saved film, game, animation and character project records supported by the current backup format.</p>';
+backupButtons.forEach(el=>backupWrap.append(el));
+backupPanel.append(backupWrap);
+
+const assetPanel=production.querySelector('[data-dock-panel="assets"]');
+assetPanel.innerHTML=`
+ <div class="rp-assets">
+  <form id="rp-asset-form">
+   <strong>Curated Smart Asset Library</strong>
+   <label>Asset name<input id="rp-asset-name" maxlength="80" required placeholder="e.g. Royalty Hero — side pose"></label>
+   <label>Version<input id="rp-asset-version" maxlength="24" value="1.0.0" required></label>
+   <label>Prepared by / provenance<input id="rp-asset-provenance" maxlength="100" value="Royalty Studio" required></label>
+   <label>Usage / licence note<input id="rp-asset-license" maxlength="120" placeholder="Royalty Studio internal use" required></label>
+   <label>Category<select id="rp-asset-category"><option>Characters</option><option>Body parts</option><option>Rigging</option><option>Animation</option><option>Environments</option><option>Objects</option><option>Effects</option><option>Audio</option></select></label>
+   <label>Asset file (SVG, PNG or audio)<input id="rp-asset-file" type="file" accept=".svg,.png,.mp3,.wav,.ogg,image/svg+xml,image/png,audio/mpeg,audio/wav,audio/ogg" required></label>
+   <label><input id="rp-asset-tested" type="checkbox"> I have manually tested this asset</label>
+   <button class="rp-button" type="submit">Add to library</button>
+   <div class="rp-dock-status" id="rp-asset-status" role="status">Only assets prepared and approved by our team belong here. No AI generation is used to populate this library.</div>
+  </form>
+  <div class="rp-assets-list" id="rp-assets-list"></div>
+ </div>`;
+const assetKey='royalty-smart-assets-v1';
+let assets=[];try{const saved=JSON.parse(localStorage.getItem(assetKey)||'[]');if(Array.isArray(saved))assets=saved.filter(x=>x&&typeof x.id==='string'&&typeof x.data==='string');}catch{}
+const assetList=assetPanel.querySelector('#rp-assets-list');
+const assetStatus=assetPanel.querySelector('#rp-asset-status');
+function renderAssets(){
+ assetList.replaceChildren();
+ if(!assets.length){assetList.innerHTML='<p class="royalty-muted">Your curated library is empty. Add a prepared SVG or PNG, test it, then approve it for reuse.</p>';return;}
+ for(const item of assets){
+  const card=document.createElement('article');card.className='rp-asset-card';
+  const preview=item.format==='audio'?document.createElement('audio'):document.createElement('img');preview.src=item.data;if(item.format==='audio'){preview.controls=true;preview.preload='metadata';}else preview.alt=item.name;
+  const title=document.createElement('b');title.textContent=item.name;
+  const meta=document.createElement('small');meta.textContent=item.category+' · v'+(item.version||'1.0.0')+' · '+(item.tested?'Tested':'Not tested')+' · '+(item.approved?'Approved':'Draft')+' · '+(item.provenance||'Unknown source')+' · '+(item.license||'Licence not recorded');
+  const approve=document.createElement('button');approve.className='rp-button';approve.textContent=item.approved?'Revoke approval':'Approve';approve.disabled=!item.tested&&!item.approved;approve.title=approve.disabled?'Mark this asset as tested before approval.':'';approve.onclick=()=>{if(!item.tested){assetStatus.textContent='Test this asset before approving it for reuse.';return;}item.approved=!item.approved;saveAssets();};
+  const download=document.createElement('button');download.className='rp-button';download.textContent='Download';download.onclick=()=>{const a=document.createElement('a');a.href=item.data;a.download=item.filename||'royalty-asset';a.click();};
+  const remove=document.createElement('button');remove.className='rp-button';remove.textContent='Remove';remove.onclick=()=>{assets=assets.filter(x=>x.id!==item.id);saveAssets();};
+  card.append(preview,title,meta,approve,download,remove);assetList.append(card);
+ }
+}
+function saveAssets(){try{localStorage.setItem(assetKey,JSON.stringify(assets));renderAssets();}catch{assetStatus.textContent='Library storage is full. Remove large assets or export files individually.';}}
+assetPanel.querySelector('#rp-asset-form').addEventListener('submit',async event=>{
+ event.preventDefault();const file=assetPanel.querySelector('#rp-asset-file').files?.[0],name=assetPanel.querySelector('#rp-asset-name').value.trim(),category=assetPanel.querySelector('#rp-asset-category').value,tested=assetPanel.querySelector('#rp-asset-tested').checked,version=assetPanel.querySelector('#rp-asset-version').value.trim(),provenance=assetPanel.querySelector('#rp-asset-provenance').value.trim(),license=assetPanel.querySelector('#rp-asset-license').value.trim();
+ if(!file||!name)return;
+ if(file.size>2_000_000){assetStatus.textContent='Choose an SVG, PNG or audio file smaller than 2 MB.';return;}
+ const isSvg=file.type==='image/svg+xml'||file.name.toLowerCase().endsWith('.svg'),isPng=file.type==='image/png'||file.name.toLowerCase().endsWith('.png'),isAudio=file.type.startsWith('audio/')||/\.(mp3|wav|ogg)$/i.test(file.name);
+ if(!isSvg&&!isPng&&!isAudio){assetStatus.textContent='Supported formats: SVG, PNG, MP3, WAV and OGG.';return;}
+ const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+ if(isSvg){const source=await file.text();if(!/^\s*<svg[\s>]/i.test(source)||!/<\/svg>\s*$/i.test(source)||/<script|foreignObject|on\w+\s*=|javascript:/i.test(source)){assetStatus.textContent='SVG rejected: it must be a valid, script-free SVG document.';return;}}
+ assets.unshift({id:crypto.randomUUID?.()||String(Date.now()),name,category,tested,approved:false,version,provenance,license,format:isSvg?'svg':isAudio?'audio':'png',filename:file.name,data,createdAt:new Date().toISOString()});
+ saveAssets();assetStatus.textContent='Asset added as a draft. Approve only after reviewing and testing it.';event.target.reset();
+});
+renderAssets();
+
+function activateDock(name){
+ production.querySelectorAll('[data-dock]').forEach(button=>{const active=button.dataset.dock===name;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
+ production.querySelectorAll('[data-dock-panel]').forEach(panel=>panel.hidden=panel.dataset.dockPanel!==name);
+}
+production.addEventListener('click',event=>{
+ const button=event.target.closest('button,[data-camera-view]');if(!button)return;
+ if(button.dataset.dock){activateDock(button.dataset.dock);production.querySelector('.rp-dock').classList.remove('rp-collapsed');production.querySelector('[data-dock-collapse]').textContent='Dock −';production.querySelector('[data-dock-collapse]').setAttribute('aria-expanded','true');}
+ if(button.hasAttribute('data-dock-collapse')){const dock=production.querySelector('.rp-dock'),collapsed=dock.classList.toggle('rp-collapsed');button.textContent=collapsed?'Dock +':'Dock −';button.setAttribute('aria-expanded',String(!collapsed));}
+ if(button.dataset.editorAction){const doc=frame.contentDocument;doc?.getElementById(button.dataset.editorAction)?.click();}
+ if(button.dataset.mode){
+  const is3d=button.dataset.mode==='3d';
+  production.querySelectorAll('[data-mode]').forEach(control=>{const active=control.dataset.mode===button.dataset.mode;control.classList.toggle('active',active);control.setAttribute('aria-pressed',String(active));});
+  production.classList.toggle('rp-mode-3d',is3d);production.classList.toggle('rp-mode-2d',!is3d);
+  const doc=frame.contentDocument,stage=doc?.querySelector('.stage'),svg=doc?.querySelector('#canvas');
+  if(stage){stage.classList.toggle('rp-mode-3d',is3d);stage.classList.toggle('rp-mode-2d',!is3d);}
+  if(svg){svg.style.transform='none';svg.style.transformOrigin='center center';}
+  production.querySelectorAll('.rp-camera-views button').forEach(control=>control.disabled=!is3d);
+  production.dataset.cameraView=is3d?'front':'2d';
+ }
+ if(button.dataset.sideView)selectSideView(button.dataset.sideView);
+ if(button.dataset.cameraView){
+  const view=button.dataset.cameraView;
+  if(!['front','side','top'].includes(view))return;
+  production.dataset.cameraView=view;
+  production.classList.remove('rp-camera-front','rp-camera-side','rp-camera-top');
+  production.classList.add('rp-camera-'+view);
+  production.querySelectorAll('[data-camera-view]').forEach(control=>{const active=control.dataset.cameraView===view;control.classList.toggle('active',active);control.setAttribute('aria-pressed',String(active));});
+ }
+ if(button.dataset.windowToggle){
+  const target=button.dataset.windowToggle,main=production.querySelector('.rp-viewport-main'),side=production.querySelector('.rp-viewport-side');
+  const hiding=target==='main'? !production.classList.contains('rp-main-hidden') : !production.classList.contains('rp-side-hidden');
+  if(target==='main'){
+   production.classList.toggle('rp-main-hidden',hiding);
+   if(hiding&&production.classList.contains('rp-side-hidden'))production.classList.remove('rp-side-hidden');
+  }else{
+   production.classList.toggle('rp-side-hidden',hiding);
+   if(hiding&&production.classList.contains('rp-main-hidden'))production.classList.remove('rp-main-hidden');
+  }
+  production.querySelectorAll('[data-window-toggle="'+target+'"]').forEach(control=>{control.textContent=hiding?(target==='main'?'Show Main':'Show Side'):(target==='main'?'Hide Main':'Hide Side');control.setAttribute('aria-pressed',String(hiding));control.title=(hiding?'Open ':'Close ')+(target==='main'?'main':'secondary')+' viewport';});
+ }
+ if(button.dataset.expand==='main'){
+  const expanded=production.classList.toggle('rp-main-expanded');
+  production.querySelectorAll('[data-expand="main"]').forEach(control=>control.textContent=expanded?'Restore':'Maximize');
+  production.classList.remove('rp-side-hidden','rp-main-hidden');
+  production.style.gridTemplateColumns=expanded?'minmax(0,1fr)':'';
+ }
+ if(button.dataset.expand==='side')production.classList.toggle('rp-side-hidden');
+});
+production.addEventListener('keydown',event=>{const face=event.target.closest('[data-camera-view]');if(!face||!['Enter',' '].includes(event.key))return;event.preventDefault();face.click();});
+function selectSideView(view){
+ production.querySelectorAll('[data-side-view]').forEach(button=>{const active=button.dataset.sideView===view;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
+ const stage=production.querySelector('.rp-side-stage');if(!stage)return;
+ stage.replaceChildren();
+ const message=document.createElement('div');message.className='empty';
+ message.textContent='No scene loaded. Create or import an object to inspect it here.';
+ stage.append(message);
+}
+
+let syncing=false,refreshTimer=0,canvasObserver=null;
+function scheduleSideSync(){if(syncing)return;clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>selectSideView(production.querySelector('[data-side-view].active')?.dataset.sideView||'side'),90);}
+function installEditor(){
+ const doc=frame.contentDocument;if(!doc||!doc.querySelector('.app-shell'))return false;
+ if(doc.documentElement.dataset.royaltyUnified==='yes')return true;
+ const appShell=doc.querySelector('.app-shell'),workspace=doc.querySelector('.workspace'),canvasCard=doc.querySelector('.canvas-card');
+ if(!appShell||!workspace||!canvasCard)return false;
+ doc.documentElement.dataset.royaltyUnified='yes';
+ const dock=doc.createElement('section');dock.className='royalty-inner-dock';dock.innerHTML='<div class="royalty-inner-tabs"><button data-inner="tools">Tools</button><button data-inner="brief">Character</button><button data-inner="ai">AI Forge</button><button data-inner="rig">Rig</button><button data-inner="motion">Motion</button><button data-inner="sheet">Assets</button></div><div class="royalty-inner-panels"><div data-inner-panel="tools"></div><div data-inner-panel="brief" hidden></div><div data-inner-panel="ai" hidden></div><div data-inner-panel="rig" hidden></div><div data-inner-panel="motion" hidden></div><div data-inner-panel="sheet" hidden></div></div>';
+ const innerStyle=doc.createElement('style');innerStyle.textContent=`
+ html,body,#app{background:#777d80!important;color:#e7e9e9!important;max-width:none!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important}
+ .app-shell{display:flex!important;flex-direction:column!important;gap:0!important;height:100%!important;min-height:0!important}
+ .topbar,.brief,.ai-generator,.sheet-card,.project-tools,.pro-lab,#character-rig-studio{display:none}
+ .workspace{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;min-height:0!important;height:100%!important;margin:0!important;padding:0!important}
+ .canvas-card{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;min-height:0!important;height:100%!important;width:100%!important;margin:0!important;padding:5px!important;border:0!important;border-radius:0!important;background:#777d80!important;box-shadow:none!important}
+ .canvas-heading{padding:3px 5px!important;margin:0 0 5px!important}
+ .canvas-heading h2{font-size:12px!important;color:#202527!important}
+ .canvas-export-actions{display:none!important}
+ .canvas-tools{padding:0 5px!important;margin:0 0 4px!important}
+ .canvas-card button,.royalty-inner-dock button,.canvas-card select,.royalty-inner-dock select{font:500 11px/1.25 Inter,system-ui,sans-serif!important;padding:5px 9px!important;min-height:28px!important}
+ .stage{flex:1 1 auto!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;border-radius:3px!important;background-color:#777d80!important;background-image:linear-gradient(#a8adaf45 1px,transparent 1px),linear-gradient(90deg,#a8adaf45 1px,transparent 1px)!important;background-size:28px 28px!important}
+ .stage svg{width:100%!important;height:100%!important;max-height:none!important;object-fit:contain!important;transform-origin:center!important}
+ .stage #canvas{position:relative;z-index:1}
+ .stage-tags{bottom:7px!important;left:7px!important}
+ .stage-tags span{background:#303638d9!important;color:#e2e5e5!important;border-color:#aeb5b6!important}
+ .control-heading,.view-tabs,.stats,.callout{display:none!important}
+ .royalty-inner-dock{flex:0 0 auto;margin-top:4px;border:1px solid #4b5355;border-radius:6px;background:#202629;color:#e6e8e8;overflow:hidden}
+ .royalty-inner-tabs{display:flex;flex-wrap:wrap;gap:3px;padding:3px;background:#252c2f;border-bottom:1px solid #454d50}
+ .royalty-inner-tabs button{border:1px solid #4b5557;border-radius:4px;background:#30383b;color:#e3e7e7;padding:5px 9px;font:600 11px/1.2 Inter,system-ui,sans-serif;min-height:28px}
+ .royalty-inner-tabs button.active{background:#515a5d;border-color:#a4adaf}
+ .royalty-inner-panels{padding:7px;max-height:145px;overflow:auto;font-size:12px;line-height:1.35}
+ .royalty-inner-panels>[hidden]{display:none!important}
+ .royalty-inner-panels .toolkit{display:block!important;max-height:none!important;overflow:visible!important;box-shadow:none!important;background:transparent!important;border:0!important;padding:0!important}
+ .royalty-inner-panels .tool-section{border-color:#454d50!important;padding:6px 0!important}
+ .royalty-inner-panels button{font:500 11px/1.25 Inter,system-ui,sans-serif!important;padding:5px 9px!important;min-height:28px!important}
+ .royalty-inner-panels .tool-section button,.royalty-inner-panels .secondary-btn{background:#30383b!important;color:#e6e8e8!important;border-color:#586164!important}
+ .royalty-inner-panels .primary{background:#c3a467!important;color:#181818!important;border-color:#d6bd8e!important}
+ .royalty-inner-panels .ai-generator,.royalty-inner-panels .brief,.royalty-inner-panels .sheet-card,.royalty-inner-panels .pro-lab,.royalty-inner-panels #character-rig-studio{display:block!important;margin:0!important;max-width:none!important}
+ .royalty-inner-panels .card{background:#282f32!important;border-color:#4b5557!important}
+ .royalty-inner-panels input,.royalty-inner-panels textarea,.royalty-inner-panels select{background:#171c1f!important;color:#edf0ef!important;border-color:#4b5557!important}
+ .royalty-inner-panels h1,.royalty-inner-panels h2,.royalty-inner-panels h3,.royalty-inner-panels label{color:#e5e8e8!important}
+ .royalty-inner-panels p,.royalty-inner-panels .help{color:#b7c0c1!important}
+ @media(max-width:650px){.stage{min-height:0!important}.royalty-inner-panels{max-height:110px}.royalty-inner-tabs button{flex:0 0 auto}}
+ `;
+ doc.head.append(innerStyle);
+ const panels={tools:dock.querySelector('[data-inner-panel="tools"]'),brief:dock.querySelector('[data-inner-panel="brief"]'),ai:dock.querySelector('[data-inner-panel="ai"]'),rig:dock.querySelector('[data-inner-panel="rig"]'),motion:dock.querySelector('[data-inner-panel="motion"]'),sheet:dock.querySelector('[data-inner-panel="sheet"]')};
+ const toolkit=workspace.querySelector('.toolkit');if(toolkit)panels.tools.append(toolkit);
+ const move=(selector,panel)=>{const el=doc.querySelector(selector);if(el)panels[panel].append(el);};
+ move('.brief','brief');move('.ai-generator','ai');move('#character-rig-studio','rig');move('.pro-lab','motion');move('.sheet-card','sheet');move('.project-tools','sheet');
+ appShell.append(dock);
+ const tabs=[...dock.querySelectorAll('[data-inner]')];
+ function setInner(name){tabs.forEach(b=>b.classList.toggle('active',b.dataset.inner===name));dock.querySelectorAll('[data-inner-panel]').forEach(p=>p.hidden=p.dataset.innerPanel!==name);}
+ dock.addEventListener('click',e=>{const b=e.target.closest('[data-inner]');if(b)setInner(b.dataset.inner);});
+ setInner('tools');
+ const canvas=doc.querySelector('#canvas');
+ if(canvas){canvas.replaceChildren();canvas.setAttribute('aria-label','Empty production canvas');const rig=doc.querySelector('#rig-overlay');if(rig)rig.replaceChildren();const ref=doc.querySelector('#imported-png-reference');if(ref){ref.removeAttribute('src');ref.hidden=true;}const deform=doc.querySelector('#rig-deform-preview');if(deform)deform.hidden=true;canvasObserver=new MutationObserver(()=>{if(!syncing)scheduleSideSync();});canvasObserver.observe(canvas,{childList:true,subtree:true,attributes:true});}
+ doc.addEventListener('click',e=>{if(e.target.closest('button,input,select,textarea'))scheduleSideSync();},true);
+ doc.addEventListener('change',scheduleSideSync,true);
+ doc.addEventListener('input',scheduleSideSync,true);
+ const projectName=production.querySelector('.project-name'),characterName=doc.querySelector('#character-name');
+ if(projectName&&characterName){projectName.value=characterName.value||projectName.value;projectName.addEventListener('change',()=>{characterName.value=projectName.value;characterName.dispatchEvent(new Event('change',{bubbles:true}));});}
+ selectSideView('side');
+ return true;
+}
+frame.addEventListener('load',()=>{let attempts=0;const timer=setInterval(()=>{attempts++;if(installEditor()||attempts>30){clearInterval(timer);if(attempts>30)console.warn('Royalty inner editor dock did not finish mounting.');}},150);});
+if(frame.contentDocument?.readyState==='complete')installEditor();
+activateDock('animation');
+production.querySelector('.rp-dock').classList.add('rp-collapsed');
+selectSideView('side');
+
+const divider=production.querySelector('.rp-divider');
+let resizing=false;
+divider.addEventListener('pointerdown',event=>{if(production.classList.contains('rp-main-expanded')||production.classList.contains('rp-side-hidden'))return;resizing=true;divider.setPointerCapture?.(event.pointerId);event.preventDefault();});
+divider.addEventListener('pointermove',event=>{if(!resizing)return;const rect=production.getBoundingClientRect(),left=Math.max(320,Math.min(rect.width-230,event.clientX-rect.left));production.style.gridTemplateColumns=left+'px 6px minmax(200px,1fr)';});
+const stopResize=()=>{resizing=false;};
+divider.addEventListener('pointerup',stopResize);divider.addEventListener('pointercancel',stopResize);
+divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();const rect=production.getBoundingClientRect(),current=parseFloat(getComputedStyle(production).gridTemplateColumns.split(' ')[0])||rect.width*.75,next=Math.max(320,Math.min(rect.width-230,current+(event.key==='ArrowRight'?24:-24)));production.style.gridTemplateColumns=next+'px 6px minmax(200px,1fr)';});
+

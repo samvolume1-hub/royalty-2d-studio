@@ -1,0 +1,164 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const source=readFileSync(new URL('../src/production-workspace.js',import.meta.url),'utf8');
+const entry=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+
+test('production entry loads the unified viewport workspace after existing engines',()=>{
+ assert.match(entry,/animation-panel\.js/);
+ assert.match(entry,/production-workspace\.js/);
+ assert.ok(entry.indexOf('animation-panel.js')<entry.indexOf('production-workspace.js'));
+});
+
+test('unified workspace provides a dominant viewport and smaller orthographic viewport',()=>{
+ assert.match(source,/grid-template-columns:minmax\(0,3fr\) 6px minmax\(220px,1fr\)/);
+ assert.match(source,/data-side-view="side" aria-pressed="true"/);
+ assert.match(source,/data-side-view="back"/);
+ assert.match(source,/data-side-view="top"/);
+ assert.match(source,/Resize main and secondary viewports/);
+ assert.match(source,/pointermove/);
+});
+
+test('production controls expose camera modes and retain editor operations',()=>{
+ for(const label of ['2D','Camera','Maximize','SIDE','BACK','TOP'])assert.ok(source.includes(label),label+' control missing');
+ for(const id of ['save-project','undo','redo','reset','import-png-top','export-png-top','export'])assert.ok(source.includes(id),id+' action missing');
+});
+
+test('creative tools are consolidated into contextual docks rather than separate navigation',()=>{
+ for(const name of ['tools','brief','ai','rig','motion','sheet'])assert.ok(source.includes('data-inner-panel="'+name+'"'),name+' dock panel missing');
+ for(const name of ['animation','film','game','assets','backup'])assert.ok(source.includes('data-dock-panel="'+name+'"'),name+' production dock missing');
+ assert.match(source,/\.royalty-nav,\.royalty-pane\[data-pane="home"\]/);
+});
+
+test('Smart Asset Library is curated, versioned and requires testing before approval',()=>{
+ assert.match(source,/royalty-smart-assets-v1/);
+ assert.match(source,/\.svg,\.png,\.mp3,\.wav,\.ogg/);
+ assert.match(source,/provenance/);
+ assert.match(source,/license/);
+ assert.match(source,/version/);
+ assert.match(source,/if\(!item\.tested\)/);
+ assert.match(source,/approved:false/);
+});
+
+test('main drawing grid fills the complete viewport instead of collapsing into a strip',()=>{
+ assert.match(source,/\.rp-main-host\{position:absolute;inset:0/);
+ assert.match(source,/\.rp-frame\{position:absolute;inset:0;width:100%;height:100%/);
+ assert.match(source,/\.stage\{flex:1 1 auto!important;width:100%!important;height:auto!important;min-height:0!important/);
+ assert.match(source,/background-image:linear-gradient\(#a8adaf45 1px,transparent 1px\),linear-gradient\(90deg,#a8adaf45 1px,transparent 1px\)/);
+ assert.match(source,/\.canvas-card\{display:flex!important;flex:1 1 auto!important;flex-direction:column!important/);
+});
+
+test('secondary dock is collapsed by default and all controls use compact sizing',()=>{
+ assert.match(source,/production\.querySelector\('\.rp-dock'\)\.classList\.add\('rp-collapsed'\)/);
+ assert.match(source,/rp-dock\.rp-collapsed \.rp-dock-panel\{display:none!important\}/);
+ assert.match(source,/\.rp-button\{[^}]*padding:4px 7px/);
+ assert.match(source,/\.royalty-inner-tabs button\{[^}]*font:600 11px/);
+ assert.match(source,/\.rp-side-controls \.rp-button\{[^}]*min-height:21px\}/);
+ assert.match(source,/\.rp-dock-panel button,\.rp-dock-panel input,\.rp-dock-panel select,\.rp-dock-panel textarea[^}]*min-height:32px!important/);
+});
+
+
+test('viewport windows can be hidden and reopened from persistent controls',()=>{
+ assert.match(source,/data-window-toggle="main"/);
+ assert.match(source,/data-window-toggle="side"/);
+ assert.match(source,/rp-main-hidden/);
+ assert.match(source,/rp-side-hidden/);
+ assert.match(source,/control\.textContent=hiding\?\(target==='main'\?'Show Main':'Show Side'\):\(target==='main'\?'Hide Main':'Hide Side'\)/);
+});
+
+test('desktop workspace is bounded to the application window with a consistent control scale',()=>{
+ assert.match(source,/height:100dvh!important;min-height:0!important;max-height:100dvh!important/);
+ assert.match(source,/\.royalty-production\{box-sizing:border-box;flex:1 1 auto;min-height:0!important/);
+ assert.match(source,/grid-template-rows:36px minmax\(0,1fr\) auto/);
+ assert.match(source,/\.rp-button\{box-sizing:border-box;font:600 11px\/1\.2 Inter,system-ui,sans-serif!important;min-height:28px/);
+ assert.match(source,/\.rp-dock-panel button,\.rp-dock-panel input,\.rp-dock-panel select\{font:500 12px\/1\.25 Inter,system-ui,sans-serif!important;min-height:30px/);
+});
+
+
+test('desktop window uses bounded height, safe spacing, and premium consistent control scale',()=>{
+ assert.match(source,/height:100dvh!important;max-height:100dvh!important;min-height:0!important/);
+ assert.match(source,/grid-template-rows:auto minmax\(0,1fr\) auto!important/);
+ assert.match(source,/flex-wrap:wrap!important;align-content:center!important/);
+ assert.match(source,/font:600 12px\/1\.2 Inter,system-ui,sans-serif!important;min-height:32px!important;padding:6px 10px!important/);
+ assert.match(source,/rp-dock-panel\{box-sizing:border-box!important;max-height:min\(20vh,165px\)!important/);
+});
+
+test('viewport open-close controls use explicit Show Main and Show Side labels',()=>{
+ assert.match(source,/target==='main'\?'Show Main':'Show Side'/);
+ assert.match(source,/target==='main'\?'Hide Main':'Hide Side'/);
+ assert.match(source,/data-window-toggle="main"/);
+ assert.match(source,/data-window-toggle="side"/);
+});
+
+
+test('camera control switches the main viewport into a visible 3D orientation with cube and XYZ floor axes',()=>{
+ assert.match(source,/rp-camera-control/);
+ assert.match(source,/aria-label="Camera toggle 3D view"/);
+ assert.match(source,/rp-3d-guides/);
+ assert.match(source,/rp-3d-floor/);
+ assert.match(source,/rp-orientation-cube/);
+ for(const axis of ['X','Y','Z \/ DEPTH'])assert.ok(source.includes(axis),'axis label missing: '+axis);
+ assert.match(source,/production\.classList\.toggle\('rp-mode-3d',is3d\)/);
+ assert.match(source,/production\.classList\.toggle\('rp-mode-2d',!is3d\)/);
+ assert.match(source,/svg\.style\.transform='none'/);
+ assert.match(source,/data-camera-view="front"/);
+ assert.match(source,/data-camera-view="side"/);
+ assert.match(source,/data-camera-view="top"/);
+ assert.match(source,/perspective\(700px\) rotateX\(58deg\)/);
+ assert.match(source,/rp-mode-2d \.rp-3d-guides\{display:none!important\}/);
+ assert.match(source,/\.rp-3d-axis\.x\{/);
+ assert.match(source,/\.rp-3d-axis\.y\{/);
+ assert.match(source,/\.rp-3d-axis\.z\{/);
+});
+
+test('viewport starts with a clean canvas and no preloaded character artwork',()=>{
+ assert.match(source,/canvas\.replaceChildren\(\)/);
+ assert.match(source,/Empty production canvas/);
+});
+test('3D orientation cube faces are interactive camera controls',()=>{
+ for(const view of ['front','side','top'])assert.match(source,new RegExp('data-camera-view="'+view+'"[^>]*role="button"'));
+ assert.match(source,/closest\('button,\[data-camera-view\]'\)/);
+ assert.match(source,/pointer-events:auto!important/);
+});
+test('2D hides 3D guides and the floor grid is positioned across the viewport',()=>{
+ assert.match(source,/\.rp-3d-guides\{display:none!important\}/);
+ assert.match(source,/\.rp-mode-3d \.rp-3d-guides\{display:block!important\}/);
+ assert.match(source,/top:43%/);
+ assert.match(source,/\.rp-3d-axis\.y\{width:27%;transform:rotate\(-90deg\)/);
+ assert.match(source,/\.rp-3d-axis\.z\{transform:rotate\(90deg\)/);
+});
+test('camera presets no longer fake camera movement by tilting the character artwork',()=>{
+ assert.match(source,/svg\.style\.transform='none'/);
+ assert.doesNotMatch(source,/side:'perspective\(900px\) rotateY\(90deg\)'/);
+ assert.doesNotMatch(source,/top:'perspective\(900px\) rotateX\(90deg\)'/);
+});
+
+test('orientation cube can be operated with keyboard controls',()=>{
+ assert.match(source,/production\.addEventListener\('keydown'/);
+ assert.match(source,/\['Enter',' '\]\.includes\(event\.key\)/);
+ assert.match(source,/face\.click\(\)/);
+});
+
+test('viewport starts clean without demo character or imported reference assets',()=>{
+ assert.match(source,/canvas\.replaceChildren\(\)/);
+ assert.match(source,/const rig=doc\.querySelector\('#rig-overlay'\)/);
+ assert.match(source,/ref\.removeAttribute\('src'\)/);
+});
+test('3D floor is raised to the viewport horizon and XYZ axes use distinct directions',()=>{
+ assert.match(source,/top:43%/);
+ assert.match(source,/rotate\(-90deg\)/);
+ assert.match(source,/rotate\(90deg\)/);
+});
+test('orientation cube accepts pointer input and routes its faces to camera presets',()=>{
+ assert.match(source,/\.rp-orientation-cube\{[^}]*pointer-events:auto!important/);
+ assert.match(source,/data-camera-view="front"[^>]*role="button"[^>]*tabindex="0"/);
+ assert.match(source,/data-camera-view="side"[^>]*role="button"[^>]*tabindex="0"/);
+ assert.match(source,/data-camera-view="top"[^>]*role="button"[^>]*tabindex="0"/);
+ assert.match(source,/event\.target\.closest\('button,\[data-camera-view\]'\)/);
+});
+test('camera presets no longer rotate flat SVG artwork and only one 3D toggle remains',()=>{
+ assert.doesNotMatch(source,/perspective\(900px\) rotate[XY]/);
+ assert.doesNotMatch(source,/>3D Plain</);
+ assert.match(source,/<span>Camera<\/span>/);
+});
