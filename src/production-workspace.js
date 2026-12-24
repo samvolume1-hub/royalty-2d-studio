@@ -127,6 +127,40 @@ html,body{height:100%;overflow:hidden!important}
  .rp-dock-tabs{flex-wrap:nowrap}
  .rp-window-tools{top:5px;right:5px}
 }
+
+/* Premium desktop fit + consistent control scale (final cascade overrides earlier exploratory sizing). */
+@media(min-width:681px){
+ html,body,#app{width:100%;height:100dvh;max-height:100dvh;overflow:hidden!important}
+ .royalty-shell{width:100%!important;height:100dvh!important;max-height:100dvh!important;min-height:0!important;box-sizing:border-box!important;overflow:hidden!important;padding:14px clamp(20px,2.2vw,34px) 18px!important;gap:0!important}
+ .royalty-head{flex:0 0 46px!important;height:46px!important;min-height:46px!important;margin:0 0 8px!important}
+ .royalty-production{flex:1 1 0!important;height:auto!important;min-height:0!important;max-height:none!important;box-sizing:border-box!important;overflow:hidden!important;grid-template-rows:auto minmax(0,1fr) auto!important;gap:8px!important}
+ .royalty-production-bar{display:flex!important;flex-wrap:wrap!important;align-content:center!important;gap:6px!important;min-height:38px!important;max-height:76px!important;box-sizing:border-box!important;padding:5px 8px!important;overflow:hidden!important}
+ .royalty-production-bar strong{font:700 12px/1.2 Inter,system-ui,sans-serif!important;letter-spacing:1px!important;white-space:nowrap}
+ .royalty-production-bar .project-name{flex:1 1 150px!important;min-width:120px!important;max-width:260px!important;font:500 12px/1.25 Inter,system-ui,sans-serif!important;min-height:32px!important;padding:6px 9px!important;box-sizing:border-box!important}
+ .rp-button,.royalty-production-bar .rp-button,.rp-side-controls .rp-button,.rp-dock-tabs .rp-button{box-sizing:border-box!important;font:600 12px/1.2 Inter,system-ui,sans-serif!important;min-height:32px!important;padding:6px 10px!important;white-space:nowrap!important}
+ .rp-viewport{min-height:0!important;height:auto!important;overflow:hidden!important}
+ .rp-viewport-main,.rp-viewport-side{min-height:0!important}
+ .rp-dock{min-height:38px!important;max-height:min(25vh,210px)!important;box-sizing:border-box!important;overflow:hidden!important}
+ .rp-dock.rp-collapsed{height:38px!important;max-height:38px!important}
+ .rp-dock-tabs{box-sizing:border-box!important;min-height:38px!important;max-height:38px!important;display:flex!important;align-items:center!important;gap:5px!important;padding:4px 6px!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important}
+ .rp-dock-panel{box-sizing:border-box!important;max-height:min(20vh,165px)!important;overflow:auto!important;padding:10px!important;font:400 13px/1.4 Inter,system-ui,sans-serif!important}
+ .rp-dock-panel *{line-height:1.35}
+ .rp-dock-panel h1{font-size:20px!important}.rp-dock-panel h2{font-size:17px!important}.rp-dock-panel h3{font-size:15px!important}
+ .rp-dock-panel button,.rp-dock-panel input,.rp-dock-panel select,.rp-dock-panel textarea{box-sizing:border-box!important;font:500 12px/1.25 Inter,system-ui,sans-serif!important;min-height:32px!important;padding:6px 9px!important}
+ .rp-dock-panel label{font-size:13px!important;line-height:1.4!important}
+ .rp-viewport-label{font:600 11px/1.2 Inter,system-ui,sans-serif!important;padding:6px 9px!important}
+ .rp-side-controls{min-height:38px!important;padding:5px 8px!important;gap:6px!important}
+ .rp-side-controls span{font:600 11px/1.2 Inter,system-ui,sans-serif!important}
+ .rp-assets{gap:14px!important;grid-template-columns:minmax(210px,290px) minmax(0,1fr)!important}
+ .rp-asset-card b{font-size:14px!important}.rp-asset-card small{font-size:12px!important;line-height:1.4!important}
+}
+@media(min-width:681px) and (max-height:700px){
+ .royalty-shell{padding-top:9px!important;padding-bottom:10px!important}
+ .royalty-head{flex-basis:38px!important;height:38px!important;min-height:38px!important;margin-bottom:5px!important}
+ .royalty-production-bar{min-height:34px!important;max-height:62px!important}
+ .rp-dock{max-height:min(22vh,150px)!important}
+ .rp-dock-panel{max-height:min(17vh,110px)!important;padding:7px!important}
+}
 `;
 document.head.append(style);
 
@@ -258,7 +292,7 @@ production.addEventListener('click',event=>{
    production.classList.toggle('rp-side-hidden',hiding);
    if(hiding&&production.classList.contains('rp-main-hidden'))production.classList.remove('rp-main-hidden');
   }
-  production.querySelectorAll('[data-window-toggle="'+target+'"]').forEach(control=>{control.textContent=hiding?'Show':'Hide';control.setAttribute('aria-pressed',String(hiding));control.title=(hiding?'Open ':'Close ')+(target==='main'?'main':'secondary')+' viewport';});
+  production.querySelectorAll('[data-window-toggle="'+target+'"]').forEach(control=>{control.textContent=hiding?(target==='main'?'Show Main':'Show Side'):(target==='main'?'Hide Main':'Hide Side');control.setAttribute('aria-pressed',String(hiding));control.title=(hiding?'Open ':'Close ')+(target==='main'?'main':'secondary')+' viewport';});
  }
  if(button.dataset.expand==='main'){
   const expanded=production.classList.toggle('rp-main-expanded');
