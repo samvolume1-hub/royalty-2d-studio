@@ -264,3 +264,27 @@ test('workspace backups retain shared character artwork and scene assignments', 
   assert.deepEqual(restored.films[0].scenes[0].characterIds, ['character-bobo']);
   assert.equal(restored.worlds[0].characterId, 'character-bobo');
 });
+
+
+test('production toolbar uses one accessible Save menu and compact named dock tabs', () => {
+  const production = readFileSync(new URL('../src/production-workspace.js', import.meta.url), 'utf8');
+  assert.match(production, /data-save-menu-toggle/);
+  assert.match(production, /Save Project/);
+  assert.match(production, /Save as PNG/);
+  assert.match(production, /Save as SVG/);
+  assert.doesNotMatch(production, /data-editor-action="export-png-top"/);
+  assert.match(production, /aria-label="Smart asset library"/);
+  assert.match(production, /SMART ASSET LIBRARY/);
+  assert.match(production, /✓ Approve/);
+  assert.match(production, /＋ Add to Scene/);
+  assert.match(production, /rp-save-menu-popover/);
+});
+
+test('workspace navigation and shared libraries have clear visual labels and icon cues', () => {
+  const workspaces = readFileSync(new URL('../src/workspaces.js', import.meta.url), 'utf8');
+  assert.match(workspaces, /data-view="film"/);
+  assert.match(workspaces, /data-view="game"/);
+  assert.match(workspaces, /shared-character-library/);
+  assert.match(workspaces, /royalty-nav button\[data-view="film"\]:before/);
+  assert.match(workspaces, /#shared-character-library \.royalty-item>span:before/);
+});
