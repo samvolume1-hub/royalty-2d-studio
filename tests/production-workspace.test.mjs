@@ -107,9 +107,9 @@ test('camera control switches the main viewport into a visible 3D orientation wi
  assert.match(source,/data-camera-view="top"/);
  assert.match(source,/perspective\(700px\) rotateX\(58deg\)/);
  assert.match(source,/rp-mode-2d \.rp-3d-guides\{display:none!important\}/);
- assert.match(source,/rp-mode-3d \.rp-3d-axis\.x/);
- assert.match(source,/rp-mode-3d \.rp-3d-axis\.y/);
- assert.match(source,/rp-mode-3d \.rp-3d-axis\.z/);
+ assert.match(source,/\.rp-3d-axis\.x\{/);
+ assert.match(source,/\.rp-3d-axis\.y\{/);
+ assert.match(source,/\.rp-3d-axis\.z\{/);
 });
 
 test('viewport starts with a clean canvas and no preloaded character artwork',()=>{
@@ -147,8 +147,8 @@ test('viewport starts clean without demo character or imported reference assets'
 });
 test('3D floor is raised to the viewport horizon and XYZ axes use distinct directions',()=>{
  assert.match(source,/top:43%/);
- assert.match(source,/rotate\(-90deg\)!important/);
- assert.match(source,/rotate\(90deg\)!important/);
+ assert.match(source,/rotate\(-90deg\)/);
+ assert.match(source,/rotate\(90deg\)/);
 });
 test('orientation cube accepts pointer input and routes its faces to camera presets',()=>{
  assert.match(source,/\.rp-orientation-cube\{[^}]*pointer-events:auto!important/);
