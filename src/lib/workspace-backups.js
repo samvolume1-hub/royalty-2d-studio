@@ -1,3 +1,5 @@
+import { validateSkeletonRig } from './skeleton-engine.js';
+
 export const WORKSPACE_BACKUP_FORMAT = 'royalty-studio-workspaces';
 export const WORKSPACE_BACKUP_VERSION = 3;
 const MAX_PROJECTS = 200;
@@ -72,7 +74,7 @@ export function parseWorkspaceBackup(value, createId = makeId) {
     return { id: cleanText(world.id, 100) || createId(), name: cleanText(world.name, 70) || 'Untitled world', ...(typeof world.characterId === 'string' ? { characterId: cleanText(world.characterId,100) } : {}), ...(typeof world.animationClipId === 'string' ? { animationClipId: cleanText(world.animationClipId,100) } : {}), levels: normalizeLevels(world.levels, createId) };
   });
   const animations = Array.isArray(value.animations) ? value.animations.slice(0,500).filter(clip => clip && typeof clip.id === 'string' && typeof clip.name === 'string' && Array.isArray(clip.keyframes)).map(clip => ({id:cleanText(clip.id,100),name:cleanText(clip.name,80),duration:Math.max(0.01,Math.min(3600,Number(clip.duration)||1)),loop:Boolean(clip.loop),keyframes:clip.keyframes.slice(0,10000).map(frame=>({time:Math.max(0,Math.min(Number(clip.duration)||1,Number(frame.time)||0)),values:frame.values&&typeof frame.values==='object'?frame.values:{},easing:['linear','easeIn','easeOut','easeInOut','step'].includes(frame.easing)?frame.easing:'linear'}))})) : [];
-  const characters = Array.isArray(value.characters) ? value.characters.slice(0,100).filter(item => item && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.svg === 'string' && item.svg.startsWith('<svg') && item.svg.includes('</svg>')).map(item => ({id:cleanText(item.id,100),name:cleanText(item.name,48),prompt:cleanText(item.prompt,1200),style:cleanText(item.style,20),view:cleanText(item.view,12),svg:cleanText(item.svg,500000),updatedAt:cleanText(item.updatedAt,40)})) : [];
+  const characters = Array.isArray(value.characters) ? value.characters.slice(0,100).filter(item => item && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.svg === 'string' && item.svg.startsWith('<svg') && item.svg.includes('</svg>')).map(item => { const character={id:cleanText(item.id,100),name:cleanText(item.name,48),prompt:cleanText(item.prompt,1200),style:cleanText(item.style,20),view:cleanText(item.view,12),svg:cleanText(item.svg,500000),updatedAt:cleanText(item.updatedAt,40)}; if(item.rig&&validateSkeletonRig(item.rig).valid)character.rig=item.rig; return character; }) : [];
   const selectedWorld = worlds.some(item => item.id === value.selectedWorld) ? value.selectedWorld : (worlds[0]?.id || null);
   const activeWorld = worlds.find(item => item.id === selectedWorld);
   return {

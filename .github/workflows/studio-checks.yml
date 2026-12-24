@@ -3,14 +3,10 @@ name: Royalty 2D Studio checks
 on:
   push:
     branches:
-      - feat/v151-react-foundation-migration
-      - fix/remove-duplicate-animation-entry
-      - feat/royalty-command-centre-gui
-      - ui/add-screen-edge-breathing-room
+      - '**'
   pull_request:
     branches:
       - main
-      - feat/v151-react-foundation-migration
   workflow_dispatch:
 
 permissions:
