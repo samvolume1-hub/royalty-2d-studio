@@ -1,5 +1,5 @@
 export const WORKSPACE_BACKUP_FORMAT = 'royalty-studio-workspaces';
-export const WORKSPACE_BACKUP_VERSION = 2;
+export const WORKSPACE_BACKUP_VERSION = 3;
 const MAX_PROJECTS = 200;
 const MAX_ITEMS_PER_PROJECT = 500;
 const MAP_SIZE = 96;
