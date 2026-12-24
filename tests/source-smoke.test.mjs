@@ -47,10 +47,12 @@ test('animation lab, audio lip sync, PNG and 3D controls are present', async () 
 });
 
 
-test('animation lab is reachable from the always-visible top navigation', () => {
-  assert.match(js, /id="jump-animation"/);
-  assert.match(js, /lab\.scrollIntoView\(\{behavior:'smooth',block:'start'\}\)/);
-  assert.match(css, /\.animation-shortcut/);
+test('the shared Animation Engine has exactly one workspace navigation entry', () => {
+  const shell = readFileSync(new URL('../src/workspaces.js', import.meta.url), 'utf8');
+  const animationEntries = shell.match(/<button\\b(?=[^>]*\\bdata-view="animation")[^>]*>\\s*Animation Engine\\s*<\\/button>/g) ?? [];
+  assert.equal(animationEntries.length, 1, 'the shell must expose exactly one Animation Engine navigation button');
+  assert.match(shell, /<section\\b(?=[^>]*\\bdata-pane="animation")/, 'the shared Animation Engine workspace pane must exist');
+  assert.doesNotMatch(js, /id="jump-animation"|animation-shortcut/, 'the legacy duplicate Character Forge shortcut must stay removed');
 });
 
  test('PNG import automatically creates a fitted starter rig and animation clips', async () => { const source = js; assert.match(source, /function autoRigFromPng/); assert.match(source, /function generateStarterAnimation/); assert.match(source, /Auto-rig PNG/); assert.match(source, /autoRigFromPng\(img\);generateStarterAnimation\(\)/); });
