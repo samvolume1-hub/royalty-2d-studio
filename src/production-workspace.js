@@ -323,14 +323,14 @@ production.addEventListener('keydown',event=>{const face=event.target.closest('[
 function selectSideView(view){
  if(!['side','back','top'].includes(view))view='side';
  production.querySelectorAll('[data-side-view]').forEach(button=>{const active=button.dataset.sideView===view;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
- const cube=production.querySelector('.rp-orientation-cube');
+ const cube=production.querySelector('.rp-viewport-side .rp-orientation-cube');
  if(cube){cube.classList.remove('rp-cube-side','rp-cube-back','rp-cube-top');cube.classList.add('rp-cube-'+view);cube.dataset.orientation=view;}
  production.classList.remove('rp-camera-side','rp-camera-back','rp-camera-top');production.classList.add('rp-camera-'+view);
  const stage=production.querySelector('.rp-side-stage');if(!stage)return;
- stage.replaceChildren();
+ const cubeInStage=stage.querySelector('.rp-orientation-cube');stage.replaceChildren();
  const message=document.createElement('div');message.className='empty';
  message.textContent='No scene loaded. Create or import an object to inspect it here.';
- stage.append(message);
+ stage.append(message);if(cubeInStage)stage.append(cubeInStage);
 }
 
 let syncing=false,refreshTimer=0,canvasObserver=null;
@@ -437,7 +437,7 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
  .rp-cube-face{width:28px!important;height:28px!important;font-size:6px!important;border-color:#f0dfb8aa!important}
  .rp-cube-face.front{transform:rotateY(0deg) translateZ(14px)!important}.rp-cube-face.side{transform:rotateY(90deg) translateZ(14px)!important}.rp-cube-face.back{transform:rotateY(180deg) translateZ(14px)!important}.rp-cube-face.left{transform:rotateY(-90deg) translateZ(14px)!important}.rp-cube-face.top{transform:rotateX(90deg) translateZ(14px)!important}.rp-cube-face.bottom{transform:rotateX(-90deg) translateZ(14px)!important}
  .rp-cube-side .rp-cube-3d{transform:translateZ(-14px) rotateX(-8deg) rotateY(-90deg)!important}.rp-cube-back .rp-cube-3d{transform:translateZ(-14px) rotateX(-8deg) rotateY(-180deg)!important}.rp-cube-top .rp-cube-3d{transform:translateZ(-14px) rotateX(-90deg) rotateY(0deg)!important}
- .rp-main-cube{right:10px!important;bottom:10px!important}
+ .rp-main-cube{right:10px!important;bottom:10px!important}.rp-main-camera-side .rp-3d-floor{transform:perspective(700px) rotateX(58deg) rotateZ(-90deg)!important}.rp-main-camera-back .rp-3d-floor{transform:perspective(700px) rotateX(58deg) rotateZ(180deg)!important}.rp-main-camera-left .rp-3d-floor{transform:perspective(700px) rotateX(58deg) rotateZ(90deg)!important}.rp-main-camera-top .rp-3d-floor{top:0!important;height:100%!important;transform:none!important;background-size:30px 30px!important}.rp-main-camera-bottom .rp-3d-floor{top:0!important;height:100%!important;transform:perspective(700px) rotateX(180deg)!important}
  .rp-side-stage>.rp-orientation-cube{right:8px!important;bottom:8px!important}
  .rp-viewport-main>.rp-main-host{z-index:1}
  .rp-viewport-main>.rp-3d-guides{z-index:2}
@@ -474,7 +474,7 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
   Object.values(orientationMap).forEach(name=>mainCube.classList.remove(name));
   mainCube.classList.add(orientationMap[view]);
   mainCube.dataset.mainOrientation=view;
-  root.dataset.mainCameraView=view;
+  root.dataset.mainCameraView=view;root.classList.remove('rp-main-camera-front','rp-main-camera-side','rp-main-camera-back','rp-main-camera-left','rp-main-camera-top','rp-main-camera-bottom');root.classList.add('rp-main-camera-'+view);
  });
  if(mainCube){
   const cubeStyle=document.createElement('style');
