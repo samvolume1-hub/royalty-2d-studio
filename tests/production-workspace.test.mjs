@@ -203,3 +203,23 @@ test('secondary orientation cube supports all six standard orthographic directio
  assert.match(source,/rp-camera-left/);
  assert.match(source,/rp-camera-bottom/);
 });
+
+
+test('workspace-wide correction reclaims shell spacing and gives the vertical dock usable width',()=>{
+ assert.match(source,/padding:6px 8px 8px!important/);
+ assert.match(source,/grid-template-columns:minmax\(0,3fr\) 5px minmax\(220px,1fr\) 88px!important/);
+ assert.match(source,/grid-template-columns:minmax\(0,1fr\) 72px!important/);
+ assert.match(source,/min-height:34px!important;padding:5px 4px!important/);
+});
+test('native horizontal editor tabs are hidden and facial expressions are moved into the Assets library',()=>{
+ assert.match(source,/tabs\.style\.setProperty\('display','none','important'\)/);
+ assert.match(source,/editor\.querySelector\('\[data-inner-panel="sheet"\]'\)/);
+ assert.match(source,/assets\.prepend\(expression\)/);
+ assert.match(source,/rp-expression-library-section/);
+ assert.match(source,/grid-template-columns:repeat\(auto-fill,minmax\(58px,1fr\)\)!important/);
+});
+test('all editor panels and cards share compact spacing rules rather than front-page-only styling',()=>{
+ assert.match(source,/\.royalty-inner-panels \.card\{padding:9px!important;margin:0 0 7px!important/);
+ assert.match(source,/\.royalty-inner-panels \.tool-section\{padding:7px 0!important/);
+ assert.match(source,/\.royalty-inner-panels \.tool-title\{font-size:11px!important/);
+});
