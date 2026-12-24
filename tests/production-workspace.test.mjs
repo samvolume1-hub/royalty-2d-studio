@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const source=readFileSync(new URL('../src/production-workspace.js',import.meta.url),'utf8');
 const entry=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const standalone=readFileSync(new URL('../standalone.html',import.meta.url),'utf8');
 
 test('production entry loads the unified viewport workspace after existing engines',()=>{
  assert.match(entry,/animation-panel\.js/);
@@ -224,4 +225,12 @@ test('all editor panels and cards share compact spacing rules rather than front-
  assert.match(source,/\.royalty-inner-panels \.card\{padding:9px!important;margin:0 0 7px!important/);
  assert.match(source,/\.royalty-inner-panels \.tool-section\{padding:7px 0!important/);
  assert.match(source,/\.royalty-inner-panels \.tool-title\{font-size:11px!important/);
+});
+
+
+test('character editor opens blank without the Bobo starter asset or emoji UI glyphs',()=>{
+ assert.match(standalone,/prompt: '', name: ''/);
+ assert.match(standalone,/No character loaded/);
+ assert.doesNotMatch(standalone,/Bobo/);
+ assert.doesNotMatch(standalone,/[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}]/u);
 });
