@@ -165,3 +165,25 @@ test('camera toggle remains icon-only and does not add viewport label stickers',
  assert.doesNotMatch(source,/<span>Camera<\/span>/);
  assert.doesNotMatch(source,/MAIN VIEWPORT · CAMERA · GRID/);
 });
+
+
+test('professional workspace moves production tabs into a vertical right rail while retaining the bottom timeline dock',()=>{
+ assert.match(source,/grid-template-columns:minmax\(0,3fr\) 6px minmax\(210px,1fr\) 58px/);
+ assert.match(source,/flex-direction:column!important;align-items:stretch!important/);
+ assert.match(source,/root\.insertBefore\(tabs,dock\)/);
+ assert.match(source,/\.rp-dock\{grid-column:1\/4!important;grid-row:3/);
+});
+test('both viewports have compact independently operated semi-transparent orientation cubes',()=>{
+ assert.match(source,/rp-main-cube/);
+ assert.match(source,/Main viewport orientation cube/);
+ assert.match(source,/Main side view/);
+ assert.match(source,/data-main-camera-view/);
+ assert.match(source,/sideStage\.append\(sideCube\)/);
+ assert.match(source,/opacity:\.5!important/);
+ assert.match(source,/\.rp-orientation-cube:hover,\.rp-orientation-cube:focus-within\{opacity:1/);
+});
+test('asset browser is compact and the inner character library is accessed through its Assets panel',()=>{
+ assert.match(source,/rp-inner-library/);
+ assert.match(source,/grid-template-columns:repeat\(auto-fill,minmax\(112px,1fr\)\)/);
+ assert.match(source,/data-inner-panel="sheet"/);
+});
