@@ -79,6 +79,54 @@ body{overflow-x:hidden!important}
 @media(max-width:900px){.royalty-production{grid-template-columns:minmax(0,1fr) minmax(190px,.38fr);height:calc(100dvh - 100px);min-height:480px}.rp-viewport{min-height:0}.rp-frame{min-height:0}}
 @media(max-width:680px){.royalty-shell{padding:8px!important}.royalty-production{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 190px auto;gap:6px;height:auto;min-height:calc(100dvh - 85px)}.rp-viewport-main{grid-column:1;grid-row:2;min-height:52vh}.rp-viewport-side{grid-column:1;grid-row:3;min-height:190px}.rp-frame{min-height:0}.rp-viewport{min-height:0}.rp-dock{grid-column:1;grid-row:4;max-height:32vh}.rp-dock-panel{max-height:22vh}.rp-assets{grid-template-columns:1fr}.royalty-production-bar{flex-wrap:wrap}.royalty-production-bar .project-name{flex:1 1 100%;order:2}}
 @media(prefers-reduced-motion:reduce){.royalty-production *{transition:none!important;animation:none!important}}
+/* Desktop application frame: keep every workspace region inside the available window. */
+html,body{height:100%;overflow:hidden!important}
+#app{height:100dvh;min-height:0!important;overflow:hidden!important}
+.royalty-shell{box-sizing:border-box!important;height:100dvh!important;min-height:0!important;max-height:100dvh!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;padding:12px clamp(20px,2.4vw,36px) 18px!important}
+.royalty-head{flex:0 0 44px!important;min-height:44px!important;margin:0 0 8px!important}
+.royalty-production{box-sizing:border-box;flex:1 1 auto;min-height:0!important;height:auto!important;max-height:calc(100dvh - 76px)!important;grid-template-rows:36px minmax(0,1fr) auto;overflow:hidden}
+.rp-viewport{height:auto!important;min-height:0!important}
+.rp-dock{max-height:min(28vh,220px);min-height:36px;flex:0 0 auto}
+.rp-dock.rp-collapsed{height:36px;max-height:36px}
+.rp-dock-panel{max-height:min(22vh,170px);overscroll-behavior:contain}
+.rp-dock-tabs{min-height:34px;box-sizing:border-box;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.rp-dock-tabs .rp-button{white-space:nowrap;flex:0 0 auto}
+.rp-window-tools{position:absolute;z-index:5;top:7px;right:8px;display:flex;gap:4px}
+.rp-window-tools .rp-button{min-width:27px;padding:3px 7px}
+.rp-viewport-main>.rp-window-tools{top:7px;right:8px}
+.rp-viewport-side>.rp-side-controls{padding:5px 7px;min-height:32px;box-sizing:border-box}
+.rp-window-toggle[aria-pressed=true]{border-color:#c3a467;color:#f1dfb8}
+.rp-viewport[hidden]{display:none!important}
+.royalty-production.rp-main-hidden{grid-template-columns:minmax(0,1fr)}
+.royalty-production.rp-main-hidden .rp-viewport-main,.royalty-production.rp-main-hidden .rp-divider{display:none!important}
+.royalty-production.rp-main-hidden .rp-viewport-side{grid-column:1/-1}
+.royalty-production.rp-side-hidden .rp-viewport-main{grid-column:1/-1}
+.royalty-production.rp-main-expanded .rp-viewport-main{grid-column:1/-1}
+.royalty-production-bar .rp-button,.rp-side-controls .rp-button,.rp-dock-tabs .rp-button{font:600 11px/1.2 Inter,system-ui,sans-serif!important;min-height:28px!important;padding:5px 9px!important;letter-spacing:.1px}
+.rp-button{box-sizing:border-box;font:600 11px/1.2 Inter,system-ui,sans-serif!important;min-height:28px;padding:5px 9px;letter-spacing:.1px}
+.rp-viewport-label{font-size:10px;line-height:1.2;padding:5px 8px}
+.rp-dock-panel,.rp-dock-panel *{font-size:12px}
+.rp-dock-panel h1{font-size:19px!important}.rp-dock-panel h2{font-size:16px!important}.rp-dock-panel h3{font-size:14px!important}
+.rp-dock-panel button,.rp-dock-panel input,.rp-dock-panel select{font:500 12px/1.25 Inter,system-ui,sans-serif!important;min-height:30px!important;padding:6px 9px!important}
+.rp-dock-panel label{font-size:12px;line-height:1.35}
+.rp-asset-card{font-size:12px}.rp-asset-card b{font-size:13px}.rp-asset-card small{font-size:11px}
+@media(max-width:900px) and (min-width:681px){
+ .royalty-shell{padding:10px 16px 14px!important}
+ .royalty-production{max-height:calc(100dvh - 72px)!important;grid-template-rows:36px minmax(0,1fr) auto}
+ .rp-dock{max-height:24vh}.rp-dock-panel{max-height:18vh}
+}
+@media(max-width:680px){
+ html,body,#app{height:auto!important;min-height:100%!important;overflow:auto!important}
+ .royalty-shell{height:auto!important;min-height:100dvh!important;max-height:none!important;overflow:visible!important;padding:10px!important}
+ .royalty-head{flex-basis:auto!important}
+ .royalty-production{flex:0 0 auto;max-height:none!important;height:auto!important;min-height:calc(100dvh - 75px)!important;overflow:visible;grid-template-rows:auto minmax(340px,58vh) minmax(150px,24vh) auto}
+ .rp-viewport-main{grid-column:1;grid-row:2;min-height:340px!important}
+ .rp-viewport-side{grid-column:1;grid-row:3;min-height:150px!important}
+ .rp-dock{grid-column:1;grid-row:4;max-height:38vh}
+ .rp-dock-panel{max-height:30vh}
+ .rp-dock-tabs{flex-wrap:nowrap}
+ .rp-window-tools{top:5px;right:5px}
+}
 `;
 document.head.append(style);
 
@@ -97,12 +145,12 @@ production.innerHTML=`
   <button class="rp-button" data-editor-action="export">SVG</button>
   <button class="rp-button active" data-mode="2d" aria-pressed="true">2D Plain</button>
   <button class="rp-button" data-mode="3d" aria-pressed="false" title="2.5D camera preview of the current vector artwork; native 3D mesh editing is a separate engine milestone">3D Plain</button>
-  <button class="rp-button" data-expand="main">Expand View</button>
+  <button class="rp-button" data-window-toggle="main" aria-pressed="false">Hide Main</button><button class="rp-button" data-window-toggle="side" aria-pressed="false">Hide Side</button>
  </div>
- <section class="rp-viewport rp-viewport-main"><span class="rp-viewport-label">MAIN VIEWPORT · CAMERA · GRID</span><div class="rp-main-host"></div></section>
+ <section class="rp-viewport rp-viewport-main"><span class="rp-viewport-label">MAIN VIEWPORT · CAMERA · GRID</span><div class="rp-window-tools"><button class="rp-button" data-window-toggle="main" aria-pressed="false" title="Close main viewport">Hide</button><button class="rp-button" data-expand="main" title="Maximize main viewport">Maximize</button></div><div class="rp-main-host"></div></section>
  <div class="rp-divider" role="separator" aria-orientation="vertical" aria-label="Resize main and secondary viewports" tabindex="0"></div>
  <section class="rp-viewport rp-viewport-side">
-  <div class="rp-side-controls"><span>ORTHOGRAPHIC VIEW</span><div><button class="rp-button active" data-side-view="side" aria-pressed="true">SIDE</button><button class="rp-button" data-side-view="back" aria-pressed="false">BACK</button><button class="rp-button" data-side-view="top" aria-pressed="false">TOP</button></div><button class="rp-button" data-expand="side" title="Hide secondary viewport">×</button></div>
+  <div class="rp-side-controls"><span>ORTHOGRAPHIC VIEW</span><div><button class="rp-button active" data-side-view="side" aria-pressed="true">SIDE</button><button class="rp-button" data-side-view="back" aria-pressed="false">BACK</button><button class="rp-button" data-side-view="top" aria-pressed="false">TOP</button></div><button class="rp-button" data-window-toggle="side" aria-pressed="false" title="Close secondary viewport">Hide</button></div>
   <div class="rp-side-stage"><div class="empty">Loading synchronized view…</div></div>
  </section>
  <section class="rp-dock">
@@ -200,14 +248,25 @@ production.addEventListener('click',event=>{
   if(svg)svg.style.transform=button.dataset.mode==='3d'?'perspective(1100px) rotateX(7deg) rotateY(-8deg) scale(.94)':'none';
  }
  if(button.dataset.sideView)selectSideView(button.dataset.sideView);
+ if(button.dataset.windowToggle){
+  const target=button.dataset.windowToggle,main=production.querySelector('.rp-viewport-main'),side=production.querySelector('.rp-viewport-side');
+  const hiding=target==='main'? !production.classList.contains('rp-main-hidden') : !production.classList.contains('rp-side-hidden');
+  if(target==='main'){
+   production.classList.toggle('rp-main-hidden',hiding);
+   if(hiding&&production.classList.contains('rp-side-hidden'))production.classList.remove('rp-side-hidden');
+  }else{
+   production.classList.toggle('rp-side-hidden',hiding);
+   if(hiding&&production.classList.contains('rp-main-hidden'))production.classList.remove('rp-main-hidden');
+  }
+  production.querySelectorAll('[data-window-toggle="'+target+'"]').forEach(control=>{control.textContent=hiding?'Show':'Hide';control.setAttribute('aria-pressed',String(hiding));control.title=(hiding?'Open ':'Close ')+(target==='main'?'main':'secondary')+' viewport';});
+ }
  if(button.dataset.expand==='main'){
-  production.querySelector('.rp-viewport-main').classList.toggle('rp-fullscreen');
-  const expanded=production.classList.toggle('rp-main-expanded');production.style.gridTemplateColumns=expanded?'minmax(0,1fr)':'';
+  const expanded=production.classList.toggle('rp-main-expanded');
+  production.querySelectorAll('[data-expand="main"]').forEach(control=>control.textContent=expanded?'Restore':'Maximize');
+  production.classList.remove('rp-side-hidden','rp-main-hidden');
+  production.style.gridTemplateColumns=expanded?'minmax(0,1fr)':'';
  }
- if(button.dataset.expand==='side'){
-  const side=production.querySelector('.rp-viewport-side');side.hidden=!side.hidden;
-  production.classList.toggle('rp-side-hidden',side.hidden);production.style.gridTemplateColumns=side.hidden?'minmax(0,1fr)':'';
- }
+ if(button.dataset.expand==='side')production.classList.toggle('rp-side-hidden');
 });
 function selectSideView(view){
  production.querySelectorAll('[data-side-view]').forEach(b=>{const active=b.dataset.sideView===view;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
