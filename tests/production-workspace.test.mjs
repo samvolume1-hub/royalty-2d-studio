@@ -40,3 +40,19 @@ test('Smart Asset Library is curated, versioned and requires testing before appr
  assert.match(source,/if\(!item\.tested\)/);
  assert.match(source,/approved:false/);
 });
+
+test('main drawing grid fills the complete viewport instead of collapsing into a strip',()=>{
+ assert.match(source,/\.rp-main-host\{position:absolute;inset:0/);
+ assert.match(source,/\.rp-frame\{position:absolute;inset:0;width:100%;height:100%/);
+ assert.match(source,/\.stage\{flex:1 1 auto!important;width:100%!important;height:auto!important;min-height:0!important/);
+ assert.match(source,/background-image:linear-gradient\(#a8adaf45 1px,transparent 1px\),linear-gradient\(90deg,#a8adaf45 1px,transparent 1px\)/);
+ assert.match(source,/\.canvas-card\{display:flex!important;flex:1 1 auto!important;flex-direction:column!important/);
+});
+
+test('secondary dock is collapsed by default and all controls use compact sizing',()=>{
+ assert.match(source,/rp-dock\.classList\.add\('rp-collapsed'\)/);
+ assert.match(source,/rp-dock\.rp-collapsed \.rp-dock-panel\{display:none!important\}/);
+ assert.match(source,/\.rp-button\{[^}]*padding:4px 7px/);
+ assert.match(source,/\.royalty-inner-tabs button\{[^}]*font-size:9px/);
+ assert.match(source,/\.canvas-card button,\.royalty-inner-dock button[^}]*min-height:21px/);
+});
