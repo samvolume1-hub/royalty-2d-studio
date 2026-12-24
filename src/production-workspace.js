@@ -366,7 +366,7 @@ function installEditor(){
  .canvas-export-actions{display:none!important}
  .canvas-tools{padding:0 5px!important;margin:0 0 4px!important}
  .canvas-card button,.royalty-inner-dock button,.canvas-card select,.royalty-inner-dock select{font:500 11px/1.25 Inter,system-ui,sans-serif!important;padding:5px 9px!important;min-height:28px!important}
- .stage{flex:1 1 auto!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;border-radius:3px!important;background-color:#777d80!important;background-image:linear-gradient(#a8adaf45 1px,transparent 1px),linear-gradient(90deg,#a8adaf45 1px,transparent 1px)!important;background-size:28px 28px!important}
+ .stage{flex:1 1 auto!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;border-radius:3px!important;background-color:#777d80!important;background-image:linear-gradient(#a8adaf45 1px,transparent 1px),linear-gradient(90deg,#a8adaf45 1px,transparent 1px)!important;background-size:28px 28px!important;transform-origin:50% 50%;transition:transform .25s ease;transform-style:preserve-3d;perspective:1200px}.stage.rp-mode-3d{transform:perspective(1200px) rotateX(10deg) scale(.96)}.stage.rp-camera-side{transform:perspective(1100px) rotateY(42deg) scale(.92)}.stage.rp-camera-back{transform:perspective(1100px) rotateY(180deg)}.stage.rp-camera-left{transform:perspective(1100px) rotateY(-42deg) scale(.92)}.stage.rp-camera-top{transform:perspective(1100px) rotateX(48deg) scale(.9)}.stage.rp-camera-bottom{transform:perspective(1100px) rotateX(-48deg) scale(.9)}.stage.rp-camera-front{transform:none}
  .stage svg{width:100%!important;height:100%!important;max-height:none!important;object-fit:contain!important;transform-origin:center!important}
  .stage #canvas{position:relative;z-index:1}
  .stage-tags{display:none!important}
@@ -488,6 +488,8 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
   mainCube.classList.add(orientationMap[view]);
   mainCube.dataset.mainOrientation=view;
   root.dataset.mainCameraView=view;root.classList.remove('rp-main-camera-front','rp-main-camera-side','rp-main-camera-back','rp-main-camera-left','rp-main-camera-top','rp-main-camera-bottom');root.classList.add('rp-main-camera-'+view);
+  const editorStage=frame.contentDocument?.querySelector('.stage');
+  if(editorStage){editorStage.classList.remove('rp-camera-front','rp-camera-side','rp-camera-back','rp-camera-left','rp-camera-top','rp-camera-bottom');editorStage.classList.add('rp-camera-'+view);}
  });
  if(mainCube){
   const cubeStyle=document.createElement('style');
@@ -652,7 +654,7 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
  const tabs=root.querySelector('.rp-dock-tabs');
  if(!dock||!tabs)return;
  const view=document.createElement('section');
- view.className='rp-main-panel-view';
+ view.className='rp-main-panel-view';view.hidden=true;
  view.setAttribute('aria-label','Expanded workspace panel');
  view.innerHTML='<header class="rp-main-panel-head"><strong class="rp-main-panel-title">Animation</strong><button class="rp-button" type="button" data-panel-restore>Return to Viewport</button></header><div class="rp-main-panel-host"></div>';
  root.append(view);
