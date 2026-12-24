@@ -140,7 +140,7 @@ const backupCodec = readFileSync(new URL('../src/lib/workspace-backups.js', impo
 
 test('Film and Game workspaces support portable, validated project backups', () => {
   assert.match(backupCodec, /WORKSPACE_BACKUP_FORMAT = 'royalty-studio-workspaces'/);
-  assert.match(backupCodec, /WORKSPACE_BACKUP_VERSION = 2/);
+  assert.match(backupCodec, /WORKSPACE_BACKUP_VERSION = 3/);
   assert.match(workspaces, /Export workspace backup/);
   assert.match(workspaces, /Import workspace backup/);
   assert.match(workspaces, /Interactive level map/);
@@ -166,7 +166,7 @@ test('workspace backup codec round-trips Film and Game projects safely', () => {
   };
   const backup = createWorkspaceBackup(original, '2026-12-24T00:00:00.000Z');
   assert.equal(backup.format, 'royalty-studio-workspaces');
-  assert.equal(backup.version, 2);
+  assert.equal(backup.version, 3);
   assert.deepEqual(parseWorkspaceBackup(JSON.parse(JSON.stringify(backup))), original);
 });
 
