@@ -191,7 +191,7 @@ production.innerHTML=`
   
   <button class="rp-button" data-window-toggle="main" aria-pressed="false">Hide Main</button><button class="rp-button" data-window-toggle="side" aria-pressed="false">Hide Side</button>
  </div>
- <section class="rp-viewport rp-viewport-main"><div class="rp-main-host"></div><div class="rp-focus-host" hidden></div><div class="rp-input-hints" aria-label="Viewport mouse and keyboard controls"><strong>VIEWPORT</strong><span><kbd>Wheel</kbd> Zoom</span><span><kbd>MMB drag</kbd> Pan</span><span><kbd>Click</kbd> Select</span><span><kbd>V</kbd> Select tool</span><span><kbd>Space</kbd> + drag Pan</span><span><kbd>0</kbd> Fit</span></div><div class="rp-3d-guides" role="group" aria-label="3D viewport orientation controls"><div class="rp-3d-floor"></div><span class="rp-3d-axis x"></span><span class="rp-3d-axis y"></span><span class="rp-3d-axis z"></span><span class="rp-3d-axis-label x">X</span><span class="rp-3d-axis-label y">Y</span><span class="rp-3d-axis-label z">Z / DEPTH</span></div></section>
+ <section class="rp-viewport rp-viewport-main"><div class="rp-main-host"></div><div class="rp-focus-host" hidden></div><div class="rp-input-hints" aria-label="Viewport mouse and keyboard controls"><strong>VIEWPORT</strong><span><kbd>Wheel</kbd> Zoom</span><span><kbd>MMB drag</kbd> Pan</span><span><kbd>Click</kbd> Select</span><span><kbd>V</kbd> Select tool</span><span><kbd>Space</kbd> + drag Pan</span><span><kbd>0</kbd> Fit</span></div></section>
  <div class="rp-divider" role="separator" aria-orientation="vertical" aria-label="Resize main and secondary viewports" tabindex="0"></div>
  <section class="rp-viewport rp-viewport-side">
   <div class="rp-side-controls"><div class="rp-side-view-buttons"><button class="rp-button active" data-side-view="side" aria-pressed="true">SIDE</button><button class="rp-button" data-side-view="back" aria-pressed="false">BACK</button><button class="rp-button" data-side-view="top" aria-pressed="false">TOP</button></div><div class="rp-orientation-cube rp-cube-side" role="group" aria-label="Viewport orientation cube"><div class="rp-cube-3d"><button class="rp-cube-face front" type="button" data-camera-view="front" aria-label="Select front view">FRONT</button><button class="rp-cube-face side" type="button" data-camera-view="side" aria-label="Select side view">SIDE</button><button class="rp-cube-face back" type="button" data-camera-view="back" aria-label="Select back view">BACK</button><button class="rp-cube-face left" type="button" data-camera-view="left" aria-label="Select left view">LEFT</button><button class="rp-cube-face top" type="button" data-camera-view="top" aria-label="Select top view">TOP</button><button class="rp-cube-face bottom" type="button" data-camera-view="bottom" aria-label="Select bottom view">BOTTOM</button></div></div><button class="rp-button" data-window-toggle="side" aria-pressed="false" title="Close secondary viewport">Hide</button></div>
@@ -303,7 +303,7 @@ production.addEventListener('click',event=>{
   const doc=frame.contentDocument,stage=doc?.querySelector('.stage'),svg=doc?.querySelector('#canvas');
   if(stage){stage.classList.toggle('rp-mode-3d',is3d);stage.classList.toggle('rp-mode-2d',!is3d);}
   doc?.defaultView?.royaltySceneStage?.setMode(button.dataset.mode);
-  if(svg){svg.style.transform='none';svg.style.transformOrigin='center center';}
+
   production.querySelectorAll('.rp-camera-views button').forEach(control=>control.disabled=!is3d);
   production.dataset.cameraView=is3d?'front':'2d';
  }
@@ -405,6 +405,7 @@ function installEditor(){
  const canvas=doc.querySelector('#canvas');
  if(canvas){canvas.replaceChildren();canvas.setAttribute('aria-label','Empty production canvas');const rig=doc.querySelector('#rig-overlay');if(rig)rig.replaceChildren();const ref=doc.querySelector('#imported-png-reference');if(ref){ref.removeAttribute('src');ref.hidden=true;}const deform=doc.querySelector('#rig-deform-preview');if(deform)deform.hidden=true;canvasObserver=new MutationObserver(()=>{if(!syncing)scheduleSideSync();});canvasObserver.observe(canvas,{childList:true,subtree:true,attributes:true});}
  const sceneStage=createSceneStage(doc,{stage:doc.querySelector('.stage'),storageKey:'royalty-2d-scene-stage-v1'});doc.defaultView.royaltySceneStage=sceneStage;
+ const initialScene=sceneStage.getState();production.classList.toggle('rp-mode-3d',initialScene.mode==='3d');production.classList.toggle('rp-mode-2d',initialScene.mode!=='3d');production.querySelectorAll('[data-mode]').forEach(control=>{const active=control.dataset.mode===initialScene.mode;control.classList.toggle('active',active);control.setAttribute('aria-pressed',String(active));});
  doc.addEventListener('click',e=>{if(e.target.closest('button,input,select,textarea'))scheduleSideSync();},true);
  doc.addEventListener('change',scheduleSideSync,true);
  doc.addEventListener('input',scheduleSideSync,true);
