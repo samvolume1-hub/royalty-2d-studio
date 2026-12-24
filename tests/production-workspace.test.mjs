@@ -195,7 +195,7 @@ test('character editor tabs are mirrored in the right rail and facial expression
  assert.ok(source.includes("tab.click()"),'editor rail buttons must activate the matching native editor tab');
  assert.match(source,/doc\.querySelector\('\.royalty-inner-tabs'\)/);
  assert.match(source,/facial expressions/i);
- assert.match(source,/sheet\.append\(expression\)/);
+ assert.match(source,/assets\.append\(section\)/);
 });
 test('secondary orientation cube supports all six standard orthographic directions',()=>{
  for(const view of ['front','side','back','left','top','bottom'])assert.ok(source.includes('data-camera-view="'+view+'"'), 'missing '+view+' camera face');
