@@ -490,3 +490,46 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
   editorDocument.head.append(editorStyle);
  }
 })();
+
+
+/* Put the character-editor tool tabs in the same right rail; expression presets live in Assets. */
+(()=>{
+ const root=document.querySelector('.royalty-production'),rail=root?.querySelector('.rp-dock-tabs');
+ if(!root||!rail||rail.dataset.innerTabsAdded==='yes')return;
+ rail.dataset.innerTabsAdded='yes';
+ const separator=document.createElement('div');separator.className='rp-rail-separator';separator.textContent='EDITOR';rail.append(separator);
+ const entries=[['tools','Tools'],['brief','Character'],['ai','AI Forge'],['rig','Rig'],['motion','Motion'],['sheet','Assets']];
+ for(const [key,label] of entries){
+  const button=document.createElement('button');button.type='button';button.className='rp-button rp-inner-rail-button';button.dataset.innerDock=key;button.textContent=label;button.setAttribute('aria-label',label+' editor panel');button.title=label;rail.append(button);
+ }
+ const railStyle=document.createElement('style');
+ railStyle.textContent='.rp-rail-separator{flex:0 0 auto;margin:5px 1px 2px;padding-top:7px;border-top:1px solid #596164;color:#c3a467;text-align:center;font:700 8px/1 Inter,system-ui,sans-serif;letter-spacing:.7px}.rp-inner-rail-button{font-size:9px!important;min-height:34px!important;padding:4px 2px!important}.rp-inner-rail-button[aria-pressed=true]{border-color:#c3a467!important;background:#3a3325!important;color:#f1dfb8!important}@media(max-width:680px){.rp-rail-separator{font-size:7px}.rp-inner-rail-button{font-size:8px!important;min-height:32px!important}}';
+ document.head.append(railStyle);
+ root.addEventListener('click',event=>{
+  const button=event.target.closest('[data-inner-dock]');if(!button)return;
+  const doc=frame.contentDocument,tab=doc?.querySelector('[data-inner="'+button.dataset.innerDock+'"]');
+  if(!tab)return;
+  tab.click();
+  rail.querySelectorAll('[data-inner-dock]').forEach(item=>{const active=item===button;item.setAttribute('aria-pressed',String(active));item.classList.toggle('active',active);});
+ });
+ const installObserver=new MutationObserver(()=>{
+  const doc=frame.contentDocument;if(!doc)return;
+  const tabs=doc.querySelector('.royalty-inner-tabs');
+  if(tabs)tabs.style.display='none';
+  const toolkit=doc.querySelector('.royalty-inner-panels .toolkit');
+  if(toolkit){
+   const expression=[...toolkit.querySelectorAll('.tool-section')].find(section=>/facial expressions/i.test(section.textContent||''));
+   const sheet=doc.querySelector('[data-inner-panel="sheet"]');
+   if(expression&&sheet&&!sheet.contains(expression)){sheet.append(expression);expression.classList.add('rp-expression-library-section');}
+  }
+ });
+ if(frame.contentDocument?.documentElement)installObserver.observe(frame.contentDocument.documentElement,{childList:true,subtree:true});
+ const doc=frame.contentDocument;
+ if(doc){
+  const tabs=doc.querySelector('.royalty-inner-tabs');if(tabs)tabs.style.display='none';
+  const toolkit=doc.querySelector('.royalty-inner-panels .toolkit');
+  const expression=toolkit&&[...toolkit.querySelectorAll('.tool-section')].find(section=>/facial expressions/i.test(section.textContent||''));
+  const sheet=doc.querySelector('[data-inner-panel="sheet"]');
+  if(expression&&sheet&&!sheet.contains(expression)){sheet.append(expression);expression.classList.add('rp-expression-library-section');}
+ }
+})();
