@@ -9,7 +9,7 @@
 html,body{min-height:100%;background:#090a0d!important;color:var(--royalty-text)!important}
 body{background:radial-gradient(ellipse at 82% 0%,#28251a 0,transparent 34%),linear-gradient(135deg,#08090c,#111318 55%,#090a0d)!important}
 #app{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
-.royalty-shell{width:100%!important;max-width:none!important;margin:0!important;padding:12px clamp(10px,1.8vw,28px) 34px!important;color:var(--royalty-text)!important}
+.royalty-shell{width:100%!important;max-width:none!important;margin:0 auto!important;padding:20px clamp(24px,3vw,52px) 44px!important;color:var(--royalty-text)!important}
 .royalty-shell *{box-sizing:border-box}
 .royalty-head{position:relative;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;min-height:82px;padding:10px 14px!important;margin:0 0 10px!important;border:1px solid #48433a;border-bottom:2px solid var(--royalty-gold)!important;border-radius:8px!important;background:linear-gradient(110deg,#101216 0%,#191b20 52%,#0c0e12 100%)!important;box-shadow:0 8px 26px #0008!important;overflow:hidden}
 .royalty-head:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;background:repeating-linear-gradient(132deg,transparent 0 84px,#77736b 85px 87px,transparent 88px 150px);mask-image:linear-gradient(90deg,transparent,#000 55%,#000)}
@@ -57,7 +57,7 @@ body{background:radial-gradient(ellipse at 82% 0%,#28251a 0,transparent 34%),lin
 #character-forge-workspace{margin-top:12px!important}
 #character-forge-workspace iframe{display:block;width:100%;height:calc(100vh - 170px);min-height:980px;border:1px solid #5d5128!important;border-radius:8px!important;background:#090a0d!important;box-shadow:0 8px 26px #0009}
 @media(max-width:760px){
- .royalty-shell{padding:8px 8px 24px!important}
+ .royalty-shell{padding:14px 14px 28px!important}
  .royalty-head{align-items:flex-start!important;flex-wrap:wrap;min-height:0;padding:10px!important}
  .royalty-mark{width:46px!important;height:46px!important;font-size:28px!important}
  .royalty-brand{gap:10px!important}
