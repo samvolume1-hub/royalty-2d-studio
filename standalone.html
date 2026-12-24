@@ -327,7 +327,7 @@ function draw(){
  const status=$('#save-status'); if(status)status.textContent='Autosaved in this browser';
 }
 function save(){try{localStorage.setItem('royalty2d-project',JSON.stringify({...state,palette:[...palette]}));}catch{}}
-function load(){try{const saved=JSON.parse(localStorage.getItem('royalty2d-project'));if(saved&&(!saved.prompt||saved.name==='Untitled Character')){localStorage.removeItem('royalty2d-project');return;}if(saved&&saved.prompt){Object.assign(state,saved);setPalette();if(Array.isArray(saved.palette)&&saved.palette.length===3&&saved.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c)))palette=[...saved.palette];}}catch{}}
+function load(){try{const saved=JSON.parse(localStorage.getItem('royalty2d-project'));if(saved&&(!saved.prompt||saved.name==='Untitled Character'||saved.name?.toLowerCase()==='bobo')){localStorage.removeItem('royalty2d-project');return;}if(saved&&saved.prompt){Object.assign(state,saved);setPalette();if(Array.isArray(saved.palette)&&saved.palette.length===3&&saved.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c)))palette=[...saved.palette];}}catch{}}
 function escapeXml(value){return String(value).replace(/[&<>\"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&apos;'}[ch]));}
 function svgStyles(){return `<style>.outline{stroke:#28233b;stroke-width:3.3;stroke-linecap:round;stroke-linejoin:round}</style>`;}
 function makeSvg(view){return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="780" viewBox="0 0 400 390"><title>${escapeXml(state.name||character)} — ${view} view</title><desc>Locally generated vector-style character concept. View is an approximation.</desc>${svgStyles()}<rect width="400" height="390" fill="#f2f0f8"/>${characterSvg(view)}</svg>`;}
