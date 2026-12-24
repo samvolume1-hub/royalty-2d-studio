@@ -92,7 +92,7 @@ function renderPlaytest(){
   const world=data.worlds.find(x=>x.id===data.selectedWorld);const level=world?.levels.find(x=>x.id===data.selectedLevel);
   if(!level){box.innerHTML='<p class="royalty-muted">Select a level to playtest.</p>';return;}
   if(!Array.isArray(level.map)||level.map.length!==MAP_SIZE)level.map=Array(MAP_SIZE).fill('grass');
-  box.innerHTML=level.map.map((tile,index)=>{const kind=validTiles.has(tile)?tile:'grass';const player=playtest.active&&playtest.x===index%12&&playtest.y===Math.floor(index/12);return `<div class="tile-cell" data-tile-kind="${kind}" aria-label="Play cell ${index+1}: ${kind}">${player?'🧑':TILE_GLYPHS[kind]}</div>`;}).join('');
+  box.innerHTML=level.map.map((tile,index)=>{const kind=validTiles.has(tile)?tile:'grass';const player=playtest.active&&playtest.x===index%12&&playtest.y===Math.floor(index/12);return `<div class="tile-cell" data-tile-kind="${kind}" aria-label="Play cell ${index+1}: ${kind}">${player&&world?.characterId&&sharedCharacterById(data.characters,world.characterId)?'<img alt="'+escapeHtml(sharedCharacterById(data.characters,world.characterId).name)+'" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(sharedCharacterById(data.characters,world.characterId).svg)+'" style="width:90%;height:90%;object-fit:contain">':player?'🧑':TILE_GLYPHS[kind]}</div>`;}).join('');
   setStatus('playtest-status',playtest.active?`Playing · WASD / arrows · Treasures collected: ${playtest.score}`:'Press Start playtest, then move with WASD or arrow keys.');
 }
 function drawFilmPreview(sceneOverride=null,indexOverride=null,time=0){
