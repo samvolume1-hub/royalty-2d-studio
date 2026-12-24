@@ -189,12 +189,14 @@ test('asset browser is compact and the inner character library is accessed throu
 });
 
 test('character editor tabs are mirrored in the right rail and facial expressions are filed in Assets',()=>{
- assert.match(source,/const entries=\[\['tools','Tools'\],\['brief','Character'\],\['ai','AI Forge'\],\['rig','Rig'\],\['motion','Motion'\],\['sheet','Assets'\]\]/);\n assert.match(source,/button\.dataset\.innerDock=key/);
+ assert.match(source,/const entries=\[\['tools','Tools'\],\['brief','Character'\],\['ai','AI Forge'\],\['rig','Rig'\],\['motion','Motion'\],\['sheet','Assets'\]\]/);
+ assert.ok(source.includes('button.dataset.innerDock=key'),'editor rail buttons must expose their panel key as data-inner-dock');
+ assert.ok(source.includes("closest('[data-inner-dock]')"),'right rail must delegate clicks from its data-inner-dock buttons');
+ assert.ok(source.includes("tab.click()"),'editor rail buttons must activate the matching native editor tab');
  assert.match(source,/doc\.querySelector\('\.royalty-inner-tabs'\)/);
  assert.match(source,/facial expressions/i);
  assert.match(source,/sheet\.append\(expression\)/);
 });
-
 test('secondary orientation cube supports all six standard orthographic directions',()=>{
  for(const view of ['front','side','back','left','top','bottom'])assert.ok(source.includes('data-camera-view="'+view+'"'), 'missing '+view+' camera face');
  assert.match(source,/front','side','back','left','top','bottom/);
