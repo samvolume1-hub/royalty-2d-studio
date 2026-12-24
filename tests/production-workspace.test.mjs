@@ -20,8 +20,8 @@ test('unified workspace provides a dominant viewport and smaller orthographic vi
  assert.match(source,/pointermove/);
 });
 
-test('production controls expose camera modes and retain editor operations',()=>{
- for(const label of ['2D','Camera','Maximize','SIDE','BACK','TOP'])assert.ok(source.includes(label),label+' control missing');
+test('production controls expose 2D mode, right-side view presets and editor operations',()=>{
+ for(const label of ['2D','SIDE','BACK','TOP'])assert.ok(source.includes(label),label+' control missing');
  for(const id of ['save-project','undo','redo','reset','import-png-top','export-png-top','export'])assert.ok(source.includes(id),id+' action missing');
 });
 
@@ -92,34 +92,32 @@ test('viewport open-close controls use explicit Show Main and Show Side labels',
 });
 
 
-test('camera control switches the main viewport into a visible 3D orientation with cube and XYZ floor axes',()=>{
+test('3D viewport mode retains the perspective floor and independent XYZ axes',()=>{
  assert.match(source,/rp-camera-control/);
- assert.match(source,/aria-label="Camera toggle 3D view"/);
+ assert.match(source,/aria-label="Toggle 3D view"/);
  assert.match(source,/rp-3d-guides/);
  assert.match(source,/rp-3d-floor/);
- assert.match(source,/rp-orientation-cube/);
- for(const axis of ['X','Y','Z \/ DEPTH'])assert.ok(source.includes(axis),'axis label missing: '+axis);
  assert.match(source,/production\.classList\.toggle\('rp-mode-3d',is3d\)/);
  assert.match(source,/production\.classList\.toggle\('rp-mode-2d',!is3d\)/);
  assert.match(source,/svg\.style\.transform='none'/);
- assert.match(source,/data-camera-view="front"/);
- assert.match(source,/data-camera-view="side"/);
- assert.match(source,/data-camera-view="top"/);
  assert.match(source,/perspective\(700px\) rotateX\(58deg\)/);
  assert.match(source,/rp-mode-2d \.rp-3d-guides\{display:none!important\}/);
- assert.match(source,/\.rp-3d-axis\.x\{/);
- assert.match(source,/\.rp-3d-axis\.y\{/);
- assert.match(source,/\.rp-3d-axis\.z\{/);
+ for(const axis of ['.rp-3d-axis.x{','.rp-3d-axis.y{','.rp-3d-axis.z{'])assert.ok(source.includes(axis),'axis missing: '+axis);
 });
 
 test('viewport starts with a clean canvas and no preloaded character artwork',()=>{
  assert.match(source,/canvas\.replaceChildren\(\)/);
  assert.match(source,/Empty production canvas/);
 });
-test('3D orientation cube faces are interactive camera controls',()=>{
- for(const view of ['front','side','top'])assert.match(source,new RegExp('data-camera-view="'+view+'"[^>]*role="button"'));
- assert.match(source,/closest\('button,\[data-camera-view\]'\)/);
- assert.match(source,/pointer-events:auto!important/);
+test('right-side orientation cube is a real 3D cube with clickable SIDE, BACK and TOP faces',()=>{
+ for(const view of ['side','back','top'])assert.match(source,new RegExp('data-camera-view="'+view+'"'));
+ assert.match(source,/\.rp-cube-3d\{[^}]*transform-style:preserve-3d/);
+ assert.match(source,/\.rp-cube-side \.rp-cube-3d\{[^}]*rotateY\(-90deg\)/);
+ assert.match(source,/\.rp-cube-back \.rp-cube-3d\{[^}]*rotateY\(-180deg\)/);
+ assert.match(source,/\.rp-cube-top \.rp-cube-3d\{[^}]*rotateX\(-90deg\)/);
+ assert.match(source,/if\(button\.dataset\.sideView\)selectSideView\(button\.dataset\.sideView\)/);
+ assert.match(source,/if\(\['side','back','top'\]\.includes\(view\)\)selectSideView\(view\)/);
+ assert.match(source,/cube\.classList\.add\('rp-cube-'\+view\)/);
 });
 test('2D hides 3D guides and the floor grid is positioned across the viewport',()=>{
  assert.match(source,/\.rp-3d-guides\{display:none!important\}/);
@@ -150,15 +148,20 @@ test('3D floor is raised to the viewport horizon and XYZ axes use distinct direc
  assert.match(source,/rotate\(-90deg\)/);
  assert.match(source,/rotate\(90deg\)/);
 });
-test('orientation cube accepts pointer input and routes its faces to camera presets',()=>{
- assert.match(source,/\.rp-orientation-cube\{[^}]*pointer-events:auto!important/);
- assert.match(source,/data-camera-view="front"[^>]*role="button"[^>]*tabindex="0"/);
- assert.match(source,/data-camera-view="side"[^>]*role="button"[^>]*tabindex="0"/);
- assert.match(source,/data-camera-view="top"[^>]*role="button"[^>]*tabindex="0"/);
- assert.match(source,/event\.target\.closest\('button,\[data-camera-view\]'\)/);
+test('orientation cube is placed beside the right-side buttons instead of overlaying the main viewport',()=>{
+ assert.match(source,/\.rp-side-controls\{display:flex;align-items:center;justify-content:space-between/);
+ assert.match(source,/\.rp-orientation-cube\{position:relative/);
+ assert.match(source,/data-camera-view="side"/);
+ assert.match(source,/data-camera-view="back"/);
+ assert.match(source,/data-camera-view="top"/);
+ assert.doesNotMatch(source,/MAIN VIEWPORT · CAMERA · GRID/);
+ assert.doesNotMatch(source,/class="rp-window-tools"/);
+ assert.doesNotMatch(source,/class="rp-camera-views"/);
+ assert.match(source,/\.stage-tags\{display:none!important\}/);
 });
-test('camera presets no longer rotate flat SVG artwork and only one 3D toggle remains',()=>{
+test('camera toggle remains icon-only and does not add viewport label stickers',()=>{
  assert.doesNotMatch(source,/perspective\(900px\) rotate[XY]/);
  assert.doesNotMatch(source,/>3D Plain</);
- assert.match(source,/<span>Camera<\/span>/);
+ assert.doesNotMatch(source,/<span>Camera<\/span>/);
+ assert.doesNotMatch(source,/MAIN VIEWPORT · CAMERA · GRID/);
 });
