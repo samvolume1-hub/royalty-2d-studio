@@ -25,7 +25,7 @@ function normalizeScenes(value, createId) {
       dialogue: cleanText(scene.dialogue, 180),
       audio: cleanText(scene.audio, 140),
       notes: cleanText(scene.notes, 180),
-      duration: Math.max(1, Math.min(30, Number(scene.duration) || 4))
+      duration: Math.max(1, Math.min(30, Number(scene.duration) || 4)), characterIds: Array.isArray(scene.characterIds) ? scene.characterIds.filter(id => typeof id === 'string').slice(0,100) : []
     };
   });
 }
@@ -47,6 +47,7 @@ export function createWorkspaceBackup(data, exportedAt = new Date().toISOString(
     app: 'Royalty 2D Studio',
     exportedAt,
     films: Array.isArray(data?.films) ? data.films : [],
+    characters: Array.isArray(data?.characters) ? data.characters : [],
     worlds: Array.isArray(data?.worlds) ? data.worlds : [],
     selectedFilm: data?.selectedFilm ?? null,
     selectedWorld: data?.selectedWorld ?? null,
@@ -69,10 +70,12 @@ export function parseWorkspaceBackup(value, createId = makeId) {
     if (!isRecord(world)) throw new Error('A game world entry is invalid.');
     return { id: cleanText(world.id, 100) || createId(), name: cleanText(world.name, 70) || 'Untitled world', levels: normalizeLevels(world.levels, createId) };
   });
+  const characters = Array.isArray(value.characters) ? value.characters.slice(0,100).filter(item => item && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.svg === 'string' && item.svg.startsWith('<svg') && item.svg.includes('</svg>')).map(item => ({id:cleanText(item.id,100),name:cleanText(item.name,48),prompt:cleanText(item.prompt,1200),style:cleanText(item.style,20),view:cleanText(item.view,12),svg:cleanText(item.svg,500000),updatedAt:cleanText(item.updatedAt,40)})) : [];
   const selectedWorld = worlds.some(item => item.id === value.selectedWorld) ? value.selectedWorld : (worlds[0]?.id || null);
   const activeWorld = worlds.find(item => item.id === selectedWorld);
   return {
     films,
+    characters,
     worlds,
     selectedFilm: films.some(item => item.id === value.selectedFilm) ? value.selectedFilm : (films[0]?.id || null),
     selectedWorld,
