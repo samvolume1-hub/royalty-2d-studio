@@ -3,8 +3,12 @@
 Royalty 2D Studio is a browser-based creative production hub with three connected workspaces:
 
 - **Character & Animation Forge** — the full character editor in `standalone.html`, mounted inside the studio shell. It includes editable vector character artwork, turnaround views, drawing controls, PNG import, starter rigging, body-part preparation, animation timeline, playback, audio-assisted mouth blocking, and export tools.
-- **Film Animation** — local film projects, editable scene sheets, scene order, duration controls, storyboard preview and timed WebM animatic export.
-- **Game Development** — local game worlds, a 12 × 8 tilemap, terrain and object placement, player start selection, keyboard playtesting, solid-terrain collision and treasure collection.
+- **Film Animation** — local film projects, editable scene sheets, scene order, duration controls, storyboard preview and timed WebM animatic export. Characters from the Forge can be added to a film and its scenes.
+- **Game Development** — local game worlds, a 12 × 8 tilemap, terrain and object placement, player start selection, keyboard playtesting, solid-terrain collision and treasure collection. A shared Forge character can be assigned as the world character and appears as the playtest avatar.
+
+## Shared character pipeline
+
+The Character Forge publishes the current editable vector character artwork and its design metadata to the studio shell. Film and Game share a local character library: add a character to the selected film and its existing scenes, or assign it to the selected game world. Shared character artwork and scene assignments are included in workspace JSON backups. This first bridge transfers the Forge's current vector artwork; generated AI images and imported PNGs still need their own dedicated asset-import workflow before they become fully layered animation/game assets.
 
 ## AI architecture
 
@@ -62,8 +66,9 @@ After each preview deployment, verify these flows in a real browser:
 1. Open Character & AI Forge; draw and edit a character, switch turnaround views, import a PNG, inspect rig controls, play an animation and export a character asset.
 2. Open the AI image prompt drawer; generate one 2D image and one 3D-style image through the existing Worker, then load an output into the character canvas.
 3. Create a film, add two scenes with different durations, switch the preview scene and export a short WebM animatic.
-4. Create a game world and level; paint a wall of water or mountains, place a treasure, start playtest, move with WASD/arrows, verify collision and collect the treasure.
-5. Export a workspace backup, reload the preview, and import the backup to confirm persistence.
-6. Repeat layout and interaction checks at desktop, tablet and mobile widths.
+4. Create a shared character in the Forge, confirm it appears in both Film and Game libraries, add it to a film and its scenes, then assign it to a game world and verify it appears as the playtest avatar.
+5. Create a game level; paint a wall of water or mountains, place a treasure, start playtest, move with WASD/arrows, verify collision and collect the treasure.
+6. Export a workspace backup, reload the preview, and import the backup to confirm shared characters and assignments persist.
+7. Repeat layout and interaction checks at desktop, tablet and mobile widths.
 
 Keep a portable workspace backup before testing imports. Browser-local projects do not automatically sync between devices.
