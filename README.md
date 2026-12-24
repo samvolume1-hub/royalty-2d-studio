@@ -72,3 +72,15 @@ After each preview deployment, verify these flows in a real browser:
 7. Repeat layout and interaction checks at desktop, tablet and mobile widths.
 
 Keep a portable workspace backup before testing imports. Browser-local projects do not automatically sync between devices.
+
+## Animation engine — first production pipeline layer
+
+The dedicated **Animation Engine** workspace now exposes the shared keyframe engine:
+- Numeric, vector and nested character-property interpolation.
+- Linear, ease-in, ease-out, ease-in-out and step easing.
+- Looping and clamped playback, with reusable JSON animation clips.
+- Layered tracks with blend weights, disabled tracks and additive numeric channels.
+- Starter character poses: neutral, walk, run, jump and wave.
+- A live character-motion preview, keyframe editor, saved local clip library and JSON export.
+
+This is the first reusable motion foundation. The preview uses a simple procedural stick-character renderer; binding clips to the Forge's full skeletal rig and using the same evaluated tracks in Film scene composition and Game runtime are the next integration stages. Multi-layer film rendering, audio mixing, NPC/quest systems and packaged game builds are not yet complete.
