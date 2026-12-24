@@ -34,6 +34,7 @@ export function createSceneStage(doc, options = {}) {
   style.id = 'rp-scene-stage-style';
   style.textContent = [
     '.stage{position:relative!important;isolation:isolate!important;overflow:hidden!important;perspective:1100px;perspective-origin:50% 52%;transform-style:preserve-3d}',
+    '.stage.rp-mode-3d{perspective:1100px!important;perspective-origin:50% 52%;transform-style:preserve-3d!important}',
     '.stage.rp-mode-2d{perspective:none!important;transform-style:flat!important}',
     '.rp-scene-camera{position:absolute;inset:0;transform-style:preserve-3d;transform:translate3d(var(--scene-cam-x,0px),var(--scene-cam-y,0px),var(--scene-cam-z,0px)) rotateX(var(--scene-rot-x,-9deg)) rotateY(var(--scene-rot-y,0deg));transform-origin:50% 50%;pointer-events:none}',
     '.rp-scene-world{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}',
