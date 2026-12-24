@@ -161,6 +161,16 @@ html,body{height:100%;overflow:hidden!important}
  .rp-dock{max-height:min(22vh,150px)!important}
  .rp-dock-panel{max-height:min(17vh,110px)!important;padding:7px!important}
 }
+
+/* Maya-style viewport cues: XZ ground plane, Y-up axis, camera control and orientation cube. */
+.rp-viewport-main{isolation:isolate}.rp-viewport-main .rp-main-host{z-index:1}
+.rp-camera-control{display:inline-flex!important;align-items:center;justify-content:center;gap:5px;min-width:34px!important}.rp-camera-control svg{width:17px;height:17px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.rp-3d-guides{position:absolute;inset:0;z-index:2;pointer-events:none;display:none;overflow:hidden}.royalty-production.rp-mode-3d .rp-3d-guides{display:block}
+.rp-3d-floor{position:absolute;left:5%;right:5%;bottom:-17%;height:66%;transform:perspective(520px) rotateX(61deg);transform-origin:center top;background-image:linear-gradient(#b5c0c544 1px,transparent 1px),linear-gradient(90deg,#b5c0c544 1px,transparent 1px);background-size:36px 36px;border:1px solid #c3a46744}
+.rp-3d-axis{position:absolute;left:50%;top:51%;width:42%;height:1px;transform-origin:left center;background:#d85e56;box-shadow:0 0 3px #171a1d}.rp-3d-axis.x{transform:rotate(0deg)}.rp-3d-axis.z{width:34%;transform:rotate(90deg);background:#6e9fe5}.rp-3d-axis.y{width:27%;transform:rotate(-90deg);background:#83bd78}
+.rp-3d-axis-label{position:absolute;font:700 11px Inter,system-ui,sans-serif;text-shadow:0 1px 3px #171a1d}.rp-3d-axis-label.x{right:7%;top:49%;color:#ef776d}.rp-3d-axis-label.y{left:49%;top:18%;color:#a5d897}.rp-3d-axis-label.z{left:51%;bottom:8%;color:#8bb7f1}
+.rp-orientation-cube{position:absolute;right:14px;top:42px;width:86px;height:86px;opacity:.96}.rp-orientation-cube svg{width:100%;height:100%;filter:drop-shadow(0 2px 5px #1118)}.rp-orientation-cube .face{stroke:#e5d1a2;stroke-width:1.3}.rp-orientation-cube .front{fill:#b99a59}.rp-orientation-cube .side{fill:#75613c}.rp-orientation-cube .top{fill:#e0c78e}.rp-orientation-cube text{font:700 10px Inter,system-ui,sans-serif;fill:#202020;text-anchor:middle;dominant-baseline:middle}
+.rp-mode-3d .stage{background-image:none!important;background-color:#777d80!important}
 `;
 document.head.append(style);
 
@@ -177,11 +187,11 @@ production.innerHTML=`
   <button class="rp-button" data-editor-action="import-png-top">Import</button>
   <button class="rp-button" data-editor-action="export-png-top">PNG</button>
   <button class="rp-button" data-editor-action="export">SVG</button>
-  <button class="rp-button active" data-mode="2d" aria-pressed="true">2D Plain</button>
+  <button class="rp-button active" data-mode="2d" aria-pressed="true">2D Plain</button><button class="rp-button rp-camera-control" data-mode="3d" aria-pressed="false" title="Camera: switch to 3D perspective view" aria-label="Camera toggle 3D view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h4l1.5-2h6l1.5 2h4v11h-17z"/><circle cx="12" cy="13" r="4"/><path d="M19 4.5v2"/></svg><span>Camera</span></button>
   <button class="rp-button" data-mode="3d" aria-pressed="false" title="2.5D camera preview of the current vector artwork; native 3D mesh editing is a separate engine milestone">3D Plain</button>
   <button class="rp-button" data-window-toggle="main" aria-pressed="false">Hide Main</button><button class="rp-button" data-window-toggle="side" aria-pressed="false">Hide Side</button>
  </div>
- <section class="rp-viewport rp-viewport-main"><span class="rp-viewport-label">MAIN VIEWPORT · CAMERA · GRID</span><div class="rp-window-tools"><button class="rp-button" data-window-toggle="main" aria-pressed="false" title="Close main viewport">Hide</button><button class="rp-button" data-expand="main" title="Maximize main viewport">Maximize</button></div><div class="rp-main-host"></div></section>
+ <section class="rp-viewport rp-viewport-main"><span class="rp-viewport-label">MAIN VIEWPORT · CAMERA · GRID</span><div class="rp-window-tools"><button class="rp-button" data-window-toggle="main" aria-pressed="false" title="Close main viewport">Hide</button><button class="rp-button" data-expand="main" title="Maximize main viewport">Maximize</button></div><div class="rp-main-host"></div><div class="rp-3d-guides" aria-hidden="true"><div class="rp-3d-floor"></div><span class="rp-3d-axis x"></span><span class="rp-3d-axis y"></span><span class="rp-3d-axis z"></span><span class="rp-3d-axis-label x">X</span><span class="rp-3d-axis-label y">Y</span><span class="rp-3d-axis-label z">Z / DEPTH</span><div class="rp-orientation-cube"><svg viewBox="0 0 100 100"><polygon class="face top" points="50,8 86,28 50,48 14,28"/><polygon class="face front" points="14,28 50,48 50,88 14,68"/><polygon class="face side" points="50,48 86,28 86,68 50,88"/><text x="50" y="29">Y</text><text x="31" y="59">X</text><text x="68" y="59">Z</text></svg></div></div></section>
  <div class="rp-divider" role="separator" aria-orientation="vertical" aria-label="Resize main and secondary viewports" tabindex="0"></div>
  <section class="rp-viewport rp-viewport-side">
   <div class="rp-side-controls"><span>ORTHOGRAPHIC VIEW</span><div><button class="rp-button active" data-side-view="side" aria-pressed="true">SIDE</button><button class="rp-button" data-side-view="back" aria-pressed="false">BACK</button><button class="rp-button" data-side-view="top" aria-pressed="false">TOP</button></div><button class="rp-button" data-window-toggle="side" aria-pressed="false" title="Close secondary viewport">Hide</button></div>
@@ -278,8 +288,7 @@ production.addEventListener('click',event=>{
  if(button.dataset.mode){
   production.querySelectorAll('[data-mode]').forEach(b=>{const active=b===button;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
   const doc=frame.contentDocument,stage=doc?.querySelector('.stage'),svg=doc?.querySelector('#canvas');
-  if(stage){stage.classList.toggle('rp-mode-3d',button.dataset.mode==='3d');stage.classList.toggle('rp-mode-2d',button.dataset.mode==='2d');}
-  if(svg)svg.style.transform=button.dataset.mode==='3d'?'perspective(1100px) rotateX(7deg) rotateY(-8deg) scale(.94)':'none';
+  const is3d=button.dataset.mode==='3d';production.classList.toggle('rp-mode-3d',is3d);production.classList.toggle('rp-mode-2d',!is3d);production.querySelectorAll('[data-mode="3d"]').forEach(control=>control.setAttribute('aria-pressed',String(is3d)));if(stage){stage.classList.toggle('rp-mode-3d',is3d);stage.classList.toggle('rp-mode-2d',!is3d);}if(svg)svg.style.transform=is3d?'perspective(900px) rotateX(18deg) rotateY(-24deg) translateZ(12px) scale(.88)':'none';
  }
  if(button.dataset.sideView)selectSideView(button.dataset.sideView);
  if(button.dataset.windowToggle){
