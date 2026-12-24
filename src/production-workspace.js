@@ -354,6 +354,19 @@ function installEditor(){
  if(!appShell||!workspace||!canvasCard)return false;
  doc.documentElement.dataset.royaltyUnified='yes';
  const dock=doc.createElement('section');dock.className='royalty-inner-dock';dock.innerHTML='<div class="royalty-inner-tabs"><button data-inner="tools">Tools</button><button data-inner="brief">Character</button><button data-inner="ai">AI Forge</button><button data-inner="rig">Rig</button><button data-inner="motion">Motion</button><button data-inner="sheet">Assets</button></div><div class="royalty-inner-panels"><div data-inner-panel="tools"></div><div data-inner-panel="brief" hidden></div><div data-inner-panel="ai" hidden></div><div data-inner-panel="rig" hidden></div><div data-inner-panel="motion" hidden></div><div data-inner-panel="sheet" hidden></div></div>';
+ const viewport3dStyle=doc.createElement('style');viewport3dStyle.id='rp-3d-workspace-grid';viewport3dStyle.textContent=`
+  .stage{position:relative!important;isolation:isolate!important;overflow:hidden!important}
+  .stage.rp-mode-3d::before{content:'';position:absolute;z-index:0;left:-12%;top:42%;width:124%;height:100%;pointer-events:none;transform:perspective(680px) rotateX(59deg);transform-origin:top center;background-image:linear-gradient(#c6d0d866 1px,transparent 1px),linear-gradient(90deg,#c6d0d866 1px,transparent 1px);background-size:34px 34px;border-top:1px solid #c3a467aa;box-shadow:0 -12px 28px #171a1d22}
+  .stage.rp-mode-3d::after{content:'';position:absolute;z-index:0;left:50%;top:56%;width:34%;height:2px;pointer-events:none;background:#e35e57;transform-origin:left center}
+  .stage.rp-mode-3d.rp-camera-left::before{transform:perspective(680px) rotateX(59deg) rotateZ(90deg)}
+  .stage.rp-mode-3d.rp-camera-back::before{transform:perspective(680px) rotateX(59deg) rotateZ(180deg)}
+  .stage.rp-mode-3d.rp-camera-side::before{transform:perspective(680px) rotateX(59deg) rotateZ(-90deg)}
+  .stage.rp-mode-3d.rp-camera-top::before{top:0;height:100%;transform:none;background-size:28px 28px}
+  .stage.rp-mode-3d.rp-camera-bottom::before{top:0;height:100%;transform:perspective(680px) rotateX(180deg)}
+  .stage.rp-mode-3d #canvas{position:relative;z-index:1}
+  .stage.rp-mode-2d::before,.stage.rp-mode-2d::after{content:none!important}
+ `;
+ doc.head.append(viewport3dStyle);
  const innerStyle=doc.createElement('style');innerStyle.textContent=`
  html,body,#app{background:#777d80!important;color:#e7e9e9!important;max-width:none!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important}
  .app-shell{display:flex!important;flex-direction:column!important;gap:0!important;height:100%!important;min-height:0!important}
@@ -487,6 +500,7 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
   mainCube.classList.add(orientationMap[view]);
   mainCube.dataset.mainOrientation=view;
   root.dataset.mainCameraView=view;root.classList.remove('rp-main-camera-front','rp-main-camera-side','rp-main-camera-back','rp-main-camera-left','rp-main-camera-top','rp-main-camera-bottom');root.classList.add('rp-main-camera-'+view);
+  const editorStage=frame.contentDocument?.querySelector('.stage');if(editorStage){editorStage.classList.remove('rp-camera-front','rp-camera-side','rp-camera-back','rp-camera-left','rp-camera-top','rp-camera-bottom');editorStage.classList.add('rp-camera-'+view);}
  });
  if(mainCube){
   const cubeStyle=document.createElement('style');
