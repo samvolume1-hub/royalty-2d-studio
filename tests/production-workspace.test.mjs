@@ -165,3 +165,41 @@ test('camera toggle remains icon-only and does not add viewport label stickers',
  assert.doesNotMatch(source,/<span>Camera<\/span>/);
  assert.doesNotMatch(source,/MAIN VIEWPORT · CAMERA · GRID/);
 });
+
+
+test('professional workspace moves production tabs into a vertical right rail while retaining the bottom timeline dock',()=>{
+ assert.match(source,/grid-template-columns:minmax\(0,3fr\) 6px minmax\(210px,1fr\) 58px/);
+ assert.match(source,/flex-direction:column!important;align-items:stretch!important/);
+ assert.match(source,/root\.insertBefore\(tabs,dock\)/);
+ assert.match(source,/\.rp-dock\{grid-column:1\/4!important;grid-row:3/);
+});
+test('both viewports have compact independently operated semi-transparent orientation cubes',()=>{
+ assert.match(source,/rp-main-cube/);
+ assert.match(source,/Main viewport orientation cube/);
+ assert.match(source,/Main side view/);
+ assert.match(source,/data-main-camera-view/);
+ assert.match(source,/sideStage\.append\(sideCube\)/);
+ assert.match(source,/opacity:\.5!important/);
+ assert.match(source,/\.rp-orientation-cube:hover,\.rp-orientation-cube:focus-within\{opacity:1/);
+});
+test('asset browser is compact and the inner character library is accessed through its Assets panel',()=>{
+ assert.match(source,/rp-inner-library/);
+ assert.match(source,/grid-template-columns:repeat\(auto-fill,minmax\(112px,1fr\)\)/);
+ assert.match(source,/data-inner-panel="sheet"/);
+});
+
+test('character editor tabs are mirrored in the right rail and facial expressions are filed in Assets',()=>{
+ assert.match(source,/const entries=\[\['tools','Tools'\],\['brief','Character'\],\['ai','AI Forge'\],\['rig','Rig'\],\['motion','Motion'\],\['sheet','Assets'\]\]/);
+ assert.ok(source.includes('button.dataset.innerDock=key'),'editor rail buttons must expose their panel key as data-inner-dock');
+ assert.ok(source.includes("closest('[data-inner-dock]')"),'right rail must delegate clicks from its data-inner-dock buttons');
+ assert.ok(source.includes("tab.click()"),'editor rail buttons must activate the matching native editor tab');
+ assert.match(source,/doc\.querySelector\('\.royalty-inner-tabs'\)/);
+ assert.match(source,/facial expressions/i);
+ assert.match(source,/sheet\.append\(expression\)/);
+});
+test('secondary orientation cube supports all six standard orthographic directions',()=>{
+ for(const view of ['front','side','back','left','top','bottom'])assert.ok(source.includes('data-camera-view="'+view+'"'), 'missing '+view+' camera face');
+ assert.match(source,/front','side','back','left','top','bottom/);
+ assert.match(source,/rp-camera-left/);
+ assert.match(source,/rp-camera-bottom/);
+});
