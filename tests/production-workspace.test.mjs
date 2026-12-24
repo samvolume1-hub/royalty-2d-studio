@@ -247,3 +247,17 @@ test('character editor opens blank without the Bobo starter asset or emoji UI gl
  assert.doesNotMatch(standalone,/Bobo/);
  assert.doesNotMatch(standalone,/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 });
+
+test('Hide Main transfers the selected dock panel into the main viewport and restores its dock home',()=>{
+ assert.match(source,/rp-focus-host/);assert.match(source,/let mainFocus=false/);assert.match(source,/function syncDockFocus\(\)/);
+ assert.match(source,/focusHost\.append\(panel\)/);assert.match(source,/restoreDockPanel\(panel\)/);assert.match(source,/mainFocus=hiding/);
+ assert.match(source,/\.rp-focus-host>\.rp-dock-panel/);assert.match(source,/\.rp-main-hidden \.rp-dock\{display:none!important\}/);
+});
+test('main viewport visibly documents zoom, pan, select and fit controls',()=>{
+ for(const hint of ['Wheel','MMB drag','Click','V','Space','Fit'])assert.ok(source.includes(hint),hint+' hint missing');
+});
+test('2D editor supports mouse-wheel zoom, middle-button pan and click-to-select objects',()=>{
+ assert.match(standalone,/stageEl\.addEventListener\('wheel'/);assert.match(standalone,/e\.button!==1/);
+ assert.match(standalone,/selectedCanvasObject=target/);assert.match(standalone,/rp-object-selected/);
+ assert.match(standalone,/e\.code==='Space'/);assert.match(standalone,/e\.key==='0'/);
+});
