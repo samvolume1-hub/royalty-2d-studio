@@ -261,3 +261,9 @@ test('2D editor supports mouse-wheel zoom, middle-button pan and click-to-select
  assert.match(standalone,/selectedCanvasObject=target/);assert.match(standalone,/rp-object-selected/);
  assert.match(standalone,/e\.code==='Space'/);assert.match(standalone,/e\.key==='0'/);
 });
+
+test('3D mode changes the actual editor work grid and cube views drive its camera orientation',()=>{
+ assert.match(source,/rp-3d-workspace-grid/);assert.match(source,/\.stage\.rp-mode-3d::before/);
+ assert.match(source,/perspective\(680px\) rotateX\(59deg\)/);
+ assert.match(source,/editorStage\.classList\.add\('rp-camera-'\+view\)/);
+});
