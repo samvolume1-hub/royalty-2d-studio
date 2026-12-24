@@ -173,6 +173,27 @@ html,body{height:100%;overflow:hidden!important}
 .rp-orientation-cube{position:relative;z-index:1;flex:0 0 66px;width:66px;height:66px;perspective:240px;pointer-events:auto!important;overflow:visible}.rp-cube-3d{position:absolute;left:12px;top:12px;width:42px;height:42px;transform-style:preserve-3d;transform:translateZ(-21px) rotateX(-18deg) rotateY(-32deg);transition:transform .45s cubic-bezier(.2,.75,.25,1)}.rp-cube-face{position:absolute;display:grid;place-items:center;box-sizing:border-box;width:42px;height:42px;border:1px solid #f0dfb8;border-radius:3px;background:#b99a59;color:#171a1d;font:700 9px/1 Inter,system-ui,sans-serif;letter-spacing:.3px;backface-visibility:hidden;cursor:pointer;user-select:none;box-shadow:inset 0 0 0 1px #171a1d22}.rp-cube-face:focus-visible{outline:2px solid #fff;outline-offset:2px}.rp-cube-face.front{transform:rotateY(0deg) translateZ(21px);background:#b99a59}.rp-cube-face.side{transform:rotateY(90deg) translateZ(21px);background:#8e784c}.rp-cube-face.back{transform:rotateY(180deg) translateZ(21px);background:#75613c;color:#fff}.rp-cube-face.left{transform:rotateY(-90deg) translateZ(21px);background:#9b824f}.rp-cube-face.top{transform:rotateX(90deg) translateZ(21px);background:#e0c78e}.rp-cube-face.bottom{transform:rotateX(-90deg) translateZ(21px);background:#685638;color:#fff}.rp-cube-side .rp-cube-3d{transform:translateZ(-21px) rotateX(-8deg) rotateY(-90deg)}.rp-cube-back .rp-cube-3d{transform:translateZ(-21px) rotateX(-8deg) rotateY(-180deg)}.rp-cube-top .rp-cube-3d{transform:translateZ(-21px) rotateX(-90deg) rotateY(0deg)}.rp-side-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:74px!important;padding:4px 9px!important}.rp-side-view-buttons{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.rp-side-view-buttons .rp-button{min-width:48px}.rp-side-stage{min-height:0}.rp-camera-front .rp-3d-floor{transform:perspective(700px) rotateX(58deg)}.rp-camera-left .rp-3d-floor{transform:perspective(700px) rotateX(58deg) rotateZ(90deg)}.rp-camera-bottom .rp-3d-floor{transform:perspective(700px) rotateX(180deg)}.rp-camera-side .rp-3d-floor{transform:perspective(700px) rotateX(58deg) rotateZ(-18deg)}.rp-camera-back .rp-3d-floor{transform:perspective(700px) rotateX(58deg) rotateZ(180deg)}.rp-camera-top .rp-3d-floor{top:0;height:100%;transform:none;border:0;background-size:30px 30px}
 `;
 document.head.append(style);
+style.textContent+=`
+/* Compact, legible controls and a single Save menu. */
+.rp-save-menu{position:relative;display:inline-flex;align-items:center;z-index:20}
+.rp-save-menu-popover{position:absolute;top:calc(100% + 7px);left:0;min-width:178px;padding:5px;background:#202629;border:1px solid #756344;border-radius:8px;box-shadow:0 12px 30px #0008;display:grid;gap:3px;z-index:50}
+.rp-save-menu-popover[hidden]{display:none!important}
+.rp-save-menu-popover button{width:100%;text-align:left;white-space:nowrap;border:0;border-radius:5px;background:transparent;color:#f0eee7;padding:9px 10px;font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer}
+.rp-save-menu-popover button:hover,.rp-save-menu-popover button:focus-visible{background:#3b4142;outline:1px solid #c3a467}
+.rp-dock-tabs{gap:5px!important;flex-wrap:wrap!important;overflow:visible!important;min-height:0!important;max-height:none!important}
+.rp-dock-tabs .rp-button{flex:0 0 auto!important;min-width:0!important;padding:7px 11px!important;font-weight:800!important;letter-spacing:.1px}
+.rp-dock-tabs .rp-button[aria-selected=true],.rp-dock-tabs .rp-button.active{border-color:#c3a467!important;color:#f4dfb5!important;background:#39332a!important}
+.rp-library-heading{display:block;font-size:13px!important;font-weight:900!important;letter-spacing:.9px;color:#f1dfb8;margin-bottom:8px}
+.rp-assets form label{display:grid;gap:5px;color:#e8e9e6;font-size:12px;font-weight:600;line-height:1.35}
+.rp-assets form label b{font-size:12px;font-weight:850;color:#f4f2eb}
+.rp-asset-card{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.rp-asset-card b{font-size:14px!important;font-weight:850!important;color:#fff;line-height:1.35}
+.rp-asset-card small{font-size:11px!important;font-weight:600;line-height:1.5;color:#d0d5d4!important}
+.rp-asset-card button{font-weight:800!important;text-align:left;min-height:32px!important}
+.rp-asset-card button:disabled{opacity:.48;cursor:not-allowed}
+.rp-dock-status{font-weight:650;line-height:1.45}
+@media(max-width:680px){.rp-dock-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px!important}.rp-dock-tabs .rp-button{white-space:normal!important;min-height:34px!important}.rp-save-menu-popover{left:auto;right:0}}
+`;
 
 const production=document.createElement('section');
 production.className='royalty-production';
@@ -180,13 +201,11 @@ production.innerHTML=`
  <div class="royalty-production-bar">
   <strong>ROYALTY 2D STUDIO</strong>
   <input class="project-name" aria-label="Project name" value="Untitled Character Project">
-  <button class="rp-button" data-editor-action="save-project">Save</button>
-  <button class="rp-button" data-editor-action="undo">Undo</button>
-  <button class="rp-button" data-editor-action="redo">Redo</button>
-  <button class="rp-button" data-editor-action="reset">Reset</button>
-  <button class="rp-button" data-editor-action="import-png-top">Import</button>
-  <button class="rp-button" data-editor-action="export-png-top">PNG</button>
-  <button class="rp-button" data-editor-action="export">SVG</button>
+  <div class="rp-save-menu"><button class="rp-button" type="button" data-save-menu-toggle aria-expanded="false" aria-haspopup="menu">💾 Save ▾</button><div class="rp-save-menu-popover" role="menu" hidden><button type="button" role="menuitem" data-editor-action="save-project">💾 Save Project</button><button type="button" role="menuitem" data-editor-action="export-png">🖼 Save as PNG</button><button type="button" role="menuitem" data-editor-action="export">✦ Save as SVG</button></div></div>
+  <button class="rp-button" data-editor-action="undo" title="Undo last change">↶ Undo</button>
+  <button class="rp-button" data-editor-action="redo" title="Redo last undone change">↷ Redo</button>
+  <button class="rp-button" data-editor-action="reset" title="Reset the current workspace">⟲ Reset</button>
+  <button class="rp-button" data-editor-action="import-png-top" title="Import a PNG image">＋ Import PNG</button>
   <button class="rp-button active" data-mode="2d" aria-pressed="true">2D</button><button class="rp-button rp-camera-control" data-mode="3d" aria-pressed="false" title="Switch to 3D view" aria-label="Toggle 3D view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h4l1.5-2h6l1.5 2h4v11h-17z"/><circle cx="12" cy="13" r="4"/><path d="M19 4.5v2"/></svg></button>
   
   <button class="rp-button" data-window-toggle="main" aria-pressed="false">Hide Main</button><button class="rp-button" data-window-toggle="side" aria-pressed="false">Hide Side</button>
@@ -199,11 +218,11 @@ production.innerHTML=`
  </section>
  <section class="rp-dock">
   <div class="rp-dock-tabs" role="tablist" aria-label="Production dock">
-   <button class="rp-button active" data-dock="animation" role="tab">Animation</button>
-   <button class="rp-button" data-dock="film" role="tab">Film</button>
-   <button class="rp-button" data-dock="game" role="tab">Game</button>
-   <button class="rp-button" data-dock="assets" role="tab">Smart Assets</button>
-   <button class="rp-button" data-dock="backup" role="tab">Backup</button><button class="rp-button" data-dock-collapse aria-expanded="false" title="Expand production dock">Dock +</button>
+   <button class="rp-button active" data-dock="animation" role="tab" aria-label="Animation library" title="Animation library">🎞 Motion</button>
+   <button class="rp-button" data-dock="film" role="tab" aria-label="Film workspace" title="Film workspace">🎬 Film</button>
+   <button class="rp-button" data-dock="game" role="tab" aria-label="Game workspace" title="Game workspace">🎮 Game</button>
+   <button class="rp-button" data-dock="assets" role="tab" aria-label="Smart asset library" title="Smart asset library">▧ Library</button>
+   <button class="rp-button" data-dock="backup" role="tab" aria-label="Project backup" title="Project backup">↥ Backup</button><button class="rp-button" data-dock-collapse aria-expanded="false" title="Expand or collapse production dock">⌄ Dock</button>
   </div>
   <div class="rp-dock-panel" data-dock-panel="animation"></div>
   <div class="rp-dock-panel" data-dock-panel="film" hidden></div>
@@ -231,13 +250,13 @@ const assetPanel=production.querySelector('[data-dock-panel="assets"]');
 assetPanel.innerHTML=`
  <div class="rp-assets">
   <form id="rp-asset-form">
-   <strong>Curated Smart Asset Library</strong>
-   <label>Asset name<input id="rp-asset-name" maxlength="80" required placeholder="e.g. Royalty Hero — side pose"></label>
-   <label>Version<input id="rp-asset-version" maxlength="24" value="1.0.0" required></label>
-   <label>Prepared by / provenance<input id="rp-asset-provenance" maxlength="100" value="Royalty Studio" required></label>
-   <label>Usage / licence note<input id="rp-asset-license" maxlength="120" placeholder="Royalty Studio internal use" required></label>
-   <label>Category<select id="rp-asset-category"><option>Characters</option><option>Body parts</option><option>Rigging</option><option>Animation</option><option>Environments</option><option>Objects</option><option>Effects</option><option>Audio</option></select></label>
-   <label>Asset file (SVG, PNG or audio)<input id="rp-asset-file" type="file" accept=".svg,.png,.mp3,.wav,.ogg,image/svg+xml,image/png,audio/mpeg,audio/wav,audio/ogg" required></label>
+   <strong class="rp-library-heading">▧ SMART ASSET LIBRARY</strong>
+   <label><b>Asset name</b><input id="rp-asset-name" maxlength="80" required placeholder="e.g. Royalty Hero — side pose"></label>
+   <label><b>Version</b><input id="rp-asset-version" maxlength="24" value="1.0.0" required></label>
+   <label><b>Prepared by / provenance</b><input id="rp-asset-provenance" maxlength="100" value="Royalty Studio" required></label>
+   <label><b>Usage / licence note</b><input id="rp-asset-license" maxlength="120" placeholder="Royalty Studio internal use" required></label>
+   <label><b>Category</b><select id="rp-asset-category"><option>Characters</option><option>Body parts</option><option>Rigging</option><option>Animation</option><option>Environments</option><option>Objects</option><option>Effects</option><option>Audio</option></select></label>
+   <label><b>Asset file (SVG, PNG or audio)</b><input id="rp-asset-file" type="file" accept=".svg,.png,.mp3,.wav,.ogg,image/svg+xml,image/png,audio/mpeg,audio/wav,audio/ogg" required></label>
    <label><input id="rp-asset-tested" type="checkbox"> I have manually tested this asset</label>
    <button class="rp-button" type="submit">Add to library</button>
    <div class="rp-dock-status" id="rp-asset-status" role="status">Only assets prepared and approved by our team belong here. No AI generation is used to populate this library.</div>
@@ -256,10 +275,10 @@ function renderAssets(){
   const preview=item.format==='audio'?document.createElement('audio'):document.createElement('img');preview.src=item.data;if(item.format==='audio'){preview.controls=true;preview.preload='metadata';}else preview.alt=item.name;
   const title=document.createElement('b');title.textContent=item.name;
   const meta=document.createElement('small');meta.textContent=item.category+' · v'+(item.version||'1.0.0')+' · '+(item.tested?'Tested':'Not tested')+' · '+(item.approved?'Approved':'Draft')+' · '+(item.provenance||'Unknown source')+' · '+(item.license||'Licence not recorded');
-  const approve=document.createElement('button');approve.className='rp-button';approve.textContent=item.approved?'Revoke approval':'Approve';approve.disabled=!item.tested&&!item.approved;approve.title=approve.disabled?'Mark this asset as tested before approval.':'';approve.onclick=()=>{if(!item.tested){assetStatus.textContent='Test this asset before approving it for reuse.';return;}item.approved=!item.approved;saveAssets();};
-  const download=document.createElement('button');download.className='rp-button';download.textContent='Download';download.onclick=()=>{const a=document.createElement('a');a.href=item.data;a.download=item.filename||'royalty-asset';a.click();};
-  const addToScene=document.createElement('button');addToScene.className='rp-button';addToScene.textContent='Add to Scene';addToScene.disabled=item.format==='audio';addToScene.title=item.format==='audio'?'Audio assets cannot be placed as visual scene objects.':'Place this 2D asset in the scene with independent X/Y/Z depth.';addToScene.onclick=()=>{const scene=frame.contentWindow?.royaltySceneStage;const result=scene?.addObject({id:'asset-'+item.id,name:item.name,src:item.data});assetStatus.textContent=result?.ok?'Added '+item.name+' to the scene. Adjust its X/Y/Z position in Scene Stage.':(result?.reason||'Open the editor before adding scene objects.');};
-  const remove=document.createElement('button');remove.className='rp-button';remove.textContent='Remove';remove.onclick=()=>{assets=assets.filter(x=>x.id!==item.id);saveAssets();};
+  const approve=document.createElement('button');approve.className='rp-button';approve.textContent=item.approved?'✕ Revoke approval':'✓ Approve';approve.disabled=!item.tested&&!item.approved;approve.title=approve.disabled?'Mark this asset as tested before approval.':'';approve.onclick=()=>{if(!item.tested){assetStatus.textContent='Test this asset before approving it for reuse.';return;}item.approved=!item.approved;saveAssets();};
+  const download=document.createElement('button');download.className='rp-button';download.textContent='↓ Download';download.onclick=()=>{const a=document.createElement('a');a.href=item.data;a.download=item.filename||'royalty-asset';a.click();};
+  const addToScene=document.createElement('button');addToScene.className='rp-button';addToScene.textContent='＋ Add to Scene';addToScene.disabled=item.format==='audio';addToScene.title=item.format==='audio'?'Audio assets cannot be placed as visual scene objects.':'Place this 2D asset in the scene with independent X/Y/Z depth.';addToScene.onclick=()=>{const scene=frame.contentWindow?.royaltySceneStage;const result=scene?.addObject({id:'asset-'+item.id,name:item.name,src:item.data});assetStatus.textContent=result?.ok?'Added '+item.name+' to the scene. Adjust its X/Y/Z position in Scene Stage.':(result?.reason||'Open the editor before adding scene objects.');};
+  const remove=document.createElement('button');remove.className='rp-button';remove.textContent='✕ Remove';remove.onclick=()=>{assets=assets.filter(x=>x.id!==item.id);saveAssets();};
   card.append(preview,title,meta,approve,download,addToScene,remove);assetList.append(card);
  }
 }
@@ -293,6 +312,8 @@ function activateDock(name){
 }
 production.addEventListener('click',event=>{
  const button=event.target.closest('button,[data-camera-view]');if(!button)return;
+ if(button.hasAttribute('data-save-menu-toggle')){const menu=production.querySelector('.rp-save-menu-popover'),open=menu.hidden;menu.hidden=!open;button.setAttribute('aria-expanded',String(open));return;}
+ if(button.dataset.editorAction&&button.closest('.rp-save-menu-popover')){const menu=production.querySelector('.rp-save-menu-popover');menu.hidden=true;production.querySelector('[data-save-menu-toggle]')?.setAttribute('aria-expanded','false');const doc=frame.contentDocument;doc?.getElementById(button.dataset.editorAction)?.click();return;}
  if(button.dataset.dock){activateDock(button.dataset.dock);production.querySelector('.rp-dock').classList.remove('rp-collapsed');production.querySelector('[data-dock-collapse]').textContent='Dock −';production.querySelector('[data-dock-collapse]').setAttribute('aria-expanded','true');}
  if(button.hasAttribute('data-dock-collapse')){const dock=production.querySelector('.rp-dock'),collapsed=dock.classList.toggle('rp-collapsed');button.textContent=collapsed?'Dock +':'Dock −';button.setAttribute('aria-expanded',String(!collapsed));}
  if(button.dataset.editorAction){const doc=frame.contentDocument;doc?.getElementById(button.dataset.editorAction)?.click();}
