@@ -135,6 +135,15 @@ body{min-height:100vh;min-height:100dvh;overflow-x:hidden;overflow-y:auto}
 
 .generated-parts-panel{margin-top:12px;padding:12px;border:1px solid #493b61;border-radius:9px;background:#15121e}.generated-parts-panel>strong{font-size:11px}.generated-parts-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:6px;margin:10px 0}.generated-part-row{display:flex;align-items:center;gap:7px;padding:5px;border:1px solid #30283d;border-radius:7px;min-width:0}.generated-part-row canvas{width:42px;height:42px;object-fit:contain;background:#f0edf7;border-radius:4px}.generated-part-row span{font-size:9px;text-transform:capitalize;flex:1;min-width:0}.generated-part-row button{padding:6px 7px;font-size:9px}
 
+/* Production navigation: visible mouse map, selection state and 2D scene-plane camera. */
+.rp-mouse-help{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding:6px 9px;margin:0 0 5px;border:1px solid #4b5355;border-radius:5px;background:#202629;color:#cbd1d1;font:500 10px/1.3 Inter,system-ui,sans-serif}
+.rp-mouse-help b{color:#e5cf9d;font-weight:700}.rp-mouse-help #selection-status{margin-left:auto;color:#d6bd8e}
+.canvas-tools kbd{display:inline-grid;place-items:center;min-width:14px;height:15px;padding:0 3px;margin-left:3px;border:1px solid #687173;border-radius:3px;background:#1b2225;color:#d8dadd;font:600 9px/1 Inter,system-ui,sans-serif}
+.stage.select-mode{cursor:default}.stage.pan-mode{cursor:grab}.stage.pan-mode:active{cursor:grabbing}
+.stage #canvas.object-selected{filter:drop-shadow(0 0 2px #c3a467) drop-shadow(0 0 4px #c3a46755)}
+#select-toggle.active{border-color:#c3a467;background:#403622;color:#f3dfb6}
+@media(max-width:680px){.rp-mouse-help{gap:5px 9px;font-size:9px}.rp-mouse-help #selection-status{margin-left:0}}
+
 /* Unified canvas camera: zoom and pan move the PNG, artwork and rig together. */
 .stage{touch-action:pan-y;position:relative}
 .stage #canvas,.stage #rig-overlay,.stage #imported-png-reference{transform:translate(var(--pan-x,0px),var(--pan-y,0px)) scale(var(--view-zoom,1));transform-origin:50% 50%;transition:transform .08s ease-out}
@@ -368,7 +377,7 @@ $('#app').innerHTML=`
  <div class="workspace">
   <main class="card canvas-card">
    <div class="canvas-heading"><div><div class="section-kicker">02 / CHARACTER CANVAS</div><h2 id="charname">No character loaded</h2></div><div class="canvas-export-actions"><button id="import-png-top" class="secondary-btn" type="button">↑ Import PNG</button><label class="png-file-picker" for="import-png-file">Choose file<input id="import-png-file" type="file" accept=".png,image/png" aria-label="Choose a PNG character file"></label><button id="clear-imported-png" class="secondary-btn" type="button" hidden>× Clear image</button><button id="export-png-top" class="primary" type="button">↓ PNG</button><button id="export" class="secondary-btn">↓ SVG</button></div></div>
-   <div class="canvas-tools"><span>CANVAS VIEW</span><div><button class="secondary-btn" id="zoom-out" aria-label="Zoom out">−</button><button class="secondary-btn" id="zoom-fit">Fit</button><button class="secondary-btn" id="zoom-in" aria-label="Zoom in">+</button><button class="secondary-btn" id="pan-toggle" aria-pressed="false" title="Drag canvas to pan">Pan</button><span id="zoom-level" class="zoom-level">100%</span></div></div>
+   <div class="canvas-tools"><span>CANVAS VIEW</span><div><button class="secondary-btn active" id="select-toggle" type="button" aria-pressed="true" title="Select artwork (V)">Select <kbd>V</kbd></button><button class="secondary-btn" id="zoom-out" aria-label="Zoom out" title="Zoom out (−)">−</button><button class="secondary-btn" id="zoom-fit" title="Fit canvas (F)">Fit <kbd>F</kbd></button><button class="secondary-btn" id="zoom-in" aria-label="Zoom in" title="Zoom in (+)">+</button><button class="secondary-btn" id="pan-toggle" aria-pressed="false" title="Pan canvas (H or middle mouse drag)">Pan <kbd>H</kbd></button><span id="zoom-level" class="zoom-level">100%</span></div></div><div class="rp-mouse-help" aria-label="Mouse and keyboard controls"><span><b>Left click</b> Select artwork</span><span><b>Middle drag</b> Pan</span><span><b>Scroll</b> Zoom</span><span><b>Space + drag</b> Pan</span><span><b>F</b> Fit · <b>V</b> Select · <b>H</b> Pan</span><span id="selection-status" role="status">No object selected</span></div>
    <div class="stage"><img id="imported-png-reference" alt="Imported PNG reference" hidden><canvas id="rig-deform-preview" width="400" height="390" aria-label="Deformed layered character animation preview" hidden></canvas><svg id="rig-overlay" viewBox="0 0 400 390" aria-label="Editable bone rig overlay"></svg><svg id="canvas" viewBox="0 0 400 390" role="img" aria-label="Editable vector-style cartoon preview"></svg><div class="stage-tags"><span>VECTOR PREVIEW</span><span id="viewtag">FRONT VIEW</span></div></div>
    <div class="control-heading"><strong>Camera angles</strong><span>4 turnaround views</span></div>
    <div class="view-tabs"><button class="active" data-view="front"><span>◉</span> Front</button><button data-view="side"><span>◐</span> Side</button><button data-view="back"><span>◉</span> Back</button><button data-view="top"><span>◎</span> Top</button></div>
@@ -457,19 +466,54 @@ const paletteHost=$('#palette-options'); palettes.forEach((colors,index)=>{const
 $('#zoom-in').addEventListener('click',()=>{state.zoom=Math.min(4,+(state.zoom*1.2).toFixed(2));updateCanvasViewport()});
 $('#zoom-out').addEventListener('click',()=>{state.zoom=Math.max(.25,+(state.zoom/1.2).toFixed(2));updateCanvasViewport()});
 $('#zoom-fit').addEventListener('click',()=>{state.zoom=1;state.panX=0;state.panY=0;updateCanvasViewport()});
-let panEnabled=false,panDrag=null;
+let panEnabled=false,panDrag=null,spaceHeld=false,selectionEnabled=true;
 const stageEl=$('.stage');
 function updateCanvasViewport(){
  const z=Math.max(.25,Math.min(4,Number(state.zoom)||1));state.zoom=z;
  stageEl?.style.setProperty('--view-zoom',String(z));stageEl?.style.setProperty('--pan-x',`${state.panX||0}px`);stageEl?.style.setProperty('--pan-y',`${state.panY||0}px`);
  const label=$('#zoom-level');if(label)label.textContent=`${Math.round(z*100)}%`;
 }
-$('#pan-toggle').addEventListener('click',()=>{panEnabled=!panEnabled;$('#pan-toggle').classList.toggle('active',panEnabled);$('#pan-toggle').setAttribute('aria-pressed',String(panEnabled));stageEl.classList.toggle('pan-mode',panEnabled);$('#pan-toggle').textContent=panEnabled?' Pan ON':' Pan'});
-stageEl.addEventListener('pointerdown',e=>{if(!panEnabled && e.button!==1 && !(e.buttons===1&&e.shiftKey))return;if(e.target.closest('.rig-joint'))return;panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,originX:state.panX||0,originY:state.panY||0};stageEl.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation();},{capture:true});
+function setPanMode(enabled){
+ panEnabled=Boolean(enabled);selectionEnabled=!panEnabled;
+ $('#pan-toggle').classList.toggle('active',panEnabled);$('#pan-toggle').setAttribute('aria-pressed',String(panEnabled));
+ $('#pan-toggle').innerHTML=panEnabled?'Pan <kbd>H</kbd> · ON':'Pan <kbd>H</kbd>';
+ $('#select-toggle').classList.toggle('active',!panEnabled);$('#select-toggle').setAttribute('aria-pressed',String(!panEnabled));
+ stageEl.classList.toggle('pan-mode',panEnabled);stageEl.classList.toggle('select-mode',!panEnabled);
+}
+function setZoom(value){state.zoom=Math.max(.25,Math.min(4,Number(value)||1));updateCanvasViewport()}
+$('#select-toggle').addEventListener('click',()=>setPanMode(false));
+$('#pan-toggle').addEventListener('click',()=>setPanMode(!panEnabled));
+$('#zoom-in').addEventListener('click',()=>setZoom(state.zoom*1.2));
+$('#zoom-out').addEventListener('click',()=>setZoom(state.zoom/1.2));
+$('#zoom-fit').addEventListener('click',()=>{state.panX=0;state.panY=0;setZoom(1);});
+stageEl.addEventListener('pointerdown',e=>{
+ if((!panEnabled&&!spaceHeld&&e.button!==1)||e.target.closest('.rig-joint'))return;
+ panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,originX:state.panX||0,originY:state.panY||0};
+ stageEl.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation();
+},{capture:true});
 stageEl.addEventListener('pointermove',e=>{if(!panDrag||panDrag.id!==e.pointerId)return;state.panX=panDrag.originX+(e.clientX-panDrag.x);state.panY=panDrag.originY+(e.clientY-panDrag.y);updateCanvasViewport()});
 function endPan(e){if(panDrag&&panDrag.id===e.pointerId){panDrag=null;if(stageEl.hasPointerCapture(e.pointerId))stageEl.releasePointerCapture(e.pointerId)}}
 stageEl.addEventListener('pointerup',endPan);stageEl.addEventListener('pointercancel',endPan);
-stageEl.addEventListener('wheel',e=>{e.preventDefault();state.zoom=Math.max(.25,Math.min(4,state.zoom*(e.deltaY<0?1.12:1/1.12)));updateCanvasViewport()},{passive:false});
+stageEl.addEventListener('wheel',e=>{e.preventDefault();setZoom(state.zoom*(e.deltaY<0?1.12:1/1.12))},{passive:false});
+stageEl.addEventListener('click',e=>{
+ if(!selectionEnabled||e.target.closest('.rig-joint'))return;
+ const artwork=e.target.closest('#canvas,#imported-png-reference,#rig-deform-preview');
+ if(!artwork)return;
+ $('#canvas').classList.add('object-selected');
+ $('#selection-status').textContent='Selected: Character artwork';
+});
+document.addEventListener('keydown',e=>{
+ if(e.target.closest('input,textarea,select,[contenteditable="true"]'))return;
+ if(e.code==='Space'){spaceHeld=true;if(!panEnabled)stageEl.classList.add('pan-mode');e.preventDefault();return;}
+ const key=e.key.toLowerCase();
+ if(key==='v'){setPanMode(false);e.preventDefault();}
+ else if(key==='h'){setPanMode(true);e.preventDefault();}
+ else if(key==='f'){state.panX=0;state.panY=0;setZoom(1);e.preventDefault();}
+ else if(key==='+'||key==='='){setZoom(state.zoom*1.2);e.preventDefault();}
+ else if(key==='-'){setZoom(state.zoom/1.2);e.preventDefault();}
+ else if(key==='escape'){$('#canvas').classList.remove('object-selected');$('#selection-status').textContent='No object selected';}
+});
+document.addEventListener('keyup',e=>{if(e.code==='Space'){spaceHeld=false;if(!panEnabled)stageEl.classList.remove('pan-mode')}});
 updateCanvasViewport();
 refreshProjects();
 
