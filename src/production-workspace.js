@@ -339,9 +339,9 @@ function scheduleSideSync(){if(syncing)return;clearTimeout(refreshTimer);refresh
 function installEditor(){
  const doc=frame.contentDocument;if(!doc||!doc.querySelector('.app-shell'))return false;
  if(doc.documentElement.dataset.royaltyUnified==='yes')return true;
- doc.documentElement.dataset.royaltyUnified='yes';
  const appShell=doc.querySelector('.app-shell'),workspace=doc.querySelector('.workspace'),canvasCard=doc.querySelector('.canvas-card');
  if(!appShell||!workspace||!canvasCard)return false;
+ doc.documentElement.dataset.royaltyUnified='yes';
  const dock=doc.createElement('section');dock.className='royalty-inner-dock';dock.innerHTML='<div class="royalty-inner-tabs"><button data-inner="tools">Tools</button><button data-inner="brief">Character</button><button data-inner="ai">AI Forge</button><button data-inner="rig">Rig</button><button data-inner="motion">Motion</button><button data-inner="sheet">Assets</button></div><div class="royalty-inner-panels"><div data-inner-panel="tools"></div><div data-inner-panel="brief" hidden></div><div data-inner-panel="ai" hidden></div><div data-inner-panel="rig" hidden></div><div data-inner-panel="motion" hidden></div><div data-inner-panel="sheet" hidden></div></div>';
  const innerStyle=doc.createElement('style');innerStyle.textContent=`
  html,body,#app{background:#777d80!important;color:#e7e9e9!important;max-width:none!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important}
