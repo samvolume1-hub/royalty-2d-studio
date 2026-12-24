@@ -133,3 +133,9 @@ test('camera presets no longer fake camera movement by tilting the character art
  assert.doesNotMatch(source,/side:'perspective\(900px\) rotateY\(90deg\)'/);
  assert.doesNotMatch(source,/top:'perspective\(900px\) rotateX\(90deg\)'/);
 });
+
+test('orientation cube can be operated with keyboard controls',()=>{
+ assert.match(source,/production\.addEventListener\('keydown'/);
+ assert.match(source,/\['Enter',' '\]\.includes\(event\.key\)/);
+ assert.match(source,/face\.click\(\)/);
+});
