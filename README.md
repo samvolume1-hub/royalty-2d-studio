@@ -82,6 +82,6 @@ The shared animation engine provides:
 - Layered tracks with blend weights, disabled tracks and additive numeric channels.
 - Reusable neutral, walk, run, jump and wave pose clips.
 
-The **Animation Engine** workspace exposes a starter motion library, procedural pose preview, and assignment controls for selected Film scenes and Game worlds. The same clip data is sampled by the Film storyboard preview and Game player-avatar presentation, and is preserved in portable workspace backups.
+The **Animation Engine** workspace exposes a starter motion library, procedural pose preview, and assignment controls for selected Film scenes and Game worlds. The Character Forge timeline now supports editing individual keyframe times and six joint-angle channels; adding or editing keyframes publishes a reusable character-specific clip into the shared animation library, where Film and Game can select it. The same clip data is sampled by the Film storyboard preview and Game player-avatar presentation, and is preserved in portable workspace backups.
 
 This is an integration foundation, not yet a full animation editor: editable timeline/keyframe controls, full skeletal-rig binding, layered character animation and synchronized real-time runtime playback remain next milestones. The current preview uses a procedural stick-character renderer. Multi-layer film composition, audio mixing, NPC/quest systems and packaged game builds are also still in development.
