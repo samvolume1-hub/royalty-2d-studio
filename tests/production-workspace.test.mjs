@@ -111,3 +111,25 @@ test('camera control switches the main viewport into a visible 3D orientation wi
  assert.match(source,/rp-mode-3d \.rp-3d-axis\.y/);
  assert.match(source,/rp-mode-3d \.rp-3d-axis\.z/);
 });
+
+test('viewport starts with a clean canvas and no preloaded character artwork',()=>{
+ assert.match(source,/canvas\.replaceChildren\(\)/);
+ assert.match(source,/Empty production canvas/);
+});
+test('3D orientation cube faces are interactive camera controls',()=>{
+ for(const view of ['front','side','top'])assert.match(source,new RegExp('data-camera-view="'+view+'"[^>]*role="button"'));
+ assert.match(source,/closest\('button,\[data-camera-view\]'\)/);
+ assert.match(source,/pointer-events:auto!important/);
+});
+test('2D hides 3D guides and the floor grid is positioned across the viewport',()=>{
+ assert.match(source,/\.rp-3d-guides\{display:none!important\}/);
+ assert.match(source,/\.rp-mode-3d \.rp-3d-guides\{display:block!important\}/);
+ assert.match(source,/bottom:0!important;height:74%!important;transform:perspective\(760px\) rotateX\(66deg\)/);
+ assert.match(source,/\.rp-3d-axis\.y\{width:25%!important;transform:rotate\(-90deg\)/);
+ assert.match(source,/\.rp-3d-axis\.z\{width:31%!important;transform:rotate\(-35deg\)/);
+});
+test('camera presets no longer fake camera movement by tilting the character artwork',()=>{
+ assert.match(source,/svg\.style\.transform='none'/);
+ assert.doesNotMatch(source,/side:'perspective\(900px\) rotateY\(90deg\)'/);
+ assert.doesNotMatch(source,/top:'perspective\(900px\) rotateX\(90deg\)'/);
+});
