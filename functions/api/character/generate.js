@@ -1,4 +1,4 @@
-import { json, readJson } from "../../_shared/gemini.js";
+import { json, readJson } from "../../_shared/http.js";
 
 export async function onRequestPost({ request, env }) {
   const body = await readJson(request);
@@ -15,7 +15,7 @@ export async function onRequestPost({ request, env }) {
   if (!workerUrl) {
     return json({
       success: false,
-      error: "AI_WORKER_URL is not configured. Connect the existing Royalty 2D Studio Cloudflare AI Worker in Pages environment variables."
+      error: "The Royalty AI Worker is not configured. Set AI_WORKER_URL in the Pages environment."
     }, 503);
   }
 
@@ -31,6 +31,6 @@ export async function onRequestPost({ request, env }) {
     }
     return json(payload);
   } catch (error) {
-    return json({ success: false, error: error instanceof Error ? error.message : "Failed to reach the AI Worker." }, 502);
+    return json({ success: false, error: error instanceof Error ? error.message : "Failed to reach the Royalty AI Worker." }, 502);
   }
 }
