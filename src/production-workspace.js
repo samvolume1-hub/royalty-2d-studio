@@ -278,6 +278,13 @@ renderAssets();
 function activateDock(name){
  production.querySelectorAll('[data-dock]').forEach(button=>{const active=button.dataset.dock===name;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
  production.querySelectorAll('[data-dock-panel]').forEach(panel=>panel.hidden=panel.dataset.dockPanel!==name);
+ const panel=production.querySelector('[data-dock-panel="'+name+'"]');
+ if(production.classList.contains('rp-main-hidden')&&panel&&window.rpMainPanelHost){
+  const dock=production.querySelector('.rp-dock');
+  [...window.rpMainPanelHost.querySelectorAll('[data-dock-panel]')].forEach(previous=>dock.append(previous));
+  window.rpMainPanelHost.append(panel);panel.hidden=false;
+  const title=production.querySelector('.rp-main-panel-title');if(title)title.textContent=production.querySelector('[data-dock="'+name+'"]')?.textContent.trim()||name;
+ }
 }
 production.addEventListener('click',event=>{
  const button=event.target.closest('button,[data-camera-view]');if(!button)return;
@@ -300,16 +307,16 @@ production.addEventListener('click',event=>{
   if(['side','back','top'].includes(view))selectSideView(view);else if(['front','left','bottom'].includes(view))selectSideView(view);
  }
  if(button.dataset.windowToggle){
-  const target=button.dataset.windowToggle,main=production.querySelector('.rp-viewport-main'),side=production.querySelector('.rp-viewport-side');
+  const target=button.dataset.windowToggle;
   const hiding=target==='main'? !production.classList.contains('rp-main-hidden') : !production.classList.contains('rp-side-hidden');
   if(target==='main'){
    production.classList.toggle('rp-main-hidden',hiding);
-   if(hiding&&production.classList.contains('rp-side-hidden'))production.classList.remove('rp-side-hidden');
+   if(hiding)window.enterMainPanelMode?.();else window.exitMainPanelMode?.();
   }else{
    production.classList.toggle('rp-side-hidden',hiding);
-   if(hiding&&production.classList.contains('rp-main-hidden'))production.classList.remove('rp-main-hidden');
+   if(hiding&&production.classList.contains('rp-main-hidden')){production.classList.remove('rp-main-hidden');window.exitMainPanelMode?.();}
   }
-  production.querySelectorAll('[data-window-toggle="'+target+'"]').forEach(control=>{control.textContent=hiding?(target==='main'?'Show Main':'Show Side'):(target==='main'?'Hide Main':'Hide Side');control.setAttribute('aria-pressed',String(hiding));control.title=(hiding?'Open ':'Close ')+(target==='main'?'main':'secondary')+' viewport';});
+  production.querySelectorAll('[data-window-toggle="'+target+'"]').forEach(control=>{control.textContent=hiding?(target==='main'?'Show Main':'Show Side'):(target==='main'?'Hide Main':'Hide Side');control.setAttribute('aria-pressed',String(hiding));control.title=target==='main'?(hiding?'Return to viewport':'Open selected workspace in main area'):(hiding?'Open secondary viewport':'Close secondary viewport');});
  }
  if(button.dataset.expand==='main'){
   const expanded=production.classList.toggle('rp-main-expanded');
@@ -327,10 +334,18 @@ function selectSideView(view){
  if(cube){cube.classList.remove('rp-cube-front','rp-cube-side','rp-cube-back','rp-cube-left','rp-cube-top','rp-cube-bottom');cube.classList.add('rp-cube-'+view);cube.dataset.orientation=view;}
  production.classList.remove('rp-camera-front','rp-camera-side','rp-camera-back','rp-camera-left','rp-camera-top','rp-camera-bottom');production.classList.add('rp-camera-'+view);
  const stage=production.querySelector('.rp-side-stage');if(!stage)return;
- const cubeInStage=stage.querySelector('.rp-orientation-cube');stage.replaceChildren();
- const message=document.createElement('div');message.className='empty';
- message.textContent='No scene loaded. Create or import an object to inspect it here.';
- stage.append(message);if(cubeInStage)stage.append(cubeInStage);
+ stage.dataset.view=view;
+ const cubeInStage=stage.querySelector('.rp-orientation-cube');
+ const scene=frame.contentDocument?.querySelector('#canvas');
+ stage.replaceChildren();
+ const grid=document.createElement('div');grid.className='rp-side-grid';stage.append(grid);
+ if(scene){
+  const preview=scene.cloneNode(true);preview.removeAttribute('id');preview.classList.add('rp-side-scene');
+  preview.setAttribute('aria-label','Live secondary viewport scene');stage.append(preview);
+ }else{
+  const message=document.createElement('div');message.className='empty';message.textContent='Waiting for the character editor…';stage.append(message);
+ }
+ if(cubeInStage)stage.append(cubeInStage);
 }
 
 let syncing=false,refreshTimer=0,canvasObserver=null;
@@ -353,7 +368,7 @@ function installEditor(){
  .canvas-export-actions{display:none!important}
  .canvas-tools{padding:0 5px!important;margin:0 0 4px!important}
  .canvas-card button,.royalty-inner-dock button,.canvas-card select,.royalty-inner-dock select{font:500 11px/1.25 Inter,system-ui,sans-serif!important;padding:5px 9px!important;min-height:28px!important}
- .stage{flex:1 1 auto!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;border-radius:3px!important;background-color:#777d80!important;background-image:linear-gradient(#a8adaf45 1px,transparent 1px),linear-gradient(90deg,#a8adaf45 1px,transparent 1px)!important;background-size:28px 28px!important}
+ .stage{flex:1 1 auto!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;border-radius:3px!important;background-color:#777d80!important;background-image:linear-gradient(#a8adaf45 1px,transparent 1px),linear-gradient(90deg,#a8adaf45 1px,transparent 1px)!important;background-size:28px 28px!important;transform-origin:50% 50%;transition:transform .25s ease;transform-style:preserve-3d;perspective:1200px}.stage.rp-mode-3d{transform:perspective(1200px) rotateX(10deg) scale(.96)}.stage.rp-camera-side{transform:perspective(1100px) rotateY(42deg) scale(.92)}.stage.rp-camera-back{transform:perspective(1100px) rotateY(180deg)}.stage.rp-camera-left{transform:perspective(1100px) rotateY(-42deg) scale(.92)}.stage.rp-camera-top{transform:perspective(1100px) rotateX(48deg) scale(.9)}.stage.rp-camera-bottom{transform:perspective(1100px) rotateX(-48deg) scale(.9)}.stage.rp-camera-front{transform:none}
  .stage svg{width:100%!important;height:100%!important;max-height:none!important;object-fit:contain!important;transform-origin:center!important}
  .stage #canvas{position:relative;z-index:1}
  .stage-tags{display:none!important}
@@ -475,6 +490,8 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
   mainCube.classList.add(orientationMap[view]);
   mainCube.dataset.mainOrientation=view;
   root.dataset.mainCameraView=view;root.classList.remove('rp-main-camera-front','rp-main-camera-side','rp-main-camera-back','rp-main-camera-left','rp-main-camera-top','rp-main-camera-bottom');root.classList.add('rp-main-camera-'+view);
+  const editorStage=frame.contentDocument?.querySelector('.stage');
+  if(editorStage){editorStage.classList.remove('rp-camera-front','rp-camera-side','rp-camera-back','rp-camera-left','rp-camera-top','rp-camera-bottom');editorStage.classList.add('rp-camera-'+view);}
  });
  if(mainCube){
   const cubeStyle=document.createElement('style');
@@ -630,4 +647,95 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
  };
  frame.addEventListener('load',applyEditorFix);
  applyEditorFix();
+})();
+
+/* Main workspace hand-off: Hide Main replaces the viewport with the selected dock workspace. */
+(()=>{
+ const root=production;
+ const dock=root.querySelector('.rp-dock');
+ const tabs=root.querySelector('.rp-dock-tabs');
+ if(!dock||!tabs)return;
+ const view=document.createElement('section');
+ view.className='rp-main-panel-view';view.hidden=true;
+ view.setAttribute('aria-label','Expanded workspace panel');
+ view.innerHTML='<header class="rp-main-panel-head"><strong class="rp-main-panel-title">Animation</strong><button class="rp-button" type="button" data-panel-restore>Return to Viewport</button></header><div class="rp-main-panel-host"></div>';
+ root.append(view);
+ const host=view.querySelector('.rp-main-panel-host');
+ window.rpMainPanelHost=host;
+ const currentName=()=>root.querySelector('.rp-dock-tabs [data-dock].active')?.dataset.dock||'animation';
+ const moveActivePanel=()=>{
+  const name=currentName(),panel=root.querySelector('[data-dock-panel="'+name+'"]');
+  if(!panel)return;
+  host.append(panel);panel.hidden=false;
+  view.querySelector('.rp-main-panel-title').textContent=root.querySelector('[data-dock="'+name+'"]')?.textContent.trim()||name;
+ };
+ window.enterMainPanelMode=()=>{
+  moveActivePanel();
+  view.hidden=false;
+  dock.hidden=true;
+  root.querySelector('.rp-viewport-main').hidden=true;
+  root.querySelector('.rp-viewport-side').hidden=true;
+  root.querySelector('.rp-divider').hidden=true;
+  root.classList.add('rp-main-hidden');
+ };
+ window.exitMainPanelMode=()=>{
+  const name=currentName(),panel=host.querySelector('[data-dock-panel]');
+  if(panel){dock.append(panel);panel.hidden=false;}
+  view.hidden=true;dock.hidden=false;
+  root.querySelector('.rp-viewport-main').hidden=false;
+  root.querySelector('.rp-viewport-side').hidden=root.classList.contains('rp-side-hidden');
+  root.querySelector('.rp-divider').hidden=root.classList.contains('rp-side-hidden');
+  root.classList.remove('rp-main-hidden');
+  activateDock(name);
+ };
+ root.addEventListener('click',event=>{
+  if(event.target.closest('[data-panel-restore]')){
+   root.querySelectorAll('[data-window-toggle="main"]').forEach(control=>{control.textContent='Hide Main';control.setAttribute('aria-pressed','false');});
+   window.exitMainPanelMode();
+  }
+ });
+ const css=document.createElement('style');
+ css.textContent=`
+ .rp-main-panel-view{grid-column:1/4!important;grid-row:2!important;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;border:1px solid #454d4f;border-radius:8px;background:#202629}
+ .rp-main-panel-view[hidden]{display:none!important}
+ .rp-main-panel-head{flex:0 0 42px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 10px;border-bottom:1px solid #454d4f;background:#252c2f}
+ .rp-main-panel-title{font:700 12px/1.2 Inter,system-ui,sans-serif;letter-spacing:.8px;color:#e7e8e2}
+ .rp-main-panel-host{flex:1;min-width:0;min-height:0;overflow:auto;padding:12px;background:#1b2225}
+ .rp-main-panel-host>.rp-dock-panel{display:block!important;width:100%;height:100%;max-height:none!important;min-height:0!important;overflow:visible!important;box-sizing:border-box;padding:10px!important}
+ .rp-main-panel-host>.rp-dock-panel[hidden]{display:block!important}
+ .rp-main-panel-host .royalty-pane{max-width:none!important}
+ .royalty-production.rp-main-hidden{grid-template-columns:minmax(0,1fr) 88px!important;grid-template-rows:auto minmax(0,1fr) 0!important}
+ .royalty-production.rp-main-hidden .rp-viewport-main,.royalty-production.rp-main-hidden .rp-viewport-side,.royalty-production.rp-main-hidden .rp-divider,.royalty-production.rp-main-hidden .rp-dock{display:none!important}
+ .royalty-production.rp-main-hidden .rp-main-panel-view{grid-column:1!important;grid-row:2!important}
+ .royalty-production.rp-main-hidden .rp-dock-tabs{grid-column:2!important;grid-row:2!important}
+ .rp-side-stage{perspective:900px;transform-style:preserve-3d}
+ .rp-side-grid{position:absolute;inset:-20%;pointer-events:none;background-image:linear-gradient(#a8adaf45 1px,transparent 1px),linear-gradient(90deg,#a8adaf45 1px,transparent 1px);background-size:28px 28px;transform-origin:center;transition:transform .25s ease}
+ .rp-side-scene{position:relative;z-index:1;width:88%!important;height:88%!important;max-height:88%!important;overflow:visible;transform-origin:center;transition:transform .25s ease;filter:drop-shadow(0 3px 4px #20262955)}
+ .rp-side-stage[data-view="side"] .rp-side-grid,.rp-side-stage[data-view="side"] .rp-side-scene{transform:rotateY(58deg)}
+ .rp-side-stage[data-view="back"] .rp-side-grid,.rp-side-stage[data-view="back"] .rp-side-scene{transform:rotateY(180deg)}
+ .rp-side-stage[data-view="left"] .rp-side-grid,.rp-side-stage[data-view="left"] .rp-side-scene{transform:rotateY(-58deg)}
+ .rp-side-stage[data-view="top"] .rp-side-grid,.rp-side-stage[data-view="top"] .rp-side-scene{transform:rotateX(58deg)}
+ .rp-side-stage[data-view="bottom"] .rp-side-grid,.rp-side-stage[data-view="bottom"] .rp-side-scene{transform:rotateX(-58deg)}
+ .rp-viewport-main .rp-frame{transform-origin:50% 50%;transition:transform .25s ease}
+ .royalty-production.rp-mode-3d .rp-viewport-main .rp-frame{transform:perspective(1400px) rotateX(9deg) scale(.97)}
+ .royalty-production.rp-main-camera-side .rp-viewport-main .rp-frame{transform:perspective(1100px) rotateY(42deg) scale(.92)}
+ .royalty-production.rp-main-camera-back .rp-viewport-main .rp-frame{transform:perspective(1100px) rotateY(180deg)}
+ .royalty-production.rp-main-camera-left .rp-viewport-main .rp-frame{transform:perspective(1100px) rotateY(-42deg) scale(.92)}
+ .royalty-production.rp-main-camera-top .rp-viewport-main .rp-frame{transform:perspective(1100px) rotateX(48deg) scale(.9)}
+ .royalty-production.rp-main-camera-bottom .rp-viewport-main .rp-frame{transform:perspective(1100px) rotateX(-48deg) scale(.9)}
+ @media(max-width:680px){.rp-main-panel-view{grid-column:1!important;grid-row:2!important}.royalty-production.rp-main-hidden{grid-template-columns:minmax(0,1fr) 72px!important}.rp-main-panel-host{padding:8px}.rp-main-panel-host>.rp-dock-panel{padding:6px!important}}
+ @media(prefers-reduced-motion:reduce){.rp-side-grid,.rp-side-scene,.rp-frame{transition:none!important}}
+ `;
+ document.head.append(css);
+ const attachSceneObserver=()=>{
+  const canvas=frame.contentDocument?.querySelector('#canvas');if(!canvas||canvas.dataset.rpSideObserver==='yes')return;
+  canvas.dataset.rpSideObserver='yes';
+  const observer=new MutationObserver(()=>{
+   const stage=root.querySelector('.rp-side-stage'),viewName=stage?.dataset.view||'side';
+   selectSideView(viewName);
+  });
+  observer.observe(canvas,{childList:true,subtree:true,attributes:true});
+  selectSideView(root.querySelector('.rp-side-stage')?.dataset.view||'side');
+ };
+ frame.addEventListener('load',attachSceneObserver);attachSceneObserver();
 })();
