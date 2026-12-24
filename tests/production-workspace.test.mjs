@@ -194,3 +194,10 @@ test('character editor tabs are mirrored in the right rail and facial expression
  assert.match(source,/facial expressions/i);
  assert.match(source,/sheet\.append\(expression\)/);
 });
+
+test('secondary orientation cube supports all six standard orthographic directions',()=>{
+ for(const view of ['front','side','back','left','top','bottom'])assert.match(source,new RegExp("data-camera-view=\\""+view+"\\""));
+ assert.match(source,/front','side','back','left','top','bottom/);
+ assert.match(source,/rp-camera-left/);
+ assert.match(source,/rp-camera-bottom/);
+});
