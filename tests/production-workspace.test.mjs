@@ -189,14 +189,27 @@ test('asset browser is compact and the inner character library is accessed throu
  assert.match(source,/data-inner-panel="sheet"/);
 });
 
-test('character editor tabs are mirrored in the right rail and facial expressions are filed in Assets',()=>{
- assert.match(source,/const entries=\[\['tools','Tools'\],\['brief','Character'\],\['ai','AI Forge'\],\['rig','Rig'\],\['motion','Motion'\],\['sheet','Assets'\]\]/);
- assert.ok(source.includes('button.dataset.innerDock=key'),'editor rail buttons must expose their panel key as data-inner-dock');
- assert.ok(source.includes("closest('[data-inner-dock]')"),'right rail must delegate clicks from its data-inner-dock buttons');
- assert.ok(source.includes("tab.click()"),'editor rail buttons must activate the matching native editor tab');
- assert.match(source,/doc\.querySelector\('\.royalty-inner-tabs'\)/);
- assert.match(source,/facial expressions/i);
- assert.match(source,/assets\.append\(section\)/);
+test('character pose libraries are nested in collapsible groups inside the right Animation dock',()=>{
+ assert.match(source,/data-dock-panel="animation"/);
+ assert.match(source,/rp-animation-character-library/);
+ for(const label of ['Expressions','Mouth Shapes','Hand Poses','Rigging Guides'])assert.ok(source.includes("label:'"+label+"'"),label+' group missing');
+ assert.match(source,/details\.open=group\.label==='Expressions'/);
+ assert.match(source,/animationPanel\.prepend\(library\)/);
+ assert.match(source,/details\.append\(section\)/);
+ assert.doesNotMatch(source,/assets\.append\(section\)/);
+});
+test('pose controls are compact round icon switches with a gold selected state',()=>{
+ assert.match(source,/border-radius:50%!important;background:#252d30/);
+ assert.match(source,/width:40px!important;min-width:40px!important;height:40px!important/);
+ assert.match(source,/button\.selected\{border-color:#e0c17d!important;background:#4a3d24/);
+ assert.match(source,/button\.selected svg\{stroke:#f0d69e/);
+ assert.match(source,/button\.setAttribute\('aria-label',label\)/);
+});
+test('the character toolkit is hidden from the working canvas after its live controls are moved',()=>{
+ assert.match(source,/toolkit\.style\.display='none'/);
+ assert.match(source,/const toolkit=editor\.querySelector\('\.toolkit'\)/);
+ assert.match(source,/rigging guide/i);
+ assert.match(source,/aria-label','Show rigging guides on the canvas'/);
 });
 test('secondary orientation cube supports all six standard orthographic directions',()=>{
  for(const view of ['front','side','back','left','top','bottom'])assert.ok(source.includes('data-camera-view="'+view+'"'), 'missing '+view+' camera face');
@@ -212,14 +225,13 @@ test('workspace-wide correction reclaims shell spacing and gives the vertical do
  assert.match(source,/grid-template-columns:minmax\(0,1fr\) 72px!important/);
  assert.match(source,/min-height:34px!important;padding:5px 4px!important/);
 });
-test('native horizontal editor tabs are hidden and all pose libraries are moved into Assets',()=>{
+test('native horizontal editor tabs are hidden and pose controls leave the Assets panel',()=>{
  assert.match(source,/tabs\.style\.setProperty\('display','none','important'\)/);
- assert.match(source,/editor\.querySelector\('\[data-inner-panel="sheet"\]'\)/);
- assert.match(source,/facial expressions\|mouth shapes\|hand poses/);
- assert.match(source,/assets\.append\(section\)/);
+ assert.match(source,/rp-animation-character-library/);
+ assert.match(source,/animationPanel\.prepend\(library\)/);
+ assert.doesNotMatch(source,/assets\.append\(section\)/);
  assert.match(source,/rp-character-library-section/);
  assert.match(source,/createElementNS\('http:\/\/www\.w3\.org\/2000\/svg','svg'\)/);
- assert.match(source,/grid-template-columns:repeat\(auto-fill,minmax\(54px,1fr\)\)!important/);
 });
 test('all editor panels and cards share compact spacing rules rather than front-page-only styling',()=>{
  assert.match(source,/\.royalty-inner-panels \.card\{padding:9px!important;margin:0 0 7px!important/);
