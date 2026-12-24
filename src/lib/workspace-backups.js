@@ -3,7 +3,7 @@ export const WORKSPACE_BACKUP_VERSION = 2;
 const MAX_PROJECTS = 200;
 const MAX_ITEMS_PER_PROJECT = 500;
 const MAP_SIZE = 96;
-const VALID_TILES = new Set(['grass', 'water', 'road', 'building', 'tree', 'mountain']);
+const VALID_TILES = new Set(['grass', 'water', 'road', 'building', 'tree', 'mountain', 'treasure', 'npc', 'portal']);
 
 const makeId = () => globalThis.crypto?.randomUUID?.() || `restored-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 const cleanText = (value, max) => String(value ?? '').slice(0, max);
@@ -24,7 +24,8 @@ function normalizeScenes(value, createId) {
       camera: cleanText(scene.camera, 80),
       dialogue: cleanText(scene.dialogue, 180),
       audio: cleanText(scene.audio, 140),
-      notes: cleanText(scene.notes, 180)
+      notes: cleanText(scene.notes, 180),
+      duration: Math.max(1, Math.min(30, Number(scene.duration) || 4))
     };
   });
 }
