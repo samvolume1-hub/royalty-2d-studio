@@ -21,7 +21,7 @@ test('unified workspace provides a dominant viewport and smaller orthographic vi
 });
 
 test('production controls expose camera modes and retain editor operations',()=>{
- for(const label of ['2D Plain','3D Plain','Expand View','CAMERA','SIDE','BACK','TOP'])assert.ok(source.includes(label),label+' control missing');
+ for(const label of ['2D Plain','3D Plain','Maximize','CAMERA','SIDE','BACK','TOP'])assert.ok(source.includes(label),label+' control missing');
  for(const id of ['save-project','undo','redo','reset','import-png-top','export-png-top','export'])assert.ok(source.includes(id),id+' action missing');
 });
 
