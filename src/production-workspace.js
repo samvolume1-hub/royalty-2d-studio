@@ -484,49 +484,6 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
 })();
 
 
-/* Compact expression controls belong to the Animation workspace, never the canvas. */
-(()=>{
- const root=document.querySelector('.royalty-production');
- const frame=root?.querySelector('iframe');
- const panel=root?.querySelector('[data-dock-panel="animation"]');
- if(!root||!frame||!panel||panel.dataset.expressionSwitches==='yes')return;
- panel.dataset.expressionSwitches='yes';
- const controls=document.createElement('section');
- controls.className='rp-expression-switches';
- controls.innerHTML=`
-  <div class="rp-expression-heading"><strong>CHARACTER CONTROLS</strong><span>Compact pose switches · synced to the canvas</span></div>
-  <div class="rp-expression-group"><span class="rp-expression-label">Expression</span><div class="rp-switch-row" data-switch-group="expression">
-   <button type="button" data-rp-expression="happy" aria-pressed="true">Happy</button><button type="button" data-rp-expression="surprised" aria-pressed="false">Surprised</button><button type="button" data-rp-expression="sad" aria-pressed="false">Sad</button><button type="button" data-rp-expression="silly" aria-pressed="false">Silly</button><button type="button" data-rp-expression="angry" aria-pressed="false">Angry</button>
-  </div></div>
-  <div class="rp-expression-group"><span class="rp-expression-label">Mouth</span><div class="rp-switch-row" data-switch-group="mouth">
-   <button type="button" data-rp-mouth="REST" aria-pressed="true">Rest</button><button type="button" data-rp-mouth="AI" aria-pressed="false">AI</button><button type="button" data-rp-mouth="E" aria-pressed="false">E</button><button type="button" data-rp-mouth="O" aria-pressed="false">O</button><button type="button" data-rp-mouth="U" aria-pressed="false">U</button><button type="button" data-rp-mouth="FV" aria-pressed="false">F/V</button><button type="button" data-rp-mouth="MBP" aria-pressed="false">M/B/P</button><button type="button" data-rp-mouth="L" aria-pressed="false">L/TH</button>
-  </div></div>
-  <div class="rp-expression-group"><span class="rp-expression-label">Hand pose</span><div class="rp-switch-row" data-switch-group="hand">
-   <button type="button" data-rp-hand="open" aria-pressed="true">Open</button><button type="button" data-rp-hand="fist" aria-pressed="false">Fist</button><button type="button" data-rp-hand="point" aria-pressed="false">Point</button><button type="button" data-rp-hand="wave" aria-pressed="false">Wave</button><button type="button" data-rp-hand="pinch" aria-pressed="false">Pinch</button><button type="button" data-rp-hand="thumb" aria-pressed="false">Thumb</button>
-  </div></div>`;
- const style=document.createElement('style');
- style.textContent=`
-  .rp-expression-switches{display:grid;gap:8px;margin:0 0 10px;padding:9px 11px;border:1px solid #414a4d;border-radius:8px;background:#1d2326}
-  .rp-expression-heading{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.rp-expression-heading strong{font:700 10px/1.2 Inter,system-ui,sans-serif;letter-spacing:1.2px;color:#e7e8e2}.rp-expression-heading span{font:400 10px/1.2 Inter,system-ui,sans-serif;color:#9da7a9}
-  .rp-expression-group{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.rp-expression-label{flex:0 0 64px;font:600 10px/1 Inter,system-ui,sans-serif;letter-spacing:.4px;color:#c5ad7d}
-  .rp-switch-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-  .rp-switch-row button{appearance:none!important;min-width:0!important;width:auto!important;min-height:27px!important;height:27px!important;padding:4px 11px!important;border:1px solid #4c5659!important;border-radius:999px!important;background:#2a3235!important;color:#cbd1d1!important;font:600 10px/1 Inter,system-ui,sans-serif!important;letter-spacing:.1px!important;white-space:nowrap!important;box-shadow:none!important;transition:background .14s,border-color .14s,color .14s!important}
-  .rp-switch-row button:hover{border-color:#b99a59!important;color:#fff!important}.rp-switch-row button[aria-pressed=true]{background:#c3a467!important;border-color:#e0c78e!important;color:#171a1d!important}
-  .rp-switch-row button:focus-visible{outline:2px solid #e0c78e!important;outline-offset:2px!important}
-  .rp-dock-panel[data-dock-panel="animation"]{padding:8px!important}
-  @media(max-width:680px){.rp-expression-switches{gap:7px;padding:8px}.rp-expression-group{align-items:flex-start;gap:5px}.rp-expression-label{flex-basis:58px;padding-top:7px}.rp-switch-row{gap:4px}.rp-switch-row button{min-height:26px!important;height:26px!important;padding:4px 9px!important}}
-  @media(prefers-reduced-motion:reduce){.rp-switch-row button{transition:none!important}}
-  `;
- document.head.append(style);
- panel.prepend(controls);
- const setPressed=(selector,value)=>controls.querySelectorAll(selector).forEach(button=>button.setAttribute('aria-pressed',String(button.matches(value))));
- const sync=()=>{const doc=frame.contentDocument;if(!doc)return;const state=[['expression','[data-expression]','data-rp-expression'],['mouth','[data-mouth]','data-rp-mouth'],['hand','[data-hand]','data-rp-hand']];for(const [group,source,target] of state){const selected=doc.querySelector(source+'.selected')||doc.querySelector(source);const value=selected?.getAttribute(source.slice(1,-1).split('=')[0]);if(value!==null&&value!==undefined){controls.querySelectorAll('['+target+']').forEach(button=>button.setAttribute('aria-pressed',String(button.getAttribute(target)===value)));}}};
- controls.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;const doc=frame.contentDocument;if(!doc)return;const pairs=[['data-rp-expression','data-expression'],['data-rp-mouth','data-mouth'],['data-rp-hand','data-hand']];for(const [outer,inner] of pairs){if(button.hasAttribute(outer)){const value=button.getAttribute(outer);const target=doc.querySelector('['+inner+'="'+value+'"]');if(target)target.click();controls.querySelectorAll('['+outer+']').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));break;}}});
- const observe=()=>{const doc=frame.contentDocument;if(!doc||doc.documentElement.dataset.rpSwitchObserver==='yes')return;doc.documentElement.dataset.rpSwitchObserver='yes';const toolkit=doc.querySelector('.toolkit');if(toolkit)toolkit.style.display='none';const dock=doc.querySelector('.royalty-inner-dock');if(dock)dock.style.display='none';const observer=new MutationObserver(sync);observer.observe(doc.querySelector('.toolkit')||doc.documentElement,{subtree:true,attributes:true,attributeFilter:['class']});doc.addEventListener('click',event=>{if(event.target.closest('[data-expression],[data-mouth],[data-hand]'))requestAnimationFrame(sync);},true);sync();};
- frame.addEventListener('load',observe);observe();
-})();
-
-
 /* Workspace-wide layout correction: reclaim shell space, widen the tool rail,
    and keep editor navigation in one vertical dock. */
 (()=>{
@@ -583,16 +540,24 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
     .royalty-inner-panels .tool-section{padding:7px 0!important;margin:0!important}
     .royalty-inner-panels .tool-title{font-size:11px!important;line-height:1.25!important}
     .royalty-inner-panels .help,.royalty-inner-panels p{font-size:10px!important;line-height:1.35!important;margin:4px 0 7px!important}
-    .rp-character-library-section{display:inline-block!important;vertical-align:top!important;width:min(100%,520px)!important;padding:7px 9px!important;margin:0 8px 8px 0!important;border:1px solid #41494b!important;border-radius:7px!important;background:#1b2225!important}
-    .rp-character-library-section .tool-title{margin:0 0 7px!important;color:#e7e9e9!important;font-size:10px!important;letter-spacing:.7px!important}
-    .rp-character-library-section .tool-title>span,.rp-character-library-section .help{display:none!important}
-    .rp-character-library-section .expression-grid,.rp-character-library-section .mouth-grid,.rp-character-library-section .hand-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(54px,1fr))!important;gap:5px!important;margin:0!important}
-    .rp-character-library-section button{min-height:48px!important;height:48px!important;padding:4px!important;gap:3px!important;border-radius:5px!important;background:#202629!important;border:1px solid #465053!important}
-    .rp-character-library-section button svg{width:21px!important;height:21px!important;display:block!important;fill:none!important;stroke:#d6dadd!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important}
-    .rp-character-library-section button span{font-size:8px!important;line-height:1.1!important;color:#bfc6c8!important}
-    .rp-character-library-section button.selected{border-color:#c3a467!important;background:#3a3325!important}
-    .rp-character-library-section button.selected svg{stroke:#e7c987!important}
-    @media(max-width:650px){.rp-character-library-section{width:100%!important;margin-right:0!important}}
+    .rp-animation-character-library{display:grid;gap:6px;margin:0 0 10px}
+    .rp-animation-library-group{border:1px solid #41494b;border-radius:7px;background:#1b2225;overflow:hidden}
+    .rp-animation-library-group>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:9px 11px;color:#e8e9e4;font:600 11px/1.2 Inter,system-ui,sans-serif;letter-spacing:.35px}
+    .rp-animation-library-group>summary::-webkit-details-marker{display:none}
+    .rp-animation-library-group>summary:after{content:'+';color:#c3a467;font-size:16px;font-weight:400}
+    .rp-animation-library-group[open]>summary:after{content:'−'}
+    .rp-character-library-section{display:block!important;width:100%!important;box-sizing:border-box!important;padding:7px 10px 10px!important;margin:0!important;border:0!important;border-top:1px solid #343d40!important;background:transparent!important}
+    .rp-character-library-section .tool-title,.rp-character-library-section .help{display:none!important}
+    .rp-character-library-section .expression-grid,.rp-character-library-section .mouth-grid,.rp-character-library-section .hand-grid{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:8px!important;margin:0!important}
+    .rp-character-library-section button{display:grid!important;place-items:center!important;flex:0 0 40px!important;width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;padding:5px!important;border-radius:50%!important;background:#252d30!important;border:1px solid #566164!important;box-shadow:none!important}
+    .rp-character-library-section button svg{width:20px!important;height:20px!important;display:block!important;fill:none!important;stroke:#d6dadd!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+    .rp-character-library-section button span{display:none!important}
+    .rp-character-library-section button.selected{border-color:#e0c17d!important;background:#4a3d24!important;box-shadow:0 0 0 2px #c3a46733!important}
+    .rp-character-library-section button.selected svg{stroke:#f0d69e!important}
+    .rp-character-library-section button:focus-visible{outline:2px solid #e0c17d!important;outline-offset:2px!important}
+    .rp-animation-library-group #rig{accent-color:#c3a467;width:15px;height:15px}
+    .rp-animation-library-group .check-row{display:flex;align-items:center;gap:8px;padding:2px 0;color:#d8dddd;font-size:11px}
+    @media(max-width:650px){.rp-character-library-section{padding:7px!important}.rp-character-library-section .expression-grid,.rp-character-library-section .mouth-grid,.rp-character-library-section .hand-grid{gap:6px!important}.rp-character-library-section button{flex-basis:38px!important;width:38px!important;min-width:38px!important;height:38px!important;min-height:38px!important}}
     .royalty-inner-panels button,.royalty-inner-panels input,.royalty-inner-panels select,.royalty-inner-panels textarea{box-sizing:border-box!important}
     @media(max-width:650px){.royalty-inner-panels{max-height:none!important}.rp-expression-library-section .expression-grid{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))!important}}
    `;
@@ -600,38 +565,63 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
   }
   const tabs=editor.querySelector('.royalty-inner-tabs');
   if(tabs){tabs.style.setProperty('display','none','important');tabs.setAttribute('aria-hidden','true');}
-  const assets=editor.querySelector('[data-inner-panel="sheet"]');
   const toolkit=editor.querySelector('.toolkit');
-  if(!assets||!toolkit)return;
+  const animationPanel=document.querySelector('.royalty-production [data-dock-panel="animation"]');
+  if(!toolkit||!animationPanel)return;
   const poseSections=[...toolkit.querySelectorAll('.tool-section')].filter(section=>{
    const heading=section.querySelector('.tool-title');
-   return /facial expressions|mouth shapes|hand poses/i.test(heading?.textContent||'');
+   return /facial expressions|mouth shapes|hand poses|rigging guide/i.test(heading?.textContent||'');
   });
-  for(const section of poseSections){
+  const groups=[
+   {match:/facial expressions/i,label:'Expressions'},
+   {match:/mouth shapes/i,label:'Mouth Shapes'},
+   {match:/hand poses/i,label:'Hand Poses'},
+   {match:/rigging guide/i,label:'Rigging Guides'}
+  ];
+  const library=document.createElement('section');
+  library.className='rp-animation-character-library';
+  library.setAttribute('aria-label','Character pose and rigging controls');
+  for(const group of groups){
+   const section=poseSections.find(item=>group.match.test(item.querySelector('.tool-title')?.textContent||''));
+   if(!section)continue;
+   const details=document.createElement('details');
+   details.className='rp-animation-library-group';
+   details.open=group.label==='Expressions';
+   const summary=document.createElement('summary');
+   summary.textContent=group.label;
+   details.append(summary);
    section.classList.add('rp-character-library-section');
-   const buttons=section.querySelectorAll('button');
-   buttons.forEach(button=>{
-    if(button.querySelector('svg'))return;
+   section.querySelector('.tool-title')?.setAttribute('aria-hidden','true');
+   section.querySelectorAll('button').forEach(button=>{
+    const label=button.querySelector('span')?.textContent?.trim()||button.textContent.trim();
+    button.title=label;
+    button.setAttribute('aria-label',label);
     const type=button.dataset.expression||button.dataset.mouth||button.dataset.hand||'pose';
-    let drawing='<circle cx="12" cy="12" r="8"/><path d="M8 15q4 3 8 0"/>';
-    if(button.dataset.expression){
-     const mouths={happy:'M7 14q5 6 10 0',surprised:'M10 13a2 3 0 1 0 4 0a2 3 0 1 0 -4 0',sad:'M7 17q5 -5 10 0',silly:'M7 14q5 5 10 -1',angry:'M7 16l10 -4'};
-     drawing='<circle cx="8.5" cy="9.5" r="1"/><circle cx="15.5" cy="9.5" r="1"/><path d="'+(mouths[type]||mouths.happy)+'"/>';
-     if(type==='angry')drawing+='<path d="M6 6l5 2M18 6l-5 2"/>';
-    }else if(button.dataset.mouth){
-     const paths={REST:'M5 12h14',AI:'M8 6q4 -4 8 0v12q-4 4-8 0z',E:'M5 9q7 -3 14 0M5 15q7 3 14 0',O:'M12 5a6 7 0 1 0 0 14a6 7 0 1 0 0 -14',U:'M7 9q5 8 10 0',FV:'M5 8h14M7 13q5 6 10 0',MBP:'M5 12h14M8 9l8 6',L:'M5 9q7 5 14 0M12 12v6'};
-     drawing=paths[type]||paths.REST;
-    }else{
-     const hands={open:'M12 20V8m0 4L7 7m5 5l5-5M7 7V3m5 5V2m5 5V3',fist:'M7 11V7q0-2 2-2t2 2V5q0-2 2-2t2 2v2q0-2 2-2t2 2v7q0 6-6 6h-2q-5 0-5-5z',point:'M12 20V3m0 0l-3 3m3-3l3 3M8 20h8',wave:'M12 20V8m0 3L7 6m5 5l5-5M7 6V3m5 5V2m5 5V3',pinch:'M8 19l3-7m0 0l-2-5m2 5l5-4m-5 4l5 5',thumb:'M9 20V10l4-7q3 0 2 4l-1 3h5q2 0 1 3l-2 6q-1 2-3 2z'};
-     drawing=hands[type]||hands.open;
+    if(!button.querySelector('svg')){
+     let drawing='<circle cx="12" cy="12" r="8"/><path d="M8 15q4 3 8 0"/>';
+     if(button.dataset.expression){
+      const mouths={happy:'M7 14q5 6 10 0',surprised:'M10 13a2 3 0 1 0 4 0a2 3 0 1 0 -4 0',sad:'M7 17q5 -5 10 0',silly:'M7 14q5 5 10 -1',angry:'M7 16l10 -4'};
+      drawing='<circle cx="8.5" cy="9.5" r="1"/><circle cx="15.5" cy="9.5" r="1"/><path d="'+(mouths[type]||mouths.happy)+'"/>';
+      if(type==='angry')drawing+='<path d="M6 6l5 2M18 6l-5 2"/>';
+     }else if(button.dataset.mouth){
+      const paths={REST:'M5 12h14',AI:'M8 6q4 -4 8 0v12q-4 4-8 0z',E:'M5 9q7 -3 14 0M5 15q7 3 14 0',O:'M12 5a6 7 0 1 0 0 14a6 7 0 1 0 0 -14',U:'M7 9q5 8 10 0',FV:'M5 8h14M7 13q5 6 10 0',MBP:'M5 12h14M8 9l8 6',L:'M5 9q7 5 14 0M12 12v6'};
+      drawing=paths[type]||paths.REST;
+     }else if(button.dataset.hand){
+      const hands={open:'M12 20V8m0 4L7 7m5 5l5-5M7 7V3m5 5V2m5 5V3',fist:'M7 11V7q0-2 2-2t2 2V5q0-2 2-2t2 2v2q0-2 2-2t2 2v7q0 6-6 6h-2q-5 0-5-5z',point:'M12 20V3m0 0l-3 3m3-3l3 3M8 20h8',wave:'M12 20V8m0 3L7 6m5 5l5-5M7 6V3m5 5V2m5 5V3',pinch:'M8 19l3-7m0 0l-2-5m2 5l5-4m-5 4l5 5',thumb:'M9 20V10l4-7q3 0 2 4l-1 3h5q2 0 1 3l-2 6q-1 2-3 2z'};
+      drawing=hands[type]||hands.open;
+     }
+     const svg=editor.createElementNS('http://www.w3.org/2000/svg','svg');
+     svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+     const path=editor.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',drawing);svg.append(path);
+     const oldGlyph=button.querySelector('b');if(oldGlyph)oldGlyph.replaceWith(svg);else button.prepend(svg);
     }
-    const svg=editor.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
-    const path=editor.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',drawing);svg.append(path);
-    const oldGlyph=button.querySelector('b');if(oldGlyph)oldGlyph.replaceWith(svg);else button.prepend(svg);
    });
-   if(!assets.contains(section))assets.append(section);
+   details.append(section);library.append(details);
   }
+  if(!animationPanel.querySelector('.rp-animation-character-library'))animationPanel.prepend(library);
+  toolkit.style.display='none';
+  const rigging=animationPanel.querySelector('.rp-animation-library-group:last-child input#rig');
+  if(rigging)rigging.setAttribute('aria-label','Show rigging guides on the canvas');
   if(!editor.documentElement.dataset.rpLayoutRepairObserver){
    editor.documentElement.dataset.rpLayoutRepairObserver='yes';
    const observer=new MutationObserver(applyEditorFix);
