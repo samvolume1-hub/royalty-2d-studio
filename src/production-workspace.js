@@ -280,6 +280,8 @@ function activateDock(name){
  production.querySelectorAll('[data-dock-panel]').forEach(panel=>panel.hidden=panel.dataset.dockPanel!==name);
  const panel=production.querySelector('[data-dock-panel="'+name+'"]');
  if(production.classList.contains('rp-main-hidden')&&panel&&window.rpMainPanelHost){
+  const dock=production.querySelector('.rp-dock');
+  [...window.rpMainPanelHost.querySelectorAll('[data-dock-panel]')].forEach(previous=>dock.append(previous));
   window.rpMainPanelHost.append(panel);panel.hidden=false;
   const title=production.querySelector('.rp-main-panel-title');if(title)title.textContent=production.querySelector('[data-dock="'+name+'"]')?.textContent.trim()||name;
  }
@@ -725,13 +727,15 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
  @media(prefers-reduced-motion:reduce){.rp-side-grid,.rp-side-scene,.rp-frame{transition:none!important}}
  `;
  document.head.append(css);
- const canvas=frame.contentDocument?.querySelector('#canvas');
- if(canvas){
+ const attachSceneObserver=()=>{
+  const canvas=frame.contentDocument?.querySelector('#canvas');if(!canvas||canvas.dataset.rpSideObserver==='yes')return;
+  canvas.dataset.rpSideObserver='yes';
   const observer=new MutationObserver(()=>{
-   if(root.classList.contains('rp-main-hidden'))return;
    const stage=root.querySelector('.rp-side-stage'),viewName=stage?.dataset.view||'side';
    selectSideView(viewName);
   });
   observer.observe(canvas,{childList:true,subtree:true,attributes:true});
- }
+  selectSideView(root.querySelector('.rp-side-stage')?.dataset.view||'side');
+ };
+ frame.addEventListener('load',attachSceneObserver);attachSceneObserver();
 })();
