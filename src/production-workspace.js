@@ -204,6 +204,17 @@ html,body{height:100%;overflow:hidden!important}
 .rp-camera-side .rp-3d-axis.z{transform:rotate(55deg)!important}
 .rp-camera-top .rp-3d-axis.z{transform:rotate(90deg)!important}
 
+
+/* Viewport repair: raise the floor to the horizon, separate XYZ directions, and accept cube input. */
+.rp-3d-guides{pointer-events:none!important}
+.rp-3d-floor{left:-5%!important;right:auto!important;top:43%!important;bottom:auto!important;width:110%!important;height:100%!important;transform:perspective(700px) rotateX(58deg)!important;transform-origin:top center!important;background-size:42px 42px!important}
+.rp-mode-3d .rp-3d-axis.x{left:50%!important;top:57%!important;width:38%!important;transform:rotate(0deg)!important}
+.rp-mode-3d .rp-3d-axis.y{left:50%!important;top:57%!important;width:27%!important;transform:rotate(-90deg)!important}
+.rp-mode-3d .rp-3d-axis.z{left:50%!important;top:57%!important;width:38%!important;transform:rotate(90deg)!important}
+.rp-orientation-cube{pointer-events:auto!important;z-index:8!important}
+.rp-orientation-cube svg,.rp-orientation-cube polygon{pointer-events:auto!important}
+.rp-orientation-cube polygon{cursor:pointer!important}
+.rp-camera-views{z-index:9!important}
 `;
 document.head.append(style);
 
@@ -224,7 +235,7 @@ production.innerHTML=`
   <button class="rp-button" data-mode="3d" aria-pressed="false" title="2.5D camera preview of the current vector artwork; native 3D mesh editing is a separate engine milestone">3D Plain</button>
   <button class="rp-button" data-window-toggle="main" aria-pressed="false">Hide Main</button><button class="rp-button" data-window-toggle="side" aria-pressed="false">Hide Side</button>
  </div>
- <section class="rp-viewport rp-viewport-main"><span class="rp-viewport-label">MAIN VIEWPORT · CAMERA · GRID</span><div class="rp-window-tools"><button class="rp-button" data-window-toggle="main" aria-pressed="false" title="Close main viewport">Hide</button><button class="rp-button" data-expand="main" title="Maximize main viewport">Maximize</button></div><div class="rp-main-host"></div><div class="rp-3d-guides" aria-hidden="true"><div class="rp-3d-floor"></div><span class="rp-3d-axis x"></span><span class="rp-3d-axis y"></span><span class="rp-3d-axis z"></span><span class="rp-3d-axis-label x">X</span><span class="rp-3d-axis-label y">Y</span><span class="rp-3d-axis-label z">Z / DEPTH</span><div class="rp-orientation-cube" aria-label="3D orientation cube"><svg viewBox="0 0 100 100"><polygon class="face top" data-camera-view="top" role="button" tabindex="0" aria-label="Top camera view" points="50,8 86,28 50,48 14,28"/><polygon class="face front" data-camera-view="front" role="button" tabindex="0" aria-label="Front camera view" points="14,28 50,48 50,88 14,68"/><polygon class="face side" data-camera-view="side" role="button" tabindex="0" aria-label="Side camera view" points="50,48 86,28 86,68 50,88"/><text x="50" y="29">Y</text><text x="31" y="59">X</text><text x="68" y="59">Z</text><path d="M50 8V48M14 28L50 48L86 28M50 48V88" fill="none" stroke="#f2e7cb" stroke-width="1.5"/></svg></div><div class="rp-camera-views" aria-label="Camera view presets"><button class="rp-button" data-camera-view="front" title="Front view">F</button><button class="rp-button" data-camera-view="side" title="Side view">S</button><button class="rp-button" data-camera-view="top" title="Top view">T</button></div></div></section>
+ <section class="rp-viewport rp-viewport-main"><span class="rp-viewport-label">MAIN VIEWPORT · CAMERA · GRID</span><div class="rp-window-tools"><button class="rp-button" data-window-toggle="main" aria-pressed="false" title="Close main viewport">Hide</button><button class="rp-button" data-expand="main" title="Maximize main viewport">Maximize</button></div><div class="rp-main-host"></div><div class="rp-3d-guides" role="group" aria-label="3D viewport orientation controls"><div class="rp-3d-floor"></div><span class="rp-3d-axis x"></span><span class="rp-3d-axis y"></span><span class="rp-3d-axis z"></span><span class="rp-3d-axis-label x">X</span><span class="rp-3d-axis-label y">Y</span><span class="rp-3d-axis-label z">Z / DEPTH</span><div class="rp-orientation-cube" aria-label="3D orientation cube"><svg viewBox="0 0 100 100"><polygon class="face top" data-camera-view="top" role="button" tabindex="0" aria-label="Top camera view" points="50,8 86,28 50,48 14,28"/><polygon class="face front" data-camera-view="front" role="button" tabindex="0" aria-label="Front camera view" points="14,28 50,48 50,88 14,68"/><polygon class="face side" data-camera-view="side" role="button" tabindex="0" aria-label="Side camera view" points="50,48 86,28 86,68 50,88"/><text x="50" y="29">Y</text><text x="31" y="59">X</text><text x="68" y="59">Z</text><path d="M50 8V48M14 28L50 48L86 28M50 48V88" fill="none" stroke="#f2e7cb" stroke-width="1.5"/></svg></div><div class="rp-camera-views" aria-label="Camera view presets"><button class="rp-button" data-camera-view="front" title="Front view">F</button><button class="rp-button" data-camera-view="side" title="Side view">S</button><button class="rp-button" data-camera-view="top" title="Top view">T</button></div></div></section>
  <div class="rp-divider" role="separator" aria-orientation="vertical" aria-label="Resize main and secondary viewports" tabindex="0"></div>
  <section class="rp-viewport rp-viewport-side">
   <div class="rp-side-controls"><span>ORTHOGRAPHIC VIEW</span><div><button class="rp-button active" data-side-view="side" aria-pressed="true">SIDE</button><button class="rp-button" data-side-view="back" aria-pressed="false">BACK</button><button class="rp-button" data-side-view="top" aria-pressed="false">TOP</button></div><button class="rp-button" data-window-toggle="side" aria-pressed="false" title="Close secondary viewport">Hide</button></div>
@@ -325,15 +336,16 @@ production.addEventListener('click',event=>{
   const doc=frame.contentDocument,stage=doc?.querySelector('.stage'),svg=doc?.querySelector('#canvas');
   if(stage){stage.classList.toggle('rp-mode-3d',is3d);stage.classList.toggle('rp-mode-2d',!is3d);}
   if(svg){svg.style.transform='none';svg.style.transformOrigin='center center';}
-  production.querySelectorAll('[data-camera-view]').forEach(control=>control.disabled=!is3d);
+  production.querySelectorAll('.rp-camera-views button').forEach(control=>control.disabled=!is3d);
   production.dataset.cameraView=is3d?'front':'2d';
  }
  if(button.dataset.sideView)selectSideView(button.dataset.sideView);
  if(button.dataset.cameraView){
-  const view=button.dataset.cameraView;production.dataset.cameraView=view;
-  production.classList.remove('rp-camera-front','rp-camera-side','rp-camera-top');production.classList.add('rp-camera-'+view);
-  const doc=frame.contentDocument,svg=doc?.querySelector('#canvas');
-  if(svg){svg.style.transform='none';svg.style.transformOrigin='center center';}
+  const view=button.dataset.cameraView;
+  if(!['front','side','top'].includes(view))return;
+  production.dataset.cameraView=view;
+  production.classList.remove('rp-camera-front','rp-camera-side','rp-camera-top');
+  production.classList.add('rp-camera-'+view);
   production.querySelectorAll('[data-camera-view]').forEach(control=>{const active=control.dataset.cameraView===view;control.classList.toggle('active',active);control.setAttribute('aria-pressed',String(active));});
  }
  if(button.dataset.windowToggle){
@@ -358,20 +370,14 @@ production.addEventListener('click',event=>{
 });
 production.addEventListener('keydown',event=>{const face=event.target.closest('[data-camera-view]');if(!face||!['Enter',' '].includes(event.key))return;event.preventDefault();face.click();});
 function selectSideView(view){
- production.querySelectorAll('[data-side-view]').forEach(b=>{const active=b.dataset.sideView===view;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
- const doc=frame.contentDocument,stage=production.querySelector('.rp-side-stage');
- if(!doc||!stage)return;
- const target=doc.querySelector('.view-tabs [data-view="'+view+'"]');
- const front=doc.querySelector('.view-tabs [data-view="front"]');
- if(!target||!front){stage.innerHTML='<div class="empty">Turnaround view is unavailable for this asset.</div>';return;}
- syncing=true;target.click();
- const source=doc.querySelector('#canvas');
- const clone=source?.cloneNode(true);
- front.click();syncing=false;
+ production.querySelectorAll('[data-side-view]').forEach(button=>{const active=button.dataset.sideView===view;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
+ const stage=production.querySelector('.rp-side-stage');if(!stage)return;
  stage.replaceChildren();
- if(clone){clone.removeAttribute('id');clone.setAttribute('aria-label',view+' orthographic view');stage.append(clone);}
- else stage.innerHTML='<div class="empty">No character artwork yet.</div>';
+ const message=document.createElement('div');message.className='empty';
+ message.textContent='No scene loaded. Create or import an object to inspect it here.';
+ stage.append(message);
 }
+
 let syncing=false,refreshTimer=0,canvasObserver=null;
 function scheduleSideSync(){if(syncing)return;clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>selectSideView(production.querySelector('[data-side-view].active')?.dataset.sideView||'side'),90);}
 function installEditor(){
@@ -427,7 +433,7 @@ function installEditor(){
  dock.addEventListener('click',e=>{const b=e.target.closest('[data-inner]');if(b)setInner(b.dataset.inner);});
  setInner('tools');
  const canvas=doc.querySelector('#canvas');
- if(canvas){canvas.replaceChildren();canvas.setAttribute('aria-label','Empty production canvas');canvasObserver=new MutationObserver(()=>{if(!syncing)scheduleSideSync();});canvasObserver.observe(canvas,{childList:true,subtree:true,attributes:true});}
+ if(canvas){canvas.replaceChildren();canvas.setAttribute('aria-label','Empty production canvas');const rig=doc.querySelector('#rig-overlay');if(rig)rig.replaceChildren();const ref=doc.querySelector('#imported-png-reference');if(ref){ref.removeAttribute('src');ref.hidden=true;}const deform=doc.querySelector('#rig-deform-preview');if(deform)deform.hidden=true;canvasObserver=new MutationObserver(()=>{if(!syncing)scheduleSideSync();});canvasObserver.observe(canvas,{childList:true,subtree:true,attributes:true});}
  doc.addEventListener('click',e=>{if(e.target.closest('button,input,select,textarea'))scheduleSideSync();},true);
  doc.addEventListener('change',scheduleSideSync,true);
  doc.addEventListener('input',scheduleSideSync,true);
