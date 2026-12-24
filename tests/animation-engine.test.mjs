@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createAnimationClip, sampleAnimationClip, evaluateAnimationTracks, createPoseClip, CHARACTER_POSE_LIBRARY } from '../src/lib/animation-engine.js';
 
 test('keyframes are normalized, ordered and interpolated between values', () => {
@@ -47,3 +48,17 @@ test('animation clips are shared with film and game production', () => {
   assert.match(codec, /animations: Array\.isArray\(data\?\.animations\)/);
   assert.match(codec, /animationClipId/);
 });
+
+test('animation clip assignments survive workspace backup round trips', async () => {
+  const { createWorkspaceBackup, parseWorkspaceBackup } = await import('../src/lib/workspace-backups.js');
+  const clip = createPoseClip('walk', { id:'walk-shared', duration:1 });
+  const input = {
+    films:[{id:'film',name:'Film',scenes:[{id:'scene',name:'Scene',animationClipId:clip.id}]}],
+    worlds:[{id:'world',name:'World',animationClipId:clip.id,levels:[{id:'level',name:'Level',type:'Exploration',map:Array(96).fill('grass')}]}],
+    characters:[],animations:[clip],selectedFilm:'film',selectedWorld:'world',selectedLevel:'level'
+  };
+  const restored = parseWorkspaceBackup(JSON.parse(JSON.stringify(createWorkspaceBackup(input))));
+  assert.equal(restored.animations[0].id, clip.id);
+  assert.equal(restored.films[0].scenes[0].animationClipId, clip.id);
+  assert.equal(restored.worlds[0].animationClipId, clip.id);
+ });
