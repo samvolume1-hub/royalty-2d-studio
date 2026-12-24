@@ -493,7 +493,7 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
   mainCube.classList.add(orientationMap[view]);
   mainCube.dataset.mainOrientation=view;
   root.dataset.mainCameraView=view;root.classList.remove('rp-main-camera-front','rp-main-camera-side','rp-main-camera-back','rp-main-camera-left','rp-main-camera-top','rp-main-camera-bottom');root.classList.add('rp-main-camera-'+view);
-  const editorStage=frame.contentDocument?.querySelector('.stage');if(editorStage){editorStage.classList.remove('rp-camera-front','rp-camera-side','rp-camera-back','rp-camera-left','rp-camera-top','rp-camera-bottom');editorStage.classList.add('rp-camera-'+view);}
+  const editorStage=frame.contentDocument?.querySelector('.stage');if(editorStage){editorStage.classList.remove('rp-camera-front','rp-camera-side','rp-camera-back','rp-camera-left','rp-camera-top','rp-camera-bottom');editorStage.classList.add('rp-camera-'+view);}frame.contentWindow?.royaltySceneStage?.setCamera(view);
  });
  if(mainCube){
   const cubeStyle=document.createElement('style');
