@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - feat/v151-react-foundation-migration
-      - fix/remove-duplicate-animation-entry
+      - fix/remove-duplicate-animation-entry\n      - feat/royalty-command-centre-gui
   pull_request:
     branches:
       - main
