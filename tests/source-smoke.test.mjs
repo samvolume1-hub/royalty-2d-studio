@@ -278,6 +278,7 @@ test('production toolbar uses one accessible Save menu and compact named dock ta
   assert.match(production, /✓ Approve/);
   assert.match(production, /＋ Add to Scene/);
   assert.match(production, /rp-save-menu-popover/);
+  assert.match(production, /#export-png-top,#export\\{display:none!important\\}/);
 });
 
 test('workspace navigation and shared libraries have clear visual labels and icon cues', () => {
