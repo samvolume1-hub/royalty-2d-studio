@@ -17,6 +17,27 @@ style.textContent = `
 @media(max-width:720px){.royalty-shell{padding:13px 10px 32px}.royalty-form.scene-fields{grid-template-columns:1fr}.royalty-head{align-items:flex-start}.royalty-grid{grid-template-columns:1fr}.royalty-steps{grid-template-columns:1fr}.royalty-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.royalty-nav button{width:100%}}
 `;
 document.head.append(style);
+style.textContent+=`
+/* Compact workspace navigation and stronger library hierarchy. */
+.royalty-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 12px;padding:5px;border:1px solid #393342;border-radius:10px;background:#191620}
+.royalty-nav button{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:7px 10px!important;border-radius:7px!important;font-size:11px!important;font-weight:850!important;letter-spacing:.1px;white-space:nowrap}
+.royalty-nav button:before{font-size:13px;line-height:1}
+.royalty-nav button[data-view="home"]:before{content:'⌂'}
+.royalty-nav button[data-view="film"]:before{content:'🎬'}
+.royalty-nav button[data-view="game"]:before{content:'🎮'}
+.royalty-nav button[data-view="animation"]:before{content:'🎞'}
+.royalty-nav button[data-view="forge"]:before{content:'✦'}
+.royalty-nav button[aria-current=page]{font-weight:900!important;box-shadow:inset 0 0 0 1px #b48bdf55}
+.royalty-card h2,.royalty-card h3{font-weight:850;letter-spacing:.05px}
+.royalty-card label{font-weight:650;color:#e8e1ef}
+.royalty-item{font-weight:750}
+.royalty-item b{font-size:12px;font-weight:900;color:#f7f2ff}
+.royalty-item small{font-size:10px;font-weight:600;line-height:1.45}
+.royalty-item button{font-weight:850!important}
+#shared-character-library .royalty-item>span:before{content:'◉';display:inline-grid;place-items:center;width:22px;height:22px;margin-right:8px;border-radius:6px;background:#342844;color:#e2c48c;font-size:13px;vertical-align:middle}
+#motion-clip-library .royalty-item>span:before{content:'▶';display:inline-grid;place-items:center;width:22px;height:22px;margin-right:8px;border-radius:6px;background:#342844;color:#e2c48c;font-size:10px;vertical-align:middle}
+@media(max-width:720px){.royalty-nav{display:flex!important;gap:5px!important;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}.royalty-nav button{flex:0 0 auto;width:auto!important}}
+`;
 const shell = document.createElement('main');
 shell.className = 'royalty-shell';
 shell.innerHTML = `
