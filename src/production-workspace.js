@@ -592,14 +592,16 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
     .royalty-inner-panels .tool-section{padding:7px 0!important;margin:0!important}
     .royalty-inner-panels .tool-title{font-size:11px!important;line-height:1.25!important}
     .royalty-inner-panels .help,.royalty-inner-panels p{font-size:10px!important;line-height:1.35!important;margin:4px 0 7px!important}
-    .rp-expression-library-section{padding:5px 0!important;border:0!important}
-    .rp-expression-library-section .tool-title{margin:0 0 6px!important;color:#e7e9e9!important}
-    .rp-expression-library-section .tool-title>span{display:none!important}
-    .rp-expression-library-section .expression-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(58px,1fr))!important;gap:5px!important;margin:0!important}
-    .rp-expression-library-section .expression-grid button{min-height:48px!important;height:48px!important;padding:3px 2px!important;gap:2px!important;border-radius:6px!important;background:#202629!important;border-color:#4a5355!important}
-    .rp-expression-library-section .expression-grid button b{font-size:21px!important;line-height:1!important}
-    .rp-expression-library-section .expression-grid button span{font-size:8px!important;line-height:1.1!important}
-    .rp-expression-library-section .expression-grid button.selected{border-color:#c3a467!important;background:#3a3325!important}
+    .rp-character-library-section{display:inline-block!important;vertical-align:top!important;width:min(100%,520px)!important;padding:7px 9px!important;margin:0 8px 8px 0!important;border:1px solid #41494b!important;border-radius:7px!important;background:#1b2225!important}
+    .rp-character-library-section .tool-title{margin:0 0 7px!important;color:#e7e9e9!important;font-size:10px!important;letter-spacing:.7px!important}
+    .rp-character-library-section .tool-title>span,.rp-character-library-section .help{display:none!important}
+    .rp-character-library-section .expression-grid,.rp-character-library-section .mouth-grid,.rp-character-library-section .hand-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(54px,1fr))!important;gap:5px!important;margin:0!important}
+    .rp-character-library-section button{min-height:48px!important;height:48px!important;padding:4px!important;gap:3px!important;border-radius:5px!important;background:#202629!important;border:1px solid #465053!important}
+    .rp-character-library-section button svg{width:21px!important;height:21px!important;display:block!important;fill:none!important;stroke:#d6dadd!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+    .rp-character-library-section button span{font-size:8px!important;line-height:1.1!important;color:#bfc6c8!important}
+    .rp-character-library-section button.selected{border-color:#c3a467!important;background:#3a3325!important}
+    .rp-character-library-section button.selected svg{stroke:#e7c987!important}
+    @media(max-width:650px){.rp-character-library-section{width:100%!important;margin-right:0!important}}
     .royalty-inner-panels button,.royalty-inner-panels input,.royalty-inner-panels select,.royalty-inner-panels textarea{box-sizing:border-box!important}
     @media(max-width:650px){.royalty-inner-panels{max-height:none!important}.rp-expression-library-section .expression-grid{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))!important}}
    `;
@@ -610,13 +612,34 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
   const assets=editor.querySelector('[data-inner-panel="sheet"]');
   const toolkit=editor.querySelector('.toolkit');
   if(!assets||!toolkit)return;
-  const expression=[...toolkit.querySelectorAll('.tool-section')].find(section=>{
+  const poseSections=[...toolkit.querySelectorAll('.tool-section')].filter(section=>{
    const heading=section.querySelector('.tool-title');
-   return /facial expressions/i.test(heading?.textContent||section.textContent||'');
+   return /facial expressions|mouth shapes|hand poses/i.test(heading?.textContent||'');
   });
-  if(expression&&!assets.contains(expression)){
-   expression.classList.add('rp-expression-library-section');
-   assets.prepend(expression);
+  for(const section of poseSections){
+   section.classList.add('rp-character-library-section');
+   const buttons=section.querySelectorAll('button');
+   buttons.forEach(button=>{
+    if(button.querySelector('svg'))return;
+    const type=button.dataset.expression||button.dataset.mouth||button.dataset.hand||'pose';
+    let drawing='<circle cx="12" cy="12" r="8"/><path d="M8 15q4 3 8 0"/>';
+    if(button.dataset.expression){
+     const mouths={happy:'M7 14q5 6 10 0',surprised:'M10 13a2 3 0 1 0 4 0a2 3 0 1 0 -4 0',sad:'M7 17q5 -5 10 0',silly:'M7 14q5 5 10 -1',angry:'M7 16l10 -4'};
+     drawing='<circle cx="8.5" cy="9.5" r="1"/><circle cx="15.5" cy="9.5" r="1"/><path d="'+(mouths[type]||mouths.happy)+'"/>';
+     if(type==='angry')drawing+='<path d="M6 6l5 2M18 6l-5 2"/>';
+    }else if(button.dataset.mouth){
+     const paths={REST:'M5 12h14',AI:'M8 6q4 -4 8 0v12q-4 4-8 0z',E:'M5 9q7 -3 14 0M5 15q7 3 14 0',O:'M12 5a6 7 0 1 0 0 14a6 7 0 1 0 0 -14',U:'M7 9q5 8 10 0',FV:'M5 8h14M7 13q5 6 10 0',MBP:'M5 12h14M8 9l8 6',L:'M5 9q7 5 14 0M12 12v6'};
+     drawing=paths[type]||paths.REST;
+    }else{
+     const hands={open:'M12 20V8m0 4L7 7m5 5l5-5M7 7V3m5 5V2m5 5V3',fist:'M7 11V7q0-2 2-2t2 2V5q0-2 2-2t2 2v2q0-2 2-2t2 2v7q0 6-6 6h-2q-5 0-5-5z',point:'M12 20V3m0 0l-3 3m3-3l3 3M8 20h8',wave:'M12 20V8m0 3L7 6m5 5l5-5M7 6V3m5 5V2m5 5V3',pinch:'M8 19l3-7m0 0l-2-5m2 5l5-4m-5 4l5 5',thumb:'M9 20V10l4-7q3 0 2 4l-1 3h5q2 0 1 3l-2 6q-1 2-3 2z'};
+     drawing=hands[type]||hands.open;
+    }
+    const svg=editor.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    const path=editor.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',drawing);svg.append(path);
+    const oldGlyph=button.querySelector('b');if(oldGlyph)oldGlyph.replaceWith(svg);else button.prepend(svg);
+   });
+   if(!assets.contains(section))assets.append(section);
   }
   if(!editor.documentElement.dataset.rpLayoutRepairObserver){
    editor.documentElement.dataset.rpLayoutRepairObserver='yes';
