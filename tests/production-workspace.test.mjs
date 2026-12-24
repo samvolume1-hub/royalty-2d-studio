@@ -73,3 +73,19 @@ test('desktop workspace is bounded to the application window with a consistent c
  assert.match(source,/\.rp-button\{box-sizing:border-box;font:600 11px\/1\.2 Inter,system-ui,sans-serif!important;min-height:28px/);
  assert.match(source,/\.rp-dock-panel button,\.rp-dock-panel input,\.rp-dock-panel select\{font:500 12px\/1\.25 Inter,system-ui,sans-serif!important;min-height:30px/);
 });
+
+
+test('desktop window uses bounded height, safe spacing, and premium consistent control scale',()=>{
+ assert.match(source,/height:100dvh!important;max-height:100dvh!important;min-height:0!important/);
+ assert.match(source,/grid-template-rows:auto minmax\(0,1fr\) auto!important/);
+ assert.match(source,/flex-wrap:wrap!important;align-content:center!important/);
+ assert.match(source,/font:600 12px\/1\.2 Inter,system-ui,sans-serif!important;min-height:32px!important;padding:6px 10px!important/);
+ assert.match(source,/rp-dock-panel\{box-sizing:border-box!important;max-height:min\(20vh,165px\)!important/);
+});
+
+test('viewport open-close controls use explicit Show Main and Show Side labels',()=>{
+ assert.match(source,/target==='main'\?'Show Main':'Show Side'/);
+ assert.match(source,/target==='main'\?'Hide Main':'Hide Side'/);
+ assert.match(source,/data-window-toggle="main"/);
+ assert.match(source,/data-window-toggle="side"/);
+});
