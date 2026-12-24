@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const source=readFileSync(new URL('../src/production-workspace.js',import.meta.url),'utf8');
 const entry=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const standalone=readFileSync(new URL('../standalone.html',import.meta.url),'utf8');
+const sceneStageSource=readFileSync(new URL('../src/lib/scene-stage.js',import.meta.url),'utf8');
 
 test('production entry loads the unified viewport workspace after existing engines',()=>{
  assert.match(entry,/animation-panel\.js/);
@@ -102,7 +103,7 @@ test('2D/3D mode is backed by a persistent scene stage with real XYZ placement a
  assert.match(source,/royaltySceneStage\?\.setMode/);
  assert.match(source,/royaltySceneStage\?\.setCamera/);
  assert.match(source,/Add to Scene/);
- assert.doesNotMatch(source,/rp-3d-guides/);
+ assert.doesNotMatch(source,/class="rp-3d-guides"/);
 });
 
 test('viewport starts with a clean canvas and no preloaded character artwork',()=>{
@@ -119,17 +120,17 @@ test('right-side orientation cube is a real 3D cube with clickable SIDE, BACK an
  assert.match(source,/if\(\['side','back','top'\]\.includes\(view\)\)selectSideView\(view\)/);
  assert.match(source,/cube\.classList\.add\('rp-cube-'\+view\)/);
 });
-test('2D hides 3D guides and the floor grid is positioned across the viewport',()=>{
- assert.match(source,/\.rp-3d-guides\{display:none!important\}/);
- assert.match(source,/\.rp-mode-3d \.rp-3d-guides\{display:block!important\}/);
- assert.match(source,/top:43%/);
- assert.match(source,/\.rp-3d-axis\.y\{width:27%;transform:rotate\(-90deg\)/);
- assert.match(source,/\.rp-3d-axis\.z\{transform:rotate\(90deg\)/);
+test('2D mode stays flat while 3D mode exposes a marked X/Z floor grid',()=>{
+ assert.match(sceneStageSource,/\.stage\.rp-mode-2d\{perspective:none!important/);
+ assert.match(sceneStageSource,/\.stage\.rp-mode-2d \.rp-scene-floor/);
+ assert.match(sceneStageSource,/\.stage\.rp-mode-3d/);
+ assert.match(sceneStageSource,/Z -100/);
+ assert.match(sceneStageSource,/Z -600/);
 });
-test('camera presets no longer fake camera movement by tilting the character artwork',()=>{
- assert.match(source,/svg\.style\.transform='none'/);
- assert.doesNotMatch(source,/side:'perspective\(900px\) rotateY\(90deg\)'/);
- assert.doesNotMatch(source,/top:'perspective\(900px\) rotateX\(90deg\)'/);
+test('camera presets rotate the scene camera without resetting artwork zoom',()=>{
+ assert.doesNotMatch(source,/svg\.style\.transform='none'/);
+ assert.match(source,/royaltySceneStage\?\.setCamera\(view\)/);
+ assert.match(sceneStageSource,/rotateY\(var\(--scene-rot-y,0deg\)\)/);
 });
 
 test('orientation cube can be operated with keyboard controls',()=>{
@@ -261,8 +262,12 @@ test('2D editor supports mouse-wheel zoom, middle-button pan and click-to-select
  assert.match(standalone,/e\.code==='Space'/);assert.match(standalone,/e\.key==='0'/);
 });
 
-test('3D mode changes the actual editor work grid and cube views drive its camera orientation',()=>{
- assert.match(source,/rp-3d-workspace-grid/);assert.match(source,/\.stage\.rp-mode-3d::before/);
- assert.match(source,/perspective\(680px\) rotateX\(59deg\)/);
+test('3D mode projects independent 2D scene objects through a perspective camera',()=>{
+ assert.match(source,/createSceneStage\(doc/);
+ assert.match(source,/royaltySceneStage\?\.setMode/);
  assert.match(source,/editorStage\.classList\.add\('rp-camera-'\+view\)/);
+ assert.match(sceneStageSource,/perspective:1100px/);
+ assert.match(sceneStageSource,/translate3d\(var\(--scene-x,0px\),var\(--scene-y,0px\),var\(--scene-z,0px\)\)/);
+ assert.match(sceneStageSource,/rp-scene-floor/);
+ assert.match(sceneStageSource,/scenePerspectiveScale/);
 });
