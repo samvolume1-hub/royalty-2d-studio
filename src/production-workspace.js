@@ -282,7 +282,7 @@ production.querySelectorAll('[data-dock-panel]').forEach(panel=>{const anchor=do
 function restoreDockPanel(panel){const home=dockPanelHome.get(panel);if(home?.anchor?.parentNode)home.anchor.parentNode.insertBefore(panel,home.anchor.nextSibling);}
 function syncDockFocus(){
  const selected=production.querySelector('[data-dock].active')?.dataset.dock||'animation';
- production.querySelectorAll('[data-dock-panel]').forEach(panel=>{if(panel.parentNode===focusHost)restoreDockPanel(panel);if(mainFocus&&panel.dataset.dockPanel===selected){focusHost.append(panel);panel.hidden=false;}else panel.hidden=true;});
+ production.querySelectorAll('[data-dock-panel]').forEach(panel=>{if(panel.parentNode===focusHost)restoreDockPanel(panel);if(mainFocus&&panel.dataset.dockPanel===selected){focusHost.append(panel);panel.hidden=false;}else panel.hidden=panel.dataset.dockPanel!==selected;});
  focusHost.hidden=!mainFocus;
 }
 function activateDock(name){
