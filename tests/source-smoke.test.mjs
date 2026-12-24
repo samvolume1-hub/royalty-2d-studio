@@ -125,6 +125,18 @@ test('AI Character Forge exposes 2D and 3D modes and sends prompts to the secure
   assert.match(js, /Use in Character Canvas/);
 });
 
+test('AI generation preserves 2D, 3D, automatic routing, and 1–4 variations', () => {
+  assert.match(js, /<option value="2d">/);
+  assert.match(js, /<option value="3d">/);
+  assert.match(js, /<option value="both" selected>/);
+  for (const count of ['1','2','3','4']) assert.match(js, new RegExp('<option value="' + count + '"'));
+  assert.match(js, /const apiStyle=style==='both'\?'auto':style/);
+  assert.match(js, /n:variations/);
+  const worker = readFileSync(new URL('../worker/index.js', import.meta.url), 'utf8');
+  assert.match(worker, /supportedStyles: \["2d", "3d", "auto"\]/);
+  assert.match(js, /autoRigFromPng\(img\);generateStarterAnimation\(\)/);
+});
+
 test('AI Worker keeps provider credentials server-side and validates prompt and origin', async () => {
   const worker = readFileSync(new URL('../worker/index.js', import.meta.url), 'utf8');
   assert.match(worker, /env\.AI/);
