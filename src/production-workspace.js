@@ -201,7 +201,7 @@ production.innerHTML=`
  <div class="royalty-production-bar">
   <strong>ROYALTY 2D STUDIO</strong>
   <input class="project-name" aria-label="Project name" value="Untitled Character Project">
-  <div class="rp-save-menu"><button class="rp-button" type="button" data-save-menu-toggle aria-expanded="false" aria-haspopup="menu">💾 Save ▾</button><div class="rp-save-menu-popover" role="menu" hidden><button type="button" role="menuitem" data-editor-action="save-project">💾 Save Project</button><button type="button" role="menuitem" data-editor-action="export-png">🖼 Save as PNG</button><button type="button" role="menuitem" data-editor-action="export">✦ Save as SVG</button></div></div>
+  <div class="rp-save-menu"><button class="rp-button" type="button" data-save-menu-toggle aria-expanded="false" aria-haspopup="menu">💾 Save ▾</button><div class="rp-save-menu-popover" role="menu" hidden><button type="button" role="menuitem" data-editor-action="save-project">💾 Save Project</button><button type="button" role="menuitem" data-editor-action="export-png-top">🖼 Save as PNG</button><button type="button" role="menuitem" data-editor-action="export">✦ Save as SVG</button></div></div>
   <button class="rp-button" data-editor-action="undo" title="Undo last change">↶ Undo</button>
   <button class="rp-button" data-editor-action="redo" title="Redo last undone change">↷ Redo</button>
   <button class="rp-button" data-editor-action="reset" title="Reset the current workspace">⟲ Reset</button>
