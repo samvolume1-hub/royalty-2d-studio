@@ -24,7 +24,7 @@ test('unified workspace provides a dominant viewport and smaller orthographic vi
 
 test('production controls expose 2D mode, right-side view presets and editor operations',()=>{
  for(const label of ['2D','SIDE','BACK','TOP'])assert.ok(source.includes(label),label+' control missing');
- for(const id of ['save-project','undo','redo','reset','import-png-top','export-png','export'])assert.ok(source.includes(id),id+' action missing');
+ for(const id of ['save-project','undo','redo','reset','import-png-top','export-png-top','export'])assert.ok(source.includes(id),id+' action missing');
 });
 
 test('creative tools are consolidated into contextual docks rather than separate navigation',()=>{
