@@ -162,59 +162,15 @@ html,body{height:100%;overflow:hidden!important}
  .rp-dock-panel{max-height:min(17vh,110px)!important;padding:7px!important}
 }
 
-/* Maya-style viewport cues: XZ ground plane, Y-up axis, camera control and orientation cube. */
-.rp-viewport-main{isolation:isolate}.rp-viewport-main .rp-main-host{z-index:1}
-.rp-camera-control{display:inline-flex!important;align-items:center;justify-content:center;gap:5px;min-width:34px!important}.rp-camera-control svg{width:17px;height:17px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.rp-3d-guides{position:absolute;inset:0;z-index:2;pointer-events:none;display:none;overflow:hidden}.royalty-production.rp-mode-3d .rp-3d-guides{display:block}
-.rp-3d-floor{position:absolute;left:5%;right:5%;bottom:-17%;height:66%;transform:perspective(520px) rotateX(61deg);transform-origin:center top;background-image:linear-gradient(#b5c0c544 1px,transparent 1px),linear-gradient(90deg,#b5c0c544 1px,transparent 1px);background-size:36px 36px;border:1px solid #c3a46744}
-.rp-3d-axis{position:absolute;left:50%;top:51%;width:42%;height:1px;transform-origin:left center;background:#d85e56;box-shadow:0 0 3px #171a1d}.rp-3d-axis.x{transform:rotate(0deg)}.rp-3d-axis.z{width:34%;transform:rotate(90deg);background:#6e9fe5}.rp-3d-axis.y{width:27%;transform:rotate(-90deg);background:#83bd78}
-.rp-3d-axis-label{position:absolute;font:700 11px Inter,system-ui,sans-serif;text-shadow:0 1px 3px #171a1d}.rp-3d-axis-label.x{right:7%;top:49%;color:#ef776d}.rp-3d-axis-label.y{left:49%;top:18%;color:#a5d897}.rp-3d-axis-label.z{left:51%;bottom:8%;color:#8bb7f1}
-.rp-orientation-cube{position:absolute;right:14px;top:42px;width:86px;height:86px;opacity:.96}.rp-orientation-cube svg{width:100%;height:100%;filter:drop-shadow(0 2px 5px #1118)}.rp-orientation-cube .face{stroke:#e5d1a2;stroke-width:1.3}.rp-orientation-cube .front{fill:#b99a59}.rp-orientation-cube .side{fill:#75613c}.rp-orientation-cube .top{fill:#e0c78e}.rp-orientation-cube text{font:700 10px Inter,system-ui,sans-serif;fill:#202020;text-anchor:middle;dominant-baseline:middle}
-.rp-mode-3d .stage{background-image:none!important;background-color:#777d80!important}
-.rp-3d-guides{display:block!important}
-.rp-3d-floor{left:8%;right:8%;bottom:-8%;height:62%;transform:perspective(680px) rotateX(64deg);transform-origin:center bottom;background-size:42px 42px;background-image:linear-gradient(#b9c6d055 1px,transparent 1px),linear-gradient(90deg,#b9c6d055 1px,transparent 1px);border-color:#c3a46766}
-.rp-mode-2d .rp-3d-floor{left:0;right:0;bottom:0;height:100%;transform:none;background-size:28px 28px;background-image:linear-gradient(#b9c6d044 1px,transparent 1px),linear-gradient(90deg,#b9c6d044 1px,transparent 1px);border:0}
-.rp-mode-2d .rp-3d-axis,.rp-mode-2d .rp-3d-axis-label{display:none}
-.rp-mode-3d .rp-3d-axis.x{left:50%;top:72%;width:36%;transform:rotate(0deg);background:#e35e57}
-.rp-mode-3d .rp-3d-axis.z{left:50%;top:72%;width:29%;transform:rotate(-90deg);background:#6e9fe5}
-.rp-mode-3d .rp-3d-axis.y{left:50%;top:72%;width:27%;transform:rotate(-90deg);background:#83bd78}
-.rp-mode-3d .rp-3d-axis.y{transform:rotate(-90deg) translateX(0);top:72%;left:50%;width:27%;background:#83bd78}
-.rp-mode-3d .rp-3d-axis.z{transform:rotate(90deg);top:72%;left:50%;width:29%;background:#6e9fe5}
-.rp-orientation-cube{z-index:4;pointer-events:none;right:12px;top:48px;width:96px;height:96px}
-.rp-camera-views{position:absolute;z-index:5;right:12px;top:146px;display:flex;gap:3px}
-.rp-camera-views .rp-button{pointer-events:auto;min-width:28px;padding:3px 5px!important;font-size:10px!important;min-height:24px!important}
-.rp-camera-control svg{stroke:#e1c78f}
-.rp-mode-3d .rp-camera-control{background:#c3a467!important;color:#171717!important;border-color:#d6bd8e!important}
-.rp-mode-2d .rp-camera-control{background:#2a3033!important;color:#dce0df!important}
 
-/* Viewport cleanup: keep the 2D and 3D states distinct and place the XZ floor in the usable stage. */
-.rp-3d-guides{display:none!important}
-.rp-mode-3d .rp-3d-guides{display:block!important}
-.rp-3d-floor{left:7%!important;right:7%!important;bottom:0!important;height:74%!important;transform:perspective(760px) rotateX(66deg)!important;transform-origin:bottom center!important;background-size:40px 40px!important}
-.rp-3d-axis{left:50%!important;top:73%!important}
-.rp-3d-axis.x{width:38%!important;transform:rotate(0deg)!important}
-.rp-3d-axis.y{width:25%!important;transform:rotate(-90deg)!important;background:#83bd78!important}
-.rp-3d-axis.z{width:31%!important;transform:rotate(-35deg)!important;background:#6e9fe5!important}
-.rp-orientation-cube{pointer-events:auto!important;z-index:8!important;right:14px!important;top:54px!important;cursor:pointer}
-.rp-orientation-cube [data-camera-view]{cursor:pointer;pointer-events:all}
-.rp-mode-2d .rp-3d-guides{display:none!important}
-.rp-mode-3d .stage{background-image:none!important;background-color:#777d80!important}
-.rp-camera-side .rp-3d-floor{transform:perspective(760px) rotateX(66deg) rotateZ(90deg)!important}
-.rp-camera-top .rp-3d-floor{height:82%!important;transform:none!important;bottom:0!important;background-size:32px 32px!important}
-.rp-camera-side .rp-3d-axis.z{transform:rotate(55deg)!important}
-.rp-camera-top .rp-3d-axis.z{transform:rotate(90deg)!important}
-
-
-/* Viewport repair: raise the floor to the horizon, separate XYZ directions, and accept cube input. */
-.rp-3d-guides{pointer-events:none!important}
-.rp-3d-floor{left:-5%!important;right:auto!important;top:43%!important;bottom:auto!important;width:110%!important;height:100%!important;transform:perspective(700px) rotateX(58deg)!important;transform-origin:top center!important;background-size:42px 42px!important}
-.rp-mode-3d .rp-3d-axis.x{left:50%!important;top:57%!important;width:38%!important;transform:rotate(0deg)!important}
-.rp-mode-3d .rp-3d-axis.y{left:50%!important;top:57%!important;width:27%!important;transform:rotate(-90deg)!important}
-.rp-mode-3d .rp-3d-axis.z{left:50%!important;top:57%!important;width:38%!important;transform:rotate(90deg)!important}
-.rp-orientation-cube{pointer-events:auto!important;z-index:8!important}
-.rp-orientation-cube svg,.rp-orientation-cube polygon{pointer-events:auto!important}
-.rp-orientation-cube polygon{cursor:pointer!important}
-.rp-camera-views{z-index:9!important}
+/* Viewport camera system: clean perspective floor and independent XYZ axes. */
+.rp-camera-control{display:inline-flex!important;align-items:center;justify-content:center;gap:5px}.rp-camera-control svg{width:17px;height:17px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.rp-3d-guides{position:absolute;inset:0;z-index:2;pointer-events:none;display:none;overflow:hidden}.rp-mode-3d .rp-3d-guides{display:block!important}.rp-mode-2d .rp-3d-guides{display:none!important}
+.rp-3d-floor{position:absolute;left:-5%;top:43%;width:110%;height:100%;transform:perspective(700px) rotateX(58deg);transform-origin:top center;background-image:linear-gradient(#b9c6d066 1px,transparent 1px),linear-gradient(90deg,#b9c6d066 1px,transparent 1px);background-size:42px 42px;border-top:1px solid #c3a46799}
+.rp-3d-axis{position:absolute;left:50%;top:57%;width:38%;height:2px;transform-origin:left center;border-radius:2px;box-shadow:0 0 4px #101418}.rp-3d-axis.x{transform:rotate(0deg);background:#e35e57}.rp-3d-axis.y{width:27%;transform:rotate(-90deg);background:#83bd78}.rp-3d-axis.z{transform:rotate(90deg);background:#6e9fe5}
+.rp-3d-axis-label{position:absolute;font:700 11px Inter,system-ui,sans-serif;text-shadow:0 1px 3px #171a1d}.rp-3d-axis-label.x{right:8%;top:55%;color:#ef776d}.rp-3d-axis-label.y{left:49%;top:18%;color:#a5d897}.rp-3d-axis-label.z{left:52%;top:78%;color:#8bb7f1}
+.rp-orientation-cube{position:absolute;z-index:8;right:12px;top:48px;width:96px;height:96px;pointer-events:auto!important}.rp-orientation-cube svg,.rp-orientation-cube polygon{pointer-events:auto!important}.rp-orientation-cube svg{width:100%;height:100%;filter:drop-shadow(0 2px 5px #1118)}.rp-orientation-cube polygon{cursor:pointer;stroke:#e5d1a2;stroke-width:1.5;stroke-linejoin:round}.rp-orientation-cube polygon:focus{stroke:#fff;stroke-width:3;outline:none}.rp-orientation-cube .front{fill:#b99a59}.rp-orientation-cube .side{fill:#75613c}.rp-orientation-cube .top{fill:#e0c78e}.rp-orientation-cube text{font:700 10px Inter,system-ui,sans-serif;fill:#202020;text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+.rp-camera-views{position:absolute;z-index:9;right:12px;top:150px;display:flex;gap:3px;pointer-events:auto}.rp-camera-views .rp-button{min-width:28px;min-height:24px;padding:3px 5px;font-size:10px}.rp-camera-side .rp-3d-floor{transform:perspective(700px) rotateX(58deg) rotateZ(-18deg)}.rp-camera-top .rp-3d-floor{top:0;height:100%;transform:none;border:0;background-size:30px 30px}
 `;
 document.head.append(style);
 
@@ -231,8 +187,8 @@ production.innerHTML=`
   <button class="rp-button" data-editor-action="import-png-top">Import</button>
   <button class="rp-button" data-editor-action="export-png-top">PNG</button>
   <button class="rp-button" data-editor-action="export">SVG</button>
-  <button class="rp-button active" data-mode="2d" aria-pressed="true">2D Plain</button><button class="rp-button rp-camera-control" data-mode="3d" aria-pressed="false" title="Camera: switch to 3D perspective view" aria-label="Camera toggle 3D view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h4l1.5-2h6l1.5 2h4v11h-17z"/><circle cx="12" cy="13" r="4"/><path d="M19 4.5v2"/></svg><span>Camera</span></button>
-  <button class="rp-button" data-mode="3d" aria-pressed="false" title="2.5D camera preview of the current vector artwork; native 3D mesh editing is a separate engine milestone">3D Plain</button>
+  <button class="rp-button active" data-mode="2d" aria-pressed="true">2D</button><button class="rp-button rp-camera-control" data-mode="3d" aria-pressed="false" title="Camera: switch to 3D perspective view" aria-label="Camera toggle 3D view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h4l1.5-2h6l1.5 2h4v11h-17z"/><circle cx="12" cy="13" r="4"/><path d="M19 4.5v2"/></svg><span>Camera</span></button>
+  
   <button class="rp-button" data-window-toggle="main" aria-pressed="false">Hide Main</button><button class="rp-button" data-window-toggle="side" aria-pressed="false">Hide Side</button>
  </div>
  <section class="rp-viewport rp-viewport-main"><span class="rp-viewport-label">MAIN VIEWPORT · CAMERA · GRID</span><div class="rp-window-tools"><button class="rp-button" data-window-toggle="main" aria-pressed="false" title="Close main viewport">Hide</button><button class="rp-button" data-expand="main" title="Maximize main viewport">Maximize</button></div><div class="rp-main-host"></div><div class="rp-3d-guides" role="group" aria-label="3D viewport orientation controls"><div class="rp-3d-floor"></div><span class="rp-3d-axis x"></span><span class="rp-3d-axis y"></span><span class="rp-3d-axis z"></span><span class="rp-3d-axis-label x">X</span><span class="rp-3d-axis-label y">Y</span><span class="rp-3d-axis-label z">Z / DEPTH</span><div class="rp-orientation-cube" aria-label="3D orientation cube"><svg viewBox="0 0 100 100"><polygon class="face top" data-camera-view="top" role="button" tabindex="0" aria-label="Top camera view" points="50,8 86,28 50,48 14,28"/><polygon class="face front" data-camera-view="front" role="button" tabindex="0" aria-label="Front camera view" points="14,28 50,48 50,88 14,68"/><polygon class="face side" data-camera-view="side" role="button" tabindex="0" aria-label="Side camera view" points="50,48 86,28 86,68 50,88"/><text x="50" y="29">Y</text><text x="31" y="59">X</text><text x="68" y="59">Z</text><path d="M50 8V48M14 28L50 48L86 28M50 48V88" fill="none" stroke="#f2e7cb" stroke-width="1.5"/></svg></div><div class="rp-camera-views" aria-label="Camera view presets"><button class="rp-button" data-camera-view="front" title="Front view">F</button><button class="rp-button" data-camera-view="side" title="Side view">S</button><button class="rp-button" data-camera-view="top" title="Top view">T</button></div></div></section>
