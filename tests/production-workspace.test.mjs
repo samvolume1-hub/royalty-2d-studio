@@ -189,7 +189,7 @@ test('asset browser is compact and the inner character library is accessed throu
 });
 
 test('character editor tabs are mirrored in the right rail and facial expressions are filed in Assets',()=>{
- for(const name of ['tools','brief','ai','rig','motion','sheet'])assert.match(source,new RegExp('data-inner-dock[\\s\\S]{0,120}'+name));
+ assert.match(source,/const entries=\[\['tools','Tools'\],\['brief','Character'\],\['ai','AI Forge'\],\['rig','Rig'\],\['motion','Motion'\],\['sheet','Assets'\]\]/);\n assert.match(source,/button\.dataset\.innerDock=key/);
  assert.match(source,/doc\.querySelector\('\.royalty-inner-tabs'\)/);
  assert.match(source,/facial expressions/i);
  assert.match(source,/sheet\.append\(expression\)/);
