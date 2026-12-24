@@ -195,6 +195,7 @@ test('character pose libraries are nested in collapsible groups inside the right
  for(const label of ['Expressions','Mouth Shapes','Hand Poses','Rigging Guides'])assert.ok(source.includes("label:'"+label+"'"),label+' group missing');
  assert.match(source,/details\.open=group\.label==='Expressions'/);
  assert.match(source,/animationPanel\.prepend\(library\)/);
+ assert.match(source,/document\.head\.append\(editorStyle\)/);
  assert.match(source,/details\.append\(section\)/);
  assert.doesNotMatch(source,/assets\.append\(section\)/);
 });
