@@ -288,4 +288,8 @@ test('workspace navigation and shared libraries have clear visual labels and ico
   assert.match(workspaces, /shared-character-library/);
   assert.match(workspaces, /title="Film Animation">🎬 Film/);
   assert.match(workspaces, /#shared-character-library \.royalty-item>span:before/);
+  assert.match(workspaces, /royalty-info-panel/);
+  assert.match(workspaces, /✓ Select/);
+  assert.match(workspaces, /✕ Remove/);
+  assert.match(workspaces, /▶ Select/);
 });
