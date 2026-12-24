@@ -570,6 +570,7 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
    const editorStyle=editor.createElement('style');
    editorStyle.id='rp-workspace-layout-fix';
    editorStyle.textContent=`
+    #export-png-top,#export{display:none!important}
     .royalty-inner-tabs{display:none!important}
     .royalty-inner-panels{padding:7px!important;max-height:none!important;overflow:auto!important}
     .royalty-inner-panels>[hidden]{display:none!important}
