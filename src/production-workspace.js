@@ -356,6 +356,7 @@ production.addEventListener('click',event=>{
  }
  if(button.dataset.expand==='side')production.classList.toggle('rp-side-hidden');
 });
+production.addEventListener('keydown',event=>{const face=event.target.closest('[data-camera-view]');if(!face||!['Enter',' '].includes(event.key))return;event.preventDefault();face.click();});
 function selectSideView(view){
  production.querySelectorAll('[data-side-view]').forEach(b=>{const active=b.dataset.sideView===view;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
  const doc=frame.contentDocument,stage=production.querySelector('.rp-side-stage');
