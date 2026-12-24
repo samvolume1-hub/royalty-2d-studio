@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createWorkspaceBackup, parseWorkspaceBackup } from '../src/lib/workspace-backups.js';
+import { upsertSharedCharacterAsset, sharedCharacterById } from '../src/lib/shared-assets.js';
 
-const js = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+const js = readFileSync(new URL('../standalone.html', import.meta.url), 'utf8');
+const staged = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
 
 test('all required character controls are present', () => {
@@ -129,4 +132,133 @@ test('AI Worker keeps provider credentials server-side and validates prompt and 
   assert.match(worker, /access-control-allow-origin/);
   assert.doesNotMatch(js, /OPENAI_API_KEY/);
   assert.match(worker, /mimeType: "image\/jpeg"/);
+});
+
+
+const workspaces = readFileSync(new URL('../src/workspaces.js', import.meta.url), 'utf8');
+const backupCodec = readFileSync(new URL('../src/lib/workspace-backups.js', import.meta.url), 'utf8');
+
+test('Film and Game workspaces support portable, validated project backups', () => {
+  assert.match(backupCodec, /WORKSPACE_BACKUP_FORMAT = 'royalty-studio-workspaces'/);
+  assert.match(backupCodec, /WORKSPACE_BACKUP_VERSION = 3/);
+  assert.match(workspaces, /Export workspace backup/);
+  assert.match(workspaces, /Import workspace backup/);
+  assert.match(workspaces, /Interactive level map/);
+  assert.match(workspaces, /data-map-cell/);
+  for (const tile of ['grass', 'water', 'road', 'building', 'tree', 'mountain', 'treasure', 'npc', 'portal']) assert.ok(workspaces.includes(`data-brush=\"${tile}\"`), `missing map brush: ${tile}`);
+  for (const id of ['scene-location', 'scene-characters', 'scene-background', 'scene-props', 'scene-camera', 'scene-dialogue', 'scene-audio']) assert.ok(workspaces.includes(`id=\"${id}\"`), `missing scene production field: ${id}`);
+  assert.match(workspaces, /file\.size>1_000_000/);
+  assert.match(workspaces, /await file\.text\(\)/);
+  assert.match(workspaces, /Array\.isArray\(parsed\.films\)/);
+  assert.match(workspaces, /Array\.isArray\(parsed\.worlds\)/);
+  assert.match(workspaces, /renderFilms\(\);renderWorlds\(\)/);
+  assert.match(workspaces, /royalty-studio-workspace-backup\.json/);
+});
+
+
+test('workspace backup codec round-trips Film and Game projects safely', () => {
+  const original = {
+    films: [{ id: 'film-1', name: 'The Journey', scenes: [{ id: 'scene-1', name: 'Opening', location: 'Chipata', characters: 'Explorer, guide', background: 'Mountain village', props: 'Map, lantern', camera: 'Wide establishing shot', dialogue: 'We begin here.', audio: 'Orchestral theme', notes: 'A new world', duration: 4 }] }],
+    worlds: [{ id: 'world-1', name: 'Discovery World', levels: [{ id: 'level-1', name: 'The Valley', type: 'Exploration', map: ['grass', 'water', ...Array(94).fill('grass')] }] }],
+    selectedFilm: 'film-1',
+    selectedWorld: 'world-1',
+    selectedLevel: 'level-1'
+  };
+  const backup = createWorkspaceBackup(original, '2026-12-24T00:00:00.000Z');
+  assert.equal(backup.format, 'royalty-studio-workspaces');
+  assert.equal(backup.version, 3);
+  assert.deepEqual(parseWorkspaceBackup(JSON.parse(JSON.stringify(backup))), original);
+});
+
+test('workspace backup codec rejects malformed and oversized project collections', () => {
+  assert.throws(() => parseWorkspaceBackup({ app: 'Other App', films: [], worlds: [] }), /not a Royalty 2D Studio/);
+  assert.throws(() => parseWorkspaceBackup({ app: 'Royalty 2D Studio', films: [], worlds: 'invalid' }), /missing or exceeds/);
+  assert.throws(() => parseWorkspaceBackup({ format: 'royalty-studio-workspaces', films: Array(201).fill({}), worlds: [] }), /missing or exceeds/);
+  assert.throws(() => parseWorkspaceBackup({ format: 'royalty-studio-workspaces', films: [{ id: 'x', scenes: 'invalid' }], worlds: [] }), /invalid or too many scenes/);
+});
+
+test('workspace backup codec sanitizes labels and recovers missing selections', () => {
+  const restored = parseWorkspaceBackup({
+    format: 'royalty-studio-workspaces',
+    films: [{ id: 'f1', name: 'F'.repeat(100), scenes: [{ name: 'S'.repeat(100) }] }],
+    worlds: [{ id: 'w1', name: 'W', levels: [] }],
+    selectedFilm: 'missing',
+    selectedWorld: 'missing'
+  }, () => 'generated-id');
+  assert.equal(restored.films[0].name.length, 70);
+  assert.equal(restored.films[0].scenes[0].name.length, 70);
+  assert.equal(restored.films[0].scenes[0].id, 'generated-id');
+  assert.equal(restored.selectedFilm, 'f1');
+  assert.equal(restored.selectedWorld, 'w1');
+});
+
+
+test('Vite entry point mounts the complete Character Forge and preserves the AI worker editor', () => {
+  assert.match(staged, /standalone\.html/);
+  assert.match(staged, /royalty-character-forge-frame/);
+  assert.match(js, /function autoRigFromPng/);
+  assert.match(js, /function generateStarterAnimation/);
+  assert.match(js, /\/api\/character\/generate/);
+  assert.match(js, /ai-style/);
+  assert.match(js, /3d/);
+});
+
+
+test('game tilemap editor saves and restores a 12 by 8 map', () => {
+  const codec = parseWorkspaceBackup(createWorkspaceBackup({
+    films: [],
+    worlds: [{ id: 'world-1', name: 'Discovery World', levels: [{ id: 'level-1', name: 'The Valley', type: 'Exploration', map: ['water', ...Array(95).fill('grass')] }] }],
+    selectedWorld: 'world-1',
+    selectedLevel: 'level-1'
+  }));
+  const level = codec.worlds[0].levels[0];
+  assert.equal(level.map.length, 96);
+  assert.equal(level.map[0], 'water');
+  assert.equal(level.map[95], 'grass');
+  assert.equal(codec.selectedLevel, 'level-1');
+});
+
+test('game tilemap backup sanitizes unknown tile types and missing selections', () => {
+  const codec = parseWorkspaceBackup({
+    format: 'royalty-studio-workspaces',
+    films: [],
+    worlds: [{ id: 'world-1', name: 'World', levels: [{ id: 'level-1', name: 'Level', type: 'Exploration', map: ['lava'] }] }],
+    selectedWorld: 'world-1',
+    selectedLevel: 'missing'
+  });
+  assert.equal(codec.worlds[0].levels[0].map.length, 96);
+  assert.equal(codec.worlds[0].levels[0].map[0], 'grass');
+  assert.equal(codec.selectedLevel, 'level-1');
+});
+
+
+test('production entry mounts the full Forge and separate Film and Game workspaces', () => {
+  assert.match(workspaces, /FILM ANIMATION WORKSPACE/);
+  assert.match(workspaces, /GAME DEVELOPMENT WORKSPACE/);
+  assert.match(workspaces, /film-preview/);
+  assert.match(workspaces, /playtest-map/);
+  assert.match(workspaces, /MediaRecorder/);
+  assert.match(workspaces, /id="playtest-start"/);
+});
+
+
+test('shared character assets sync from Forge into both production workspaces', () => {
+  const asset = { id: 'character-bobo', name: 'Bobo', prompt: 'Purple dragon', style: 'cute', view: 'front', svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' };
+  const library = upsertSharedCharacterAsset([], asset);
+  assert.equal(library.length, 1);
+  assert.equal(sharedCharacterById(library, 'character-bobo').name, 'Bobo');
+  assert.equal(upsertSharedCharacterAsset(library, { ...asset, name: 'Bobo Updated' }).length, 1);
+  assert.equal(upsertSharedCharacterAsset(library, { ...asset, svg: '<script>bad</script>' }).length, 1);
+  assert.match(workspaces, /ROYALTY_CHARACTER_ASSET_UPSERT/);
+  assert.match(workspaces, /Add to selected film/);
+  assert.match(workspaces, /Set as game character/);
+  assert.match(js, /publishSharedCharacterAsset/);
+});
+
+test('workspace backups retain shared character artwork and scene assignments', () => {
+  const original = { films: [{ id: 'f', name: 'Film', scenes: [{ id: 's', name: 'Scene', characterIds: ['character-bobo'] }] }], characters: [{ id: 'character-bobo', name: 'Bobo', svg: '<svg></svg>' }], worlds: [{ id: 'w', name: 'World', characterId: 'character-bobo', levels: [] }], selectedFilm: 'f', selectedWorld: 'w', selectedLevel: null };
+  const restored = parseWorkspaceBackup(JSON.parse(JSON.stringify(createWorkspaceBackup(original))));
+  assert.equal(restored.characters[0].name, 'Bobo');
+  assert.deepEqual(restored.films[0].scenes[0].characterIds, ['character-bobo']);
+  assert.equal(restored.worlds[0].characterId, 'character-bobo');
 });
