@@ -187,3 +187,10 @@ test('asset browser is compact and the inner character library is accessed throu
  assert.match(source,/grid-template-columns:repeat\(auto-fill,minmax\(112px,1fr\)\)/);
  assert.match(source,/data-inner-panel="sheet"/);
 });
+
+test('character editor tabs are mirrored in the right rail and facial expressions are filed in Assets',()=>{
+ for(const name of ['tools','brief','ai','rig','motion','sheet'])assert.match(source,new RegExp('data-inner-dock[\\s\\S]{0,120}'+name));
+ assert.match(source,/doc\.querySelector\('\.royalty-inner-tabs'\)/);
+ assert.match(source,/facial expressions/i);
+ assert.match(source,/sheet\.append\(expression\)/);
+});
