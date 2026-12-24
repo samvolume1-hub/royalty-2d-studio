@@ -1,6 +1,6 @@
 import { createWorkspaceBackup, parseWorkspaceBackup } from './lib/workspace-backups.js';
 import { upsertSharedCharacterAsset, sharedCharacterById } from './lib/shared-assets.js';
-import { createPoseClip, sampleAnimationClip, CHARACTER_POSE_LIBRARY } from './lib/animation-engine.js';
+import { createAnimationClip, createPoseClip, sampleAnimationClip, CHARACTER_POSE_LIBRARY } from './lib/animation-engine.js';
 /* Royalty 2D Studio — dual-workspace foundation.
    Keeps the existing Character Forge mounted intact (including AI 2D/3D generation).
    Film and Game workspaces share a small local project registry for this first milestone. */
