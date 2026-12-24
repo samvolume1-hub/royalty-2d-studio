@@ -481,7 +481,7 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
   cubeStyle.textContent='.rp-main-cube.rp-cube-front .rp-cube-3d{transform:translateZ(-14px) rotateX(-8deg) rotateY(0deg)!important}.rp-main-cube.rp-cube-left .rp-cube-3d{transform:translateZ(-14px) rotateX(-8deg) rotateY(90deg)!important}.rp-main-cube.rp-cube-bottom .rp-cube-3d{transform:translateZ(-14px) rotateX(90deg) rotateY(0deg)!important}';
   document.head.append(cubeStyle);
  }
-;
+})();
 
 
 /* Compact expression controls belong to the Animation workspace, never the canvas. */
