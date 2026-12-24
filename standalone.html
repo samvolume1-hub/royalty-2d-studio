@@ -470,6 +470,11 @@ stageEl.addEventListener('pointermove',e=>{if(!panDrag||panDrag.id!==e.pointerId
 function endPan(e){if(panDrag&&panDrag.id===e.pointerId){panDrag=null;if(stageEl.hasPointerCapture(e.pointerId))stageEl.releasePointerCapture(e.pointerId)}}
 stageEl.addEventListener('pointerup',endPan);stageEl.addEventListener('pointercancel',endPan);
 stageEl.addEventListener('wheel',e=>{e.preventDefault();state.zoom=Math.max(.25,Math.min(4,state.zoom*(e.deltaY<0?1.12:1/1.12)));updateCanvasViewport()},{passive:false});
+let selectedCanvasObject=null,spacePanActive=false;
+stageEl.addEventListener('click',e=>{if(panDrag||panEnabled||spacePanActive)return;const target=e.target.closest('#canvas [data-layer],#canvas g,#canvas path,#canvas ellipse,#canvas rect,#canvas circle,#canvas polygon');if(!target)return;selectedCanvasObject?.classList.remove('rp-object-selected');selectedCanvasObject=target;selectedCanvasObject.classList.add('rp-object-selected');});
+const shortcutStyle=document.createElement('style');shortcutStyle.textContent='.stage #canvas .rp-object-selected{filter:drop-shadow(0 0 3px #c3a467)!important}.stage.pan-mode{cursor:grab!important}.stage.pan-mode:active{cursor:grabbing!important}';document.head.append(shortcutStyle);
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select,[contenteditable="true"]'))return;if(e.code==='Space'&&!e.repeat){spacePanActive=true;panEnabled=true;stageEl.classList.add('pan-mode');e.preventDefault();return;}if(e.key.toLowerCase()==='v'){panEnabled=false;stageEl.classList.remove('pan-mode');$('#pan-toggle').classList.remove('active');$('#pan-toggle').setAttribute('aria-pressed','false');return;}if(e.key==='+'||e.key==='='){state.zoom=Math.min(4,state.zoom*1.2);updateCanvasViewport()}if(e.key==='-'){state.zoom=Math.max(.25,state.zoom/1.2);updateCanvasViewport()}if(e.key==='0'){state.zoom=1;state.panX=0;state.panY=0;updateCanvasViewport()}});
+document.addEventListener('keyup',e=>{if(e.code==='Space'){spacePanActive=false;panEnabled=false;stageEl.classList.remove('pan-mode')}});
 updateCanvasViewport();
 refreshProjects();
 

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const source=readFileSync(new URL('../src/production-workspace.js',import.meta.url),'utf8');
 const entry=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const standalone=readFileSync(new URL('../standalone.html',import.meta.url),'utf8');
+const sceneStageSource=readFileSync(new URL('../src/lib/scene-stage.js',import.meta.url),'utf8');
 
 test('production entry loads the unified viewport workspace after existing engines',()=>{
  assert.match(entry,/animation-panel\.js/);
@@ -93,17 +94,16 @@ test('viewport open-close controls use explicit Show Main and Show Side labels',
 });
 
 
-test('3D viewport mode retains the perspective floor and independent XYZ axes',()=>{
+test('2D/3D mode is backed by a persistent scene stage with real XYZ placement and parallax',()=>{
  assert.match(source,/rp-camera-control/);
  assert.match(source,/aria-label="Toggle 3D view"/);
- assert.match(source,/rp-3d-guides/);
- assert.match(source,/rp-3d-floor/);
  assert.match(source,/production\.classList\.toggle\('rp-mode-3d',is3d\)/);
  assert.match(source,/production\.classList\.toggle\('rp-mode-2d',!is3d\)/);
- assert.match(source,/svg\.style\.transform='none'/);
- assert.match(source,/perspective\(700px\) rotateX\(58deg\)/);
- assert.match(source,/rp-mode-2d \.rp-3d-guides\{display:none!important\}/);
- for(const axis of ['.rp-3d-axis.x{','.rp-3d-axis.y{','.rp-3d-axis.z{'])assert.ok(source.includes(axis),'axis missing: '+axis);
+ assert.match(source,/createSceneStage\(doc/);
+ assert.match(source,/royaltySceneStage\?\.setMode/);
+ assert.match(source,/royaltySceneStage\?\.setCamera/);
+ assert.match(source,/Add to Scene/);
+ assert.doesNotMatch(source,/class="rp-3d-guides"/);
 });
 
 test('viewport starts with a clean canvas and no preloaded character artwork',()=>{
@@ -120,17 +120,17 @@ test('right-side orientation cube is a real 3D cube with clickable SIDE, BACK an
  assert.match(source,/if\(\['side','back','top'\]\.includes\(view\)\)selectSideView\(view\)/);
  assert.match(source,/cube\.classList\.add\('rp-cube-'\+view\)/);
 });
-test('2D hides 3D guides and the floor grid is positioned across the viewport',()=>{
- assert.match(source,/\.rp-3d-guides\{display:none!important\}/);
- assert.match(source,/\.rp-mode-3d \.rp-3d-guides\{display:block!important\}/);
- assert.match(source,/top:43%/);
- assert.match(source,/\.rp-3d-axis\.y\{width:27%;transform:rotate\(-90deg\)/);
- assert.match(source,/\.rp-3d-axis\.z\{transform:rotate\(90deg\)/);
+test('2D mode stays flat while 3D mode exposes a marked X/Z floor grid',()=>{
+ assert.match(sceneStageSource,/\.stage\.rp-mode-2d\{perspective:none!important/);
+ assert.match(sceneStageSource,/\.stage\.rp-mode-2d \.rp-scene-floor/);
+ assert.match(sceneStageSource,/\.stage\.rp-mode-3d/);
+ assert.match(sceneStageSource,/Z -100/);
+ assert.match(sceneStageSource,/Z -600/);
 });
-test('camera presets no longer fake camera movement by tilting the character artwork',()=>{
- assert.match(source,/svg\.style\.transform='none'/);
- assert.doesNotMatch(source,/side:'perspective\(900px\) rotateY\(90deg\)'/);
- assert.doesNotMatch(source,/top:'perspective\(900px\) rotateX\(90deg\)'/);
+test('camera presets rotate the scene camera without resetting artwork zoom',()=>{
+ assert.doesNotMatch(source,/svg\.style\.transform='none'/);
+ assert.match(source,/royaltySceneStage\?\.setCamera\(view\)/);
+ assert.match(sceneStageSource,/rotateY\(var\(--scene-rot-y,0deg\)\)/);
 });
 
 test('orientation cube can be operated with keyboard controls',()=>{
@@ -144,10 +144,12 @@ test('viewport starts clean without demo character or imported reference assets'
  assert.match(source,/const rig=doc\.querySelector\('#rig-overlay'\)/);
  assert.match(source,/ref\.removeAttribute\('src'\)/);
 });
-test('3D floor is raised to the viewport horizon and XYZ axes use distinct directions',()=>{
- assert.match(source,/top:43%/);
- assert.match(source,/rotate\(-90deg\)/);
- assert.match(source,/rotate\(90deg\)/);
+test('scene floor is a real X/Z plane with depth markers and camera orientation presets',()=>{
+ assert.match(sceneStageSource,/rotateX\(76deg\)/);
+ assert.match(sceneStageSource,/rp-scene-depth-marks/);
+ assert.match(sceneStageSource,/Z -200/);
+ assert.match(sceneStageSource,/side: \[-9, -90\]/);
+ assert.match(sceneStageSource,/top: \[-78, 0\]/);
 });
 test('orientation cube is placed beside the right-side buttons instead of overlaying the main viewport',()=>{
  assert.match(source,/\.rp-side-controls\{display:flex;align-items:center;justify-content:space-between/);
@@ -246,4 +248,28 @@ test('character editor opens blank without the Bobo starter asset or emoji UI gl
  assert.match(standalone,/No character loaded/);
  assert.doesNotMatch(standalone,/Bobo/);
  assert.doesNotMatch(standalone,/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+});
+
+test('Hide Main transfers the selected dock panel into the main viewport and restores its dock home',()=>{
+ assert.match(source,/rp-focus-host/);assert.match(source,/let mainFocus=false/);assert.match(source,/function syncDockFocus\(\)/);
+ assert.match(source,/focusHost\.append\(panel\)/);assert.match(source,/restoreDockPanel\(panel\)/);assert.match(source,/mainFocus=hiding/);
+ assert.match(source,/\.rp-focus-host>\.rp-dock-panel/);assert.match(source,/\.rp-main-hidden \.rp-dock\{display:none!important\}/);
+});
+test('main viewport visibly documents zoom, pan, select and fit controls',()=>{
+ for(const hint of ['Wheel','MMB drag','Click','V','Space','Fit'])assert.ok(source.includes(hint),hint+' hint missing');
+});
+test('2D editor supports mouse-wheel zoom, middle-button pan and click-to-select objects',()=>{
+ assert.match(standalone,/stageEl\.addEventListener\('wheel'/);assert.match(standalone,/e\.button!==1/);
+ assert.match(standalone,/selectedCanvasObject=target/);assert.match(standalone,/rp-object-selected/);
+ assert.match(standalone,/e\.code==='Space'/);assert.match(standalone,/e\.key==='0'/);
+});
+
+test('3D mode projects independent 2D scene objects through a perspective camera',()=>{
+ assert.match(source,/createSceneStage\(doc/);
+ assert.match(source,/royaltySceneStage\?\.setMode/);
+ assert.match(source,/editorStage\.classList\.add\('rp-camera-'\+view\)/);
+ assert.match(sceneStageSource,/perspective:1100px/);
+ assert.match(sceneStageSource,/translate3d\(var\(--scene-x,0px\),var\(--scene-y,0px\),var\(--scene-z,0px\)\)/);
+ assert.match(sceneStageSource,/rp-scene-floor/);
+ assert.match(sceneStageSource,/scenePerspectiveScale/);
 });

@@ -31,7 +31,7 @@ test('professional workflow controls are wired in source', () => {
 
 
 test('recognizes a boy prompt and selects a distinct human character design', () => {
-  assert.match(js, /\\b\(boy\|man\|male\|guy\|human\|person\|child\|kid\)\\b/);
+  assert.match(js, /species=\/\\b\(boy\|man\|male\|guy\|human\|person\|child\|kid\)\\b\//);
   assert.match(js, /species==='boy'/);
   assert.match(js, /Boy character generated from your description/);
 });
@@ -49,7 +49,7 @@ test('animation lab, audio lip sync, PNG and 3D controls are present', async () 
 
 test('the shared Animation Engine has exactly one workspace navigation entry', () => {
   const shell = readFileSync(new URL('../src/workspaces.js', import.meta.url), 'utf8');
-  const animationEntries = shell.match(/<button\b(?=[^>]*\bdata-view="animation")[^>]*>\s*Animation Engine\s*<\/button>/g) ?? [];
+  const animationEntries = shell.match(/<button\b(?=[^>]*\bdata-view="animation")(?=[^>]*\baria-label="Animation Engine")[^>]*>/g) ?? [];
   assert.equal(animationEntries.length, 1, 'the shell must expose exactly one Animation Engine navigation button');
   assert.match(shell, /<section\b(?=[^>]*\bdata-pane="animation")/, 'the shared Animation Engine workspace pane must exist');
   assert.doesNotMatch(js, /id="jump-animation"|animation-shortcut/, 'the legacy duplicate Character Forge shortcut must stay removed');
@@ -123,6 +123,18 @@ test('AI Character Forge exposes 2D and 3D modes and sends prompts to the secure
   assert.match(js, /high-end stylized 3D animated feature-film character/);
   assert.match(js, /\/api\/character\/generate/);
   assert.match(js, /Use in Character Canvas/);
+});
+
+test('AI generation preserves 2D, 3D, automatic routing, and 1–4 variations', () => {
+  assert.match(js, /<option value="2d">/);
+  assert.match(js, /<option value="3d">/);
+  assert.match(js, /<option value="both" selected>/);
+  for (const count of ['1','2','3','4']) assert.match(js, new RegExp('<option value="' + count + '"'));
+  assert.match(js, /const apiStyle=style==='both'\?'auto':style/);
+  assert.match(js, /n:variations/);
+  const worker = readFileSync(new URL('../worker/index.js', import.meta.url), 'utf8');
+  assert.match(worker, /supportedStyles: \["2d", "3d", "auto"\]/);
+  assert.match(js, /autoRigFromPng\(img\);generateStarterAnimation\(\)/);
 });
 
 test('AI Worker keeps provider credentials server-side and validates prompt and origin', async () => {
@@ -263,4 +275,33 @@ test('workspace backups retain shared character artwork and scene assignments', 
   assert.equal(restored.characters[0].name, 'Bobo');
   assert.deepEqual(restored.films[0].scenes[0].characterIds, ['character-bobo']);
   assert.equal(restored.worlds[0].characterId, 'character-bobo');
+});
+
+
+test('production toolbar uses one accessible Save menu and compact named dock tabs', () => {
+  const production = readFileSync(new URL('../src/production-workspace.js', import.meta.url), 'utf8');
+  assert.match(production, /data-save-menu-toggle/);
+  assert.match(production, /Save Project/);
+  assert.match(production, /Save as PNG/);
+  assert.match(production, /Save as SVG/);
+  assert.match(production, /data-editor-action="export-png-top"/);
+  assert.match(production, /aria-label="Smart asset library"/);
+  assert.match(production, /SMART ASSET LIBRARY/);
+  assert.match(production, /✓ Approve/);
+  assert.match(production, /＋ Add to Scene/);
+  assert.match(production, /rp-save-menu-popover/);
+  assert.ok(production.includes('#export-png-top,#export{display:none!important}'));
+});
+
+test('workspace navigation and shared libraries have clear visual labels and icon cues', () => {
+  const workspaces = readFileSync(new URL('../src/workspaces.js', import.meta.url), 'utf8');
+  assert.match(workspaces, /data-view="film"/);
+  assert.match(workspaces, /data-view="game"/);
+  assert.match(workspaces, /shared-character-library/);
+  assert.match(workspaces, /title="Film Animation">🎬 Film/);
+  assert.match(workspaces, /#shared-character-library \.royalty-item>span:before/);
+  assert.match(workspaces, /royalty-info-panel/);
+  assert.match(workspaces, /✓ Select/);
+  assert.match(workspaces, /✕ Remove/);
+  assert.match(workspaces, /▶ Select/);
 });
