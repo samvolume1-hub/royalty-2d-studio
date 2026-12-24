@@ -93,17 +93,16 @@ test('viewport open-close controls use explicit Show Main and Show Side labels',
 });
 
 
-test('3D viewport mode retains the perspective floor and independent XYZ axes',()=>{
+test('2D/3D mode is backed by a persistent scene stage with real XYZ placement and parallax',()=>{
  assert.match(source,/rp-camera-control/);
  assert.match(source,/aria-label="Toggle 3D view"/);
- assert.match(source,/rp-3d-guides/);
- assert.match(source,/rp-3d-floor/);
  assert.match(source,/production\.classList\.toggle\('rp-mode-3d',is3d\)/);
  assert.match(source,/production\.classList\.toggle\('rp-mode-2d',!is3d\)/);
- assert.match(source,/svg\.style\.transform='none'/);
- assert.match(source,/perspective\(700px\) rotateX\(58deg\)/);
- assert.match(source,/rp-mode-2d \.rp-3d-guides\{display:none!important\}/);
- for(const axis of ['.rp-3d-axis.x{','.rp-3d-axis.y{','.rp-3d-axis.z{'])assert.ok(source.includes(axis),'axis missing: '+axis);
+ assert.match(source,/createSceneStage\(doc/);
+ assert.match(source,/royaltySceneStage\?\.setMode/);
+ assert.match(source,/royaltySceneStage\?\.setCamera/);
+ assert.match(source,/Add to Scene/);
+ assert.doesNotMatch(source,/rp-3d-guides/);
 });
 
 test('viewport starts with a clean canvas and no preloaded character artwork',()=>{
