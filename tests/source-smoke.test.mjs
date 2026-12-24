@@ -31,7 +31,7 @@ test('professional workflow controls are wired in source', () => {
 
 
 test('recognizes a boy prompt and selects a distinct human character design', () => {
-  assert.match(js, /\b\(boy\|man\|male\|guy\|human\|person\|child\|kid\)\b/);
+  assert.match(js, /species=\/\\b\(boy\|man\|male\|guy\|human\|person\|child\|kid\)\\b\//);
   assert.match(js, /species==='boy'/);
   assert.match(js, /Boy character generated from your description/);
 });
@@ -286,6 +286,6 @@ test('workspace navigation and shared libraries have clear visual labels and ico
   assert.match(workspaces, /data-view="film"/);
   assert.match(workspaces, /data-view="game"/);
   assert.match(workspaces, /shared-character-library/);
-  assert.match(workspaces, /royalty-nav button\[data-view="film"\]:before/);
+  assert.match(workspaces, /title="Film Animation">🎬 Film/);
   assert.match(workspaces, /#shared-character-library \.royalty-item>span:before/);
 });
