@@ -49,7 +49,7 @@ test('animation lab, audio lip sync, PNG and 3D controls are present', async () 
 
 test('the shared Animation Engine has exactly one workspace navigation entry', () => {
   const shell = readFileSync(new URL('../src/workspaces.js', import.meta.url), 'utf8');
-  const animationEntries = shell.match(/<button\b(?=[^>]*\bdata-view="animation")[^>]*>\s*Animation Engine\s*<\/button>/g) ?? [];
+  const animationEntries = shell.match(/<button\\b(?=[^>]*\\bdata-view="animation")(?=[^>]*\\baria-label="Animation Engine")[^>]*>/g) ?? [];
   assert.equal(animationEntries.length, 1, 'the shell must expose exactly one Animation Engine navigation button');
   assert.match(shell, /<section\b(?=[^>]*\bdata-pane="animation")/, 'the shared Animation Engine workspace pane must exist');
   assert.doesNotMatch(js, /id="jump-animation"|animation-shortcut/, 'the legacy duplicate Character Forge shortcut must stay removed');
