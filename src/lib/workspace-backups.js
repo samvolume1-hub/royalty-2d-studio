@@ -25,7 +25,7 @@ function normalizeScenes(value, createId) {
       dialogue: cleanText(scene.dialogue, 180),
       audio: cleanText(scene.audio, 140),
       notes: cleanText(scene.notes, 180),
-      duration: Math.max(1, Math.min(30, Number(scene.duration) || 4)), ...(Array.isArray(scene.characterIds) && scene.characterIds.length ? { characterIds: scene.characterIds.filter(id => typeof id === 'string').slice(0,100) } : {})
+      duration: Math.max(1, Math.min(30, Number(scene.duration) || 4)), ...(typeof scene.animationClipId === 'string' ? { animationClipId: cleanText(scene.animationClipId,100) } : {}), ...(Array.isArray(scene.characterIds) && scene.characterIds.length ? { characterIds: scene.characterIds.filter(id => typeof id === 'string').slice(0,100) } : {})
     };
   });
 }
@@ -36,7 +36,7 @@ function normalizeLevels(value, createId) {
   return value.map(level => {
     if (!isRecord(level)) throw new Error('A level entry is invalid.');
     const map = Array.from({ length: MAP_SIZE }, (_, index) => VALID_TILES.has(level.map?.[index]) ? level.map[index] : 'grass');
-    return { id: cleanText(level.id, 100) || createId(), name: cleanText(level.name, 70) || 'Untitled level', type: cleanText(level.type, 40) || 'Exploration', ...(typeof level.characterId === 'string' ? { characterId: cleanText(level.characterId,100) } : {}), map };
+    return { id: cleanText(level.id, 100) || createId(), name: cleanText(level.name, 70) || 'Untitled level', type: cleanText(level.type, 40) || 'Exploration', ...(typeof level.characterId === 'string' ? { characterId: cleanText(level.characterId,100) } : {}), ...(typeof level.animationClipId === 'string' ? { animationClipId: cleanText(level.animationClipId,100) } : {}), map };
   });
 }
 
@@ -48,6 +48,7 @@ export function createWorkspaceBackup(data, exportedAt = new Date().toISOString(
     exportedAt,
     films: Array.isArray(data?.films) ? data.films : [],
     characters: Array.isArray(data?.characters) ? data.characters : [],
+    animations: Array.isArray(data?.animations) ? data.animations : [],
     worlds: Array.isArray(data?.worlds) ? data.worlds : [],
     selectedFilm: data?.selectedFilm ?? null,
     selectedWorld: data?.selectedWorld ?? null,
@@ -68,13 +69,15 @@ export function parseWorkspaceBackup(value, createId = makeId) {
   });
   const worlds = value.worlds.map(world => {
     if (!isRecord(world)) throw new Error('A game world entry is invalid.');
-    return { id: cleanText(world.id, 100) || createId(), name: cleanText(world.name, 70) || 'Untitled world', ...(typeof world.characterId === 'string' ? { characterId: cleanText(world.characterId,100) } : {}), levels: normalizeLevels(world.levels, createId) };
+    return { id: cleanText(world.id, 100) || createId(), name: cleanText(world.name, 70) || 'Untitled world', ...(typeof world.characterId === 'string' ? { characterId: cleanText(world.characterId,100) } : {}), ...(typeof world.animationClipId === 'string' ? { animationClipId: cleanText(world.animationClipId,100) } : {}), levels: normalizeLevels(world.levels, createId) };
   });
+  const animations = Array.isArray(value.animations) ? value.animations.slice(0,500).filter(clip => clip && typeof clip.id === 'string' && typeof clip.name === 'string' && Array.isArray(clip.keyframes)).map(clip => ({id:cleanText(clip.id,100),name:cleanText(clip.name,80),duration:Math.max(0.01,Math.min(3600,Number(clip.duration)||1)),loop:Boolean(clip.loop),keyframes:clip.keyframes.slice(0,10000).map(frame=>({time:Math.max(0,Math.min(Number(clip.duration)||1,Number(frame.time)||0)),values:frame.values&&typeof frame.values==='object'?frame.values:{},easing:['linear','easeIn','easeOut','easeInOut','step'].includes(frame.easing)?frame.easing:'linear'}))})) : [];
   const characters = Array.isArray(value.characters) ? value.characters.slice(0,100).filter(item => item && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.svg === 'string' && item.svg.startsWith('<svg') && item.svg.includes('</svg>')).map(item => ({id:cleanText(item.id,100),name:cleanText(item.name,48),prompt:cleanText(item.prompt,1200),style:cleanText(item.style,20),view:cleanText(item.view,12),svg:cleanText(item.svg,500000),updatedAt:cleanText(item.updatedAt,40)})) : [];
   const selectedWorld = worlds.some(item => item.id === value.selectedWorld) ? value.selectedWorld : (worlds[0]?.id || null);
   const activeWorld = worlds.find(item => item.id === selectedWorld);
   return {
     films,
+    ...(animations.length ? { animations } : {}),
     ...(characters.length ? { characters } : {}),
     worlds,
     selectedFilm: films.some(item => item.id === value.selectedFilm) ? value.selectedFilm : (films[0]?.id || null),
