@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "test": "node --check src/main.js && node --test tests/*.test.mjs",
+    "test": "node --check src/main.js && node --check src/production-workspace.js && node --test tests/*.test.mjs",
     "preview": "vite preview --host 0.0.0.0"
   },
   "devDependencies": {
