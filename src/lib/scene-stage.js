@@ -37,12 +37,13 @@ export function createSceneStage(doc, options = {}) {
     '.stage.rp-mode-2d{perspective:none!important;transform-style:flat!important}',
     '.rp-scene-camera{position:absolute;inset:0;transform-style:preserve-3d;transform:translate3d(var(--scene-cam-x,0px),var(--scene-cam-y,0px),var(--scene-cam-z,0px)) rotateX(var(--scene-rot-x,-9deg)) rotateY(var(--scene-rot-y,0deg));transform-origin:50% 50%;pointer-events:none}',
     '.rp-scene-world{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}',
-    '.rp-scene-floor{position:absolute;left:-90%;top:55%;width:280%;height:210%;transform-origin:50% 0;transform:rotateX(76deg) translateZ(-220px);background-color:transparent;background-image:linear-gradient(#aab5ba66 1px,transparent 1px),linear-gradient(90deg,#aab5ba66 1px,transparent 1px);background-size:48px 48px;background-position:center top;border-top:1px solid #c3a467aa;box-shadow:0 -12px 28px #171a1d18;pointer-events:auto;cursor:move}',
+    '.rp-scene-floor{position:absolute;left:-90%;top:55%;width:280%;height:210%;transform-origin:50% 0;transform:rotateX(76deg) translateZ(-220px);background-color:transparent;background-image:linear-gradient(#aab5ba66 1px,transparent 1px),linear-gradient(90deg,#aab5ba66 1px,transparent 1px);background-size:48px 48px;background-position:center top;border-top:1px solid #c3a467aa;box-shadow:0 -12px 28px #171a1d18;pointer-events:none}',
     '.rp-scene-axis{position:absolute;left:50%;top:57%;height:2px;transform-origin:left center;pointer-events:none;box-shadow:0 0 4px #171a1d66}',
     '.rp-scene-axis-x{width:36%;background:#e35e57}',
     '.rp-scene-axis-z{width:30%;transform:rotate(90deg);background:#6e9fe5}',
     '.rp-scene-object{position:absolute;transform-style:preserve-3d;transform-origin:50% 50%;will-change:transform;pointer-events:auto}',
-    '.rp-scene-object-primary{inset:0;width:100%;height:100%;transform:translate3d(var(--scene-x,0px),var(--scene-y,0px),var(--scene-z,0px)) scale(var(--scene-scale,1));}',
+    '.rp-scene-object-primary{inset:0;width:100%;height:100%;pointer-events:none;transform:translate3d(var(--scene-x,0px),var(--scene-y,0px),var(--scene-z,0px)) scale(var(--scene-scale,1));}',
+    '.rp-scene-object-primary #canvas,.rp-scene-object-primary #rig-overlay{pointer-events:auto}',
     '.rp-scene-object-image{left:50%;top:50%;width:240px;height:240px;transform:translate(-50%,-50%) translate3d(var(--scene-x,0px),var(--scene-y,0px),var(--scene-z,0px)) scale(var(--scene-scale,1));cursor:grab;touch-action:none}',
     '.rp-scene-object-image:active{cursor:grabbing}',
     '.rp-scene-object-image img{display:block;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none;pointer-events:none}',
@@ -61,6 +62,8 @@ export function createSceneStage(doc, options = {}) {
     '.rp-scene-toolbar-more[hidden]{display:none!important}',
     '.rp-scene-toolbar .rp-scene-file{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}',
     '.rp-scene-depth-readout{color:#d8c18f;font-size:10px;white-space:nowrap}',
+    '.rp-scene-depth-marks{position:absolute;left:50%;top:0;width:62px;height:100%;transform:rotateX(-76deg);transform-origin:top left;pointer-events:none}',
+    '.rp-scene-depth-marks span{position:absolute;left:0;display:block;padding:2px 4px;border-left:1px solid #c3a467;color:#e4d4b1;background:#252c2fbb;font:9px Inter,system-ui,sans-serif;white-space:nowrap}',
     '.rp-scene-parallax{animation:rp-scene-parallax 4.2s ease-in-out infinite alternate}',
     '@keyframes rp-scene-parallax{from{transform:translate3d(calc(var(--scene-cam-x,0px) - 18px),var(--scene-cam-y,0px),var(--scene-cam-z,0px)) rotateX(var(--scene-rot-x,-9deg)) rotateY(var(--scene-rot-y,0deg))}to{transform:translate3d(calc(var(--scene-cam-x,0px) + 18px),calc(var(--scene-cam-y,0px) - 5px),var(--scene-cam-z,0px)) rotateX(var(--scene-rot-x,-9deg)) rotateY(var(--scene-rot-y,0deg))}}',
     '@media(max-width:760px){.rp-scene-toolbar{grid-template-columns:minmax(100px,1fr) minmax(100px,1fr);gap:5px;padding:6px}.rp-scene-toolbar-more{grid-template-columns:repeat(3,minmax(65px,1fr))}.rp-scene-toolbar-more button{width:100%}.rp-scene-object-image{width:170px;height:170px}}',
@@ -81,6 +84,15 @@ export function createSceneStage(doc, options = {}) {
   axisX.className = 'rp-scene-axis rp-scene-axis-x';
   const axisZ = doc.createElement('span');
   axisZ.className = 'rp-scene-axis rp-scene-axis-z';
+  const depthMarks = doc.createElement('div');
+  depthMarks.className = 'rp-scene-depth-marks';
+  ['Z 0', 'Z -100', 'Z -200', 'Z -400', 'Z -600'].forEach((label, index) => {
+    const mark = doc.createElement('span');
+    mark.textContent = label;
+    mark.style.top = (index * 22) + '%';
+    depthMarks.append(mark);
+  });
+  floor.append(depthMarks);
   world.append(floor, axisX, axisZ);
   camera.append(world);
   stage.insertBefore(camera, stage.firstChild);
@@ -180,8 +192,10 @@ export function createSceneStage(doc, options = {}) {
   function addObject(raw) {
     const src = raw && typeof raw.src === 'string' ? raw.src : '';
     if (!/^data:image\/(png|jpeg|jpg|webp|svg\+xml);/i.test(src) && !/^https?:\/\//i.test(src)) return { ok: false, reason: 'Choose a PNG, JPG, WebP or SVG image.' };
+    let objectId = raw.id || 'scene-' + Date.now() + '-' + (++idCounter);
+    if (state.objects.some(item => item.id === objectId)) objectId = objectId + '-' + (++idCounter);
     const item = normalizeSceneObject({
-      id: raw.id || 'scene-' + Date.now() + '-' + (++idCounter),
+      id: objectId,
       name: raw.name || 'Scene object ' + (state.objects.length),
       src,
       x: raw.x ?? ((state.objects.length - 1) * 34),
