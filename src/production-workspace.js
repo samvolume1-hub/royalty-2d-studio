@@ -242,7 +242,8 @@ function installEditor(){
  .canvas-heading{padding:3px 5px!important;margin:0 0 5px!important}
  .canvas-heading h2{font-size:12px!important;color:#202527!important}
  .canvas-export-actions{display:none!important}
- .canvas-tools{padding:0 5px!important;margin:0 0 5px!important}
+ .canvas-tools{padding:0 5px!important;margin:0 0 4px!important}
+ .canvas-card button,.royalty-inner-dock button,.canvas-card select,.royalty-inner-dock select{font-size:9px!important;padding:3px 6px!important;min-height:21px!important}
  .stage{flex:1 1 auto!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;border-radius:3px!important;background-color:#777d80!important;background-image:linear-gradient(#a8adaf45 1px,transparent 1px),linear-gradient(90deg,#a8adaf45 1px,transparent 1px)!important;background-size:28px 28px!important}
  .stage svg{width:100%!important;height:100%!important;max-height:none!important;object-fit:contain!important;transform-origin:center!important}
  .stage #canvas{position:relative;z-index:1}
