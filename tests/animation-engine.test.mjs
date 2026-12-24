@@ -62,3 +62,13 @@ test('animation clip assignments survive workspace backup round trips', async ()
   assert.equal(restored.films[0].scenes[0].animationClipId, clip.id);
   assert.equal(restored.worlds[0].animationClipId, clip.id);
  });
+
+test('Forge keyframes publish into the shared production animation library', () => {
+  const forge = readFileSync(new URL('../standalone.html', import.meta.url), 'utf8');
+  const workspaces = readFileSync(new URL('../src/workspaces.js', import.meta.url), 'utf8');
+  assert.match(forge, /ROYALTY_ANIMATION_CLIP_UPSERT/);
+  assert.match(forge, /publishForgeAnimationClip/);
+  assert.match(forge, /Edit keyframe time and joint angles/);
+  assert.match(workspaces, /ROYALTY_ANIMATION_CLIP_UPSERT/);
+  assert.match(workspaces, /createAnimationClip\(msg\.clip\)/);
+});
