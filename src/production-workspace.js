@@ -526,7 +526,7 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
  const applyEditorFix=()=>{
   const editor=frame.contentDocument;
   if(!editor||!editor.documentElement)return;
-  if(!editor.getElementById('rp-workspace-layout-fix')){
+  if(!document.getElementById('rp-workspace-layout-fix')){
    const editorStyle=editor.createElement('style');
    editorStyle.id='rp-workspace-layout-fix';
    editorStyle.textContent=`
@@ -561,7 +561,7 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
     .royalty-inner-panels button,.royalty-inner-panels input,.royalty-inner-panels select,.royalty-inner-panels textarea{box-sizing:border-box!important}
     @media(max-width:650px){.royalty-inner-panels{max-height:none!important}.rp-expression-library-section .expression-grid{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))!important}}
    `;
-   editor.head.append(editorStyle);
+   document.head.append(editorStyle);
   }
   const tabs=editor.querySelector('.royalty-inner-tabs');
   if(tabs){tabs.style.setProperty('display','none','important');tabs.setAttribute('aria-hidden','true');}
