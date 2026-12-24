@@ -302,7 +302,7 @@ function installEditor(){
  .canvas-heading h2{font-size:12px!important;color:#202527!important}
  .canvas-export-actions{display:none!important}
  .canvas-tools{padding:0 5px!important;margin:0 0 4px!important}
- .canvas-card button,.royalty-inner-dock button,.canvas-card select,.royalty-inner-dock select{font-size:9px!important;padding:3px 6px!important;min-height:21px!important}
+ .canvas-card button,.royalty-inner-dock button,.canvas-card select,.royalty-inner-dock select{font:500 11px/1.25 Inter,system-ui,sans-serif!important;padding:5px 9px!important;min-height:28px!important}
  .stage{flex:1 1 auto!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;border-radius:3px!important;background-color:#777d80!important;background-image:linear-gradient(#a8adaf45 1px,transparent 1px),linear-gradient(90deg,#a8adaf45 1px,transparent 1px)!important;background-size:28px 28px!important}
  .stage svg{width:100%!important;height:100%!important;max-height:none!important;object-fit:contain!important;transform-origin:center!important}
  .stage #canvas{position:relative;z-index:1}
@@ -311,13 +311,13 @@ function installEditor(){
  .control-heading,.view-tabs,.stats,.callout{display:none!important}
  .royalty-inner-dock{flex:0 0 auto;margin-top:4px;border:1px solid #4b5355;border-radius:6px;background:#202629;color:#e6e8e8;overflow:hidden}
  .royalty-inner-tabs{display:flex;flex-wrap:wrap;gap:3px;padding:3px;background:#252c2f;border-bottom:1px solid #454d50}
- .royalty-inner-tabs button{border:1px solid #4b5557;border-radius:3px;background:#30383b;color:#e3e7e7;padding:3px 6px;font-size:9px;min-height:21px}
+ .royalty-inner-tabs button{border:1px solid #4b5557;border-radius:4px;background:#30383b;color:#e3e7e7;padding:5px 9px;font:600 11px/1.2 Inter,system-ui,sans-serif;min-height:28px}
  .royalty-inner-tabs button.active{background:#515a5d;border-color:#a4adaf}
- .royalty-inner-panels{padding:5px;max-height:105px;overflow:auto;font-size:10px}
+ .royalty-inner-panels{padding:7px;max-height:145px;overflow:auto;font-size:12px;line-height:1.35}
  .royalty-inner-panels>[hidden]{display:none!important}
  .royalty-inner-panels .toolkit{display:block!important;max-height:none!important;overflow:visible!important;box-shadow:none!important;background:transparent!important;border:0!important;padding:0!important}
  .royalty-inner-panels .tool-section{border-color:#454d50!important;padding:6px 0!important}
- .royalty-inner-panels button{font-size:9px!important;padding:3px 6px!important;min-height:21px!important}
+ .royalty-inner-panels button{font:500 11px/1.25 Inter,system-ui,sans-serif!important;padding:5px 9px!important;min-height:28px!important}
  .royalty-inner-panels .tool-section button,.royalty-inner-panels .secondary-btn{background:#30383b!important;color:#e6e8e8!important;border-color:#586164!important}
  .royalty-inner-panels .primary{background:#c3a467!important;color:#181818!important;border-color:#d6bd8e!important}
  .royalty-inner-panels .ai-generator,.royalty-inner-panels .brief,.royalty-inner-panels .sheet-card,.royalty-inner-panels .pro-lab,.royalty-inner-panels #character-rig-studio{display:block!important;margin:0!important;max-width:none!important}
@@ -325,7 +325,7 @@ function installEditor(){
  .royalty-inner-panels input,.royalty-inner-panels textarea,.royalty-inner-panels select{background:#171c1f!important;color:#edf0ef!important;border-color:#4b5557!important}
  .royalty-inner-panels h1,.royalty-inner-panels h2,.royalty-inner-panels h3,.royalty-inner-panels label{color:#e5e8e8!important}
  .royalty-inner-panels p,.royalty-inner-panels .help{color:#b7c0c1!important}
- @media(max-width:650px){.stage{min-height:0!important}.royalty-inner-panels{max-height:100px}.royalty-inner-tabs button{flex:0 0 auto}}
+ @media(max-width:650px){.stage{min-height:0!important}.royalty-inner-panels{max-height:110px}.royalty-inner-tabs button{flex:0 0 auto}}
  `;
  doc.head.append(innerStyle);
  const panels={tools:dock.querySelector('[data-inner-panel="tools"]'),brief:dock.querySelector('[data-inner-panel="brief"]'),ai:dock.querySelector('[data-inner-panel="ai"]'),rig:dock.querySelector('[data-inner-panel="rig"]'),motion:dock.querySelector('[data-inner-panel="motion"]'),sheet:dock.querySelector('[data-inner-panel="sheet"]')};
