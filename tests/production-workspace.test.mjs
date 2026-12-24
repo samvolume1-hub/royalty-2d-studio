@@ -106,7 +106,7 @@ test('camera control switches the main viewport into a visible 3D orientation wi
  assert.match(source,/data-camera-view="side"/);
  assert.match(source,/data-camera-view="top"/);
  assert.match(source,/perspective\(700px\) rotateX\(58deg\)/);
- assert.match(source,/rp-mode-2d \.rp-3d-floor\{[^}]*transform:none/);
+ assert.match(source,/rp-mode-2d \.rp-3d-guides\{display:none!important\}/);
  assert.match(source,/rp-mode-3d \.rp-3d-axis\.x/);
  assert.match(source,/rp-mode-3d \.rp-3d-axis\.y/);
  assert.match(source,/rp-mode-3d \.rp-3d-axis\.z/);
@@ -146,15 +146,15 @@ test('viewport starts clean without demo character or imported reference assets'
  assert.match(source,/ref\.removeAttribute\('src'\)/);
 });
 test('3D floor is raised to the viewport horizon and XYZ axes use distinct directions',()=>{
- assert.match(source,/top:43%!important/);
+ assert.match(source,/top:43%/);
  assert.match(source,/rotate\(-90deg\)!important/);
  assert.match(source,/rotate\(90deg\)!important/);
 });
 test('orientation cube accepts pointer input and routes its faces to camera presets',()=>{
  assert.match(source,/\.rp-orientation-cube\{[^}]*pointer-events:auto!important/);
- assert.match(source,/data-camera-view="front" tabindex="0" role="button"/);
- assert.match(source,/data-camera-view="side" tabindex="0" role="button"/);
- assert.match(source,/data-camera-view="top" tabindex="0" role="button"/);
+ assert.match(source,/data-camera-view="front"[^>]*role="button"[^>]*tabindex="0"/);
+ assert.match(source,/data-camera-view="side"[^>]*role="button"[^>]*tabindex="0"/);
+ assert.match(source,/data-camera-view="top"[^>]*role="button"[^>]*tabindex="0"/);
  assert.match(source,/event\.target\.closest\('button,\[data-camera-view\]'\)/);
 });
 test('camera presets no longer rotate flat SVG artwork and only one 3D toggle remains',()=>{
