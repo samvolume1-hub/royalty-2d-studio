@@ -53,7 +53,7 @@ test('secondary dock is collapsed by default and all controls use compact sizing
  assert.match(source,/production\.querySelector\('\.rp-dock'\)\.classList\.add\('rp-collapsed'\)/);
  assert.match(source,/rp-dock\.rp-collapsed \.rp-dock-panel\{display:none!important\}/);
  assert.match(source,/\.rp-button\{[^}]*padding:4px 7px/);
- assert.match(source,/\.royalty-inner-tabs button\{[^}]*font-size:9px/);
+ assert.match(source,/\.royalty-inner-tabs button\{[^}]*font:600 11px/);
  assert.match(source,/\.canvas-card button,\.royalty-inner-dock button[^}]*min-height:21px/);
 });
 
