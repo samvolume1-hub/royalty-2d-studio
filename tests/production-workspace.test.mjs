@@ -247,3 +247,42 @@ test('character editor opens blank without the Bobo starter asset or emoji UI gl
  assert.doesNotMatch(standalone,/Bobo/);
  assert.doesNotMatch(standalone,/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 });
+
+test('Hide Main hands the main workspace over to the selected production panel instead of leaving blank space',()=>{
+ assert.match(source,/rp-main-panel-view/);
+ assert.match(source,/rp-main-panel-host/);
+ assert.match(source,/window\.enterMainPanelMode/);
+ assert.match(source,/window\.exitMainPanelMode/);
+ assert.match(source,/data-panel-restore/);
+ assert.match(source,/window\.rpMainPanelHost\.append\(panel\)/);
+ assert.match(source,/rp-main-hidden \.rp-main-panel-view\{grid-column:1!important/);
+ assert.match(source,/rp-main-hidden \.rp-viewport-main/);
+});
+test('Production dock tabs replace the expanded main workspace content while retaining the right rail',()=>{
+ assert.match(source,/function activateDock\(name\)/);
+ assert.match(source,/previous=>dock\.append\(previous\)/);
+ assert.match(source,/rp-main-panel-host>\.rp-dock-panel/);
+ assert.match(source,/rp-main-panel-title/);
+});
+test('Both viewports display the live scene and camera presets move the 2D scene plane in perspective',()=>{
+ assert.match(source,/rp-side-scene/);
+ assert.match(source,/rp-side-grid/);
+ assert.match(source,/attachSceneObserver/);
+ assert.match(source,/\.stage\.rp-camera-side\{transform:perspective/);
+ assert.match(source,/\.stage\.rp-camera-top\{transform:perspective/);
+ assert.match(source,/rp-main-camera-side \.rp-viewport-main \.rp-frame/);
+ assert.match(source,/rp-mode-3d \.rp-viewport-main \.rp-frame/);
+});
+test('Canvas exposes professional mouse navigation and keyboard shortcuts for select, pan, zoom and fit',()=>{
+ assert.match(standalone,/Left click<\/b> Select artwork/);
+ assert.match(standalone,/Middle drag<\/b> Pan/);
+ assert.match(standalone,/Scroll<\/b> Zoom/);
+ assert.match(standalone,/Space \+ drag<\/b> Pan/);
+ assert.match(standalone,/data-select-toggle|id="select-toggle"/);
+ assert.match(standalone,/if\(key==='v'\)\{setPanMode\(false\)/);
+ assert.match(standalone,/else if\(key==='h'\)\{setPanMode\(true\)/);
+ assert.match(standalone,/else if\(key==='f'\)/);
+ assert.match(standalone,/e.button!==1/);
+ assert.match(standalone,/stageEl\.addEventListener\('wheel'/);
+ assert.match(standalone,/Selected: Character artwork/);
+});
