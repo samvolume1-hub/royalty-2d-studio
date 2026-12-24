@@ -144,7 +144,7 @@ test('Film and Game workspaces support portable, validated project backups', () 
   assert.match(workspaces, /Import workspace backup/);
   assert.match(workspaces, /Interactive level map/);
   assert.match(workspaces, /data-map-cell/);
-  for (const tile of ['grass', 'water', 'road', 'building', 'tree', 'mountain']) assert.ok(workspaces.includes(`data-brush=\"${tile}\"`), `missing map brush: ${tile}`);
+  for (const tile of ['grass', 'water', 'road', 'building', 'tree', 'mountain', 'treasure', 'npc', 'portal']) assert.ok(workspaces.includes(`data-brush=\"${tile}\"`), `missing map brush: ${tile}`);
   for (const id of ['scene-location', 'scene-characters', 'scene-background', 'scene-props', 'scene-camera', 'scene-dialogue', 'scene-audio']) assert.ok(workspaces.includes(`id=\"${id}\"`), `missing scene production field: ${id}`);
   assert.match(workspaces, /file\.size>1_000_000/);
   assert.match(workspaces, /await file\.text\(\)/);
@@ -157,7 +157,7 @@ test('Film and Game workspaces support portable, validated project backups', () 
 
 test('workspace backup codec round-trips Film and Game projects safely', () => {
   const original = {
-    films: [{ id: 'film-1', name: 'The Journey', scenes: [{ id: 'scene-1', name: 'Opening', location: 'Chipata', characters: 'Explorer, guide', background: 'Mountain village', props: 'Map, lantern', camera: 'Wide establishing shot', dialogue: 'We begin here.', audio: 'Orchestral theme', notes: 'A new world' }] }],
+    films: [{ id: 'film-1', name: 'The Journey', scenes: [{ id: 'scene-1', name: 'Opening', location: 'Chipata', characters: 'Explorer, guide', background: 'Mountain village', props: 'Map, lantern', camera: 'Wide establishing shot', dialogue: 'We begin here.', audio: 'Orchestral theme', notes: 'A new world', duration: 4 }] }],
     worlds: [{ id: 'world-1', name: 'Discovery World', levels: [{ id: 'level-1', name: 'The Valley', type: 'Exploration', map: ['grass', 'water', ...Array(94).fill('grass')] }] }],
     selectedFilm: 'film-1',
     selectedWorld: 'world-1',
@@ -232,8 +232,8 @@ test('game tilemap backup sanitizes unknown tile types and missing selections', 
 
 
 test('production entry mounts the full Forge and separate Film and Game workspaces', () => {
-  assert.match(workspaces, /Film Animation Workspace/);
-  assert.match(workspaces, /Game Development Workspace/);
+  assert.match(workspaces, /FILM ANIMATION WORKSPACE/);
+  assert.match(workspaces, /GAME DEVELOPMENT WORKSPACE/);
   assert.match(workspaces, /film-preview/);
   assert.match(workspaces, /playtest-map/);
   assert.match(workspaces, /MediaRecorder/);
