@@ -211,12 +211,14 @@ test('workspace-wide correction reclaims shell spacing and gives the vertical do
  assert.match(source,/grid-template-columns:minmax\(0,1fr\) 72px!important/);
  assert.match(source,/min-height:34px!important;padding:5px 4px!important/);
 });
-test('native horizontal editor tabs are hidden and facial expressions are moved into the Assets library',()=>{
+test('native horizontal editor tabs are hidden and all pose libraries are moved into Assets',()=>{
  assert.match(source,/tabs\.style\.setProperty\('display','none','important'\)/);
  assert.match(source,/editor\.querySelector\('\[data-inner-panel="sheet"\]'\)/);
- assert.match(source,/assets\.prepend\(expression\)/);
- assert.match(source,/rp-expression-library-section/);
- assert.match(source,/grid-template-columns:repeat\(auto-fill,minmax\(58px,1fr\)\)!important/);
+ assert.match(source,/facial expressions\|mouth shapes\|hand poses/);
+ assert.match(source,/assets\.append\(section\)/);
+ assert.match(source,/rp-character-library-section/);
+ assert.match(source,/createElementNS\('http:\/\/www\.w3\.org\/2000\/svg','svg'\)/);
+ assert.match(source,/grid-template-columns:repeat\(auto-fill,minmax\(54px,1fr\)\)!important/);
 });
 test('all editor panels and cards share compact spacing rules rather than front-page-only styling',()=>{
  assert.match(source,/\.royalty-inner-panels \.card\{padding:9px!important;margin:0 0 7px!important/);
