@@ -100,5 +100,14 @@ test('camera control switches the main viewport into a visible 3D orientation wi
  assert.match(source,/rp-orientation-cube/);
  for(const axis of ['X','Y','Z \/ DEPTH'])assert.ok(source.includes(axis),'axis label missing: '+axis);
  assert.match(source,/production\.classList\.toggle\('rp-mode-3d',is3d\)/);
- assert.match(source,/perspective\(900px\) rotateX\(18deg\) rotateY\(-24deg\)/);
+ assert.match(source,/production\.classList\.toggle\('rp-mode-2d',!is3d\)/);
+ assert.match(source,/svg\.style\.transform='none'/);
+ assert.match(source,/data-camera-view="front"/);
+ assert.match(source,/data-camera-view="side"/);
+ assert.match(source,/data-camera-view="top"/);
+ assert.match(source,/perspective\(680px\) rotateX\(64deg\)/);
+ assert.match(source,/rp-mode-2d \.rp-3d-floor\{[^}]*transform:none/);
+ assert.match(source,/rp-mode-3d \.rp-3d-axis\.x/);
+ assert.match(source,/rp-mode-3d \.rp-3d-axis\.y/);
+ assert.match(source,/rp-mode-3d \.rp-3d-axis\.z/);
 });
