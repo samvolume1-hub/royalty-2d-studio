@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createWorkspaceBackup, parseWorkspaceBackup } from '../src/lib/workspace-backups.js';
+import { upsertSharedCharacterAsset, sharedCharacterById } from '../src/lib/shared-assets.js';
 
 const js = readFileSync(new URL('../standalone.html', import.meta.url), 'utf8');
 const staged = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
@@ -238,4 +239,26 @@ test('production entry mounts the full Forge and separate Film and Game workspac
   assert.match(workspaces, /playtest-map/);
   assert.match(workspaces, /MediaRecorder/);
   assert.match(workspaces, /id="playtest-start"/);
+});
+
+
+test('shared character assets sync from Forge into both production workspaces', () => {
+  const asset = { id: 'character-bobo', name: 'Bobo', prompt: 'Purple dragon', style: 'cute', view: 'front', svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' };
+  const library = upsertSharedCharacterAsset([], asset);
+  assert.equal(library.length, 1);
+  assert.equal(sharedCharacterById(library, 'character-bobo').name, 'Bobo');
+  assert.equal(upsertSharedCharacterAsset(library, { ...asset, name: 'Bobo Updated' }).length, 1);
+  assert.equal(upsertSharedCharacterAsset(library, { ...asset, svg: '<script>bad</script>' }).length, 1);
+  assert.match(workspaces, /ROYALTY_CHARACTER_ASSET_UPSERT/);
+  assert.match(workspaces, /Add to selected film/);
+  assert.match(workspaces, /Set as game character/);
+  assert.match(js, /publishSharedCharacterAsset/);
+});
+
+test('workspace backups retain shared character artwork and scene assignments', () => {
+  const original = { films: [{ id: 'f', name: 'Film', scenes: [{ id: 's', name: 'Scene', characterIds: ['character-bobo'] }] }], characters: [{ id: 'character-bobo', name: 'Bobo', svg: '<svg></svg>' }], worlds: [{ id: 'w', name: 'World', characterId: 'character-bobo', levels: [] }], selectedFilm: 'f', selectedWorld: 'w', selectedLevel: null };
+  const restored = parseWorkspaceBackup(JSON.parse(JSON.stringify(createWorkspaceBackup(original))));
+  assert.equal(restored.characters[0].name, 'Bobo');
+  assert.deepEqual(restored.films[0].scenes[0].characterIds, ['character-bobo']);
+  assert.equal(restored.worlds[0].characterId, 'character-bobo');
 });
