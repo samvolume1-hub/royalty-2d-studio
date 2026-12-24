@@ -168,7 +168,7 @@ assetPanel.querySelector('#rp-asset-form').addEventListener('submit',async event
  event.preventDefault();const file=assetPanel.querySelector('#rp-asset-file').files?.[0],name=assetPanel.querySelector('#rp-asset-name').value.trim(),category=assetPanel.querySelector('#rp-asset-category').value,tested=assetPanel.querySelector('#rp-asset-tested').checked,version=assetPanel.querySelector('#rp-asset-version').value.trim(),provenance=assetPanel.querySelector('#rp-asset-provenance').value.trim(),license=assetPanel.querySelector('#rp-asset-license').value.trim();
  if(!file||!name)return;
  if(file.size>2_000_000){assetStatus.textContent='Choose an SVG, PNG or audio file smaller than 2 MB.';return;}
- const isSvg=file.type==='image/svg+xml'||file.name.toLowerCase().endsWith('.svg'),isPng=file.type==='image/png'||file.name.toLowerCase().endsWith('.png'),isAudio=file.type.startsWith('audio/')||/\\.(mp3|wav|ogg)$/i.test(file.name);
+ const isSvg=file.type==='image/svg+xml'||file.name.toLowerCase().endsWith('.svg'),isPng=file.type==='image/png'||file.name.toLowerCase().endsWith('.png'),isAudio=file.type.startsWith('audio/')||/\.(mp3|wav|ogg)$/i.test(file.name);
  if(!isSvg&&!isPng&&!isAudio){assetStatus.textContent='Supported formats: SVG, PNG, MP3, WAV and OGG.';return;}
  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
  if(isSvg){const source=await file.text();if(!/^\s*<svg[\s>]/i.test(source)||!/<\/svg>\s*$/i.test(source)||/<script|foreignObject|on\w+\s*=|javascript:/i.test(source)){assetStatus.textContent='SVG rejected: it must be a valid, script-free SVG document.';return;}}
