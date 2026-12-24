@@ -463,9 +463,6 @@ refreshProjects();
 $('#undo').addEventListener('click',undo); $('#redo').addEventListener('click',redo);
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo()}});
 const paletteHost=$('#palette-options'); palettes.forEach((colors,index)=>{const b=document.createElement('button');b.type='button';b.className='palette-swatch';b.title=`Palette ${index+1}`;b.setAttribute('aria-label',`Select palette ${index+1}`);b.innerHTML=colors.map(c=>`<i style="background:${c}"></i>`).join('');b.addEventListener('click',()=>{remember();palette=[...colors];draw();notice(`Colour palette ${index+1} applied.`)});paletteHost.append(b)});
-$('#zoom-in').addEventListener('click',()=>{state.zoom=Math.min(4,+(state.zoom*1.2).toFixed(2));updateCanvasViewport()});
-$('#zoom-out').addEventListener('click',()=>{state.zoom=Math.max(.25,+(state.zoom/1.2).toFixed(2));updateCanvasViewport()});
-$('#zoom-fit').addEventListener('click',()=>{state.zoom=1;state.panX=0;state.panY=0;updateCanvasViewport()});
 let panEnabled=false,panDrag=null,spaceHeld=false,selectionEnabled=true;
 const stageEl=$('.stage');
 function updateCanvasViewport(){
@@ -514,6 +511,7 @@ document.addEventListener('keydown',e=>{
  else if(key==='escape'){$('#canvas').classList.remove('object-selected');$('#selection-status').textContent='No object selected';}
 });
 document.addEventListener('keyup',e=>{if(e.code==='Space'){spaceHeld=false;if(!panEnabled)stageEl.classList.remove('pan-mode')}});
+setPanMode(false);
 updateCanvasViewport();
 refreshProjects();
 
