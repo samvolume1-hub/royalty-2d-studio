@@ -232,5 +232,5 @@ test('character editor opens blank without the Bobo starter asset or emoji UI gl
  assert.match(standalone,/prompt: '', name: ''/);
  assert.match(standalone,/No character loaded/);
  assert.doesNotMatch(standalone,/Bobo/);
- assert.doesNotMatch(standalone,/[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}]/u);
+ assert.doesNotMatch(standalone,/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 });
