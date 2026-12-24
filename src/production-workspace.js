@@ -356,7 +356,6 @@ function installEditor(){
  if(doc.documentElement.dataset.royaltyUnified==='yes')return true;
  const appShell=doc.querySelector('.app-shell'),workspace=doc.querySelector('.workspace'),canvasCard=doc.querySelector('.canvas-card');
  if(!appShell||!workspace||!canvasCard)return false;
- doc.documentElement.dataset.royaltyUnified='yes';
  const dock=doc.createElement('section');dock.className='royalty-inner-dock';dock.innerHTML='<div class="royalty-inner-tabs"><button data-inner="tools">Tools</button><button data-inner="brief">Character</button><button data-inner="ai">AI Forge</button><button data-inner="rig">Rig</button><button data-inner="motion">Motion</button><button data-inner="sheet">Assets</button></div><div class="royalty-inner-panels"><div data-inner-panel="tools"></div><div data-inner-panel="brief" hidden></div><div data-inner-panel="ai" hidden></div><div data-inner-panel="rig" hidden></div><div data-inner-panel="motion" hidden></div><div data-inner-panel="sheet" hidden></div></div>';
  const innerStyle=doc.createElement('style');innerStyle.textContent=`
  html,body,#app{background:#777d80!important;color:#e7e9e9!important;max-width:none!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important}
@@ -405,6 +404,7 @@ function installEditor(){
  const canvas=doc.querySelector('#canvas');
  if(canvas){canvas.replaceChildren();canvas.setAttribute('aria-label','Empty production canvas');const rig=doc.querySelector('#rig-overlay');if(rig)rig.replaceChildren();const ref=doc.querySelector('#imported-png-reference');if(ref){ref.removeAttribute('src');ref.hidden=true;}const deform=doc.querySelector('#rig-deform-preview');if(deform)deform.hidden=true;canvasObserver=new MutationObserver(()=>{if(!syncing)scheduleSideSync();});canvasObserver.observe(canvas,{childList:true,subtree:true,attributes:true});}
  const sceneStage=createSceneStage(doc,{stage:doc.querySelector('.stage'),storageKey:'royalty-2d-scene-stage-v1'});doc.defaultView.royaltySceneStage=sceneStage;
+ doc.documentElement.dataset.royaltyUnified='yes';
  const initialScene=sceneStage.getState();production.classList.toggle('rp-mode-3d',initialScene.mode==='3d');production.classList.toggle('rp-mode-2d',initialScene.mode!=='3d');production.querySelectorAll('[data-mode]').forEach(control=>{const active=control.dataset.mode===initialScene.mode;control.classList.toggle('active',active);control.setAttribute('aria-pressed',String(active));});
  doc.addEventListener('click',e=>{if(e.target.closest('button,input,select,textarea'))scheduleSideSync();},true);
  doc.addEventListener('change',scheduleSideSync,true);
