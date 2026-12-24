@@ -21,12 +21,6 @@ style.textContent+=`
 /* Compact workspace navigation and stronger library hierarchy. */
 .royalty-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 12px;padding:5px;border:1px solid #393342;border-radius:10px;background:#191620}
 .royalty-nav button{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:7px 10px!important;border-radius:7px!important;font-size:11px!important;font-weight:850!important;letter-spacing:.1px;white-space:nowrap}
-.royalty-nav button:before{font-size:13px;line-height:1}
-.royalty-nav button[data-view="home"]:before{content:'⌂'}
-.royalty-nav button[data-view="film"]:before{content:'🎬'}
-.royalty-nav button[data-view="game"]:before{content:'🎮'}
-.royalty-nav button[data-view="animation"]:before{content:'🎞'}
-.royalty-nav button[data-view="forge"]:before{content:'✦'}
 .royalty-nav button[aria-current=page]{font-weight:900!important;box-shadow:inset 0 0 0 1px #b48bdf55}
 .royalty-card h2,.royalty-card h3{font-weight:850;letter-spacing:.05px}
 .royalty-card label{font-weight:650;color:#e8e1ef}
