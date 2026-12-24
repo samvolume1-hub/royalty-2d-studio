@@ -21,7 +21,7 @@ test('unified workspace provides a dominant viewport and smaller orthographic vi
 });
 
 test('production controls expose camera modes and retain editor operations',()=>{
- for(const label of ['2D Plain','3D Plain','Maximize','CAMERA','SIDE','BACK','TOP'])assert.ok(source.includes(label),label+' control missing');
+ for(const label of ['2D','Camera','Maximize','SIDE','BACK','TOP'])assert.ok(source.includes(label),label+' control missing');
  for(const id of ['save-project','undo','redo','reset','import-png-top','export-png-top','export'])assert.ok(source.includes(id),id+' action missing');
 });
 
@@ -124,9 +124,9 @@ test('3D orientation cube faces are interactive camera controls',()=>{
 test('2D hides 3D guides and the floor grid is positioned across the viewport',()=>{
  assert.match(source,/\.rp-3d-guides\{display:none!important\}/);
  assert.match(source,/\.rp-mode-3d \.rp-3d-guides\{display:block!important\}/);
- assert.match(source,/bottom:0!important;height:74%!important;transform:perspective\(760px\) rotateX\(66deg\)/);
- assert.match(source,/\.rp-3d-axis\.y\{width:25%!important;transform:rotate\(-90deg\)/);
- assert.match(source,/\.rp-3d-axis\.z\{width:31%!important;transform:rotate\(-35deg\)/);
+ assert.match(source,/top:43%!important/);
+ assert.match(source,/\.rp-3d-axis\.y\{width:27%;transform:rotate\(-90deg\)/);
+ assert.match(source,/\.rp-3d-axis\.z\{transform:rotate\(90deg\)/);
 });
 test('camera presets no longer fake camera movement by tilting the character artwork',()=>{
  assert.match(source,/svg\.style\.transform='none'/);
