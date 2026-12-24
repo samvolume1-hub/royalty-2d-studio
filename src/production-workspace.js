@@ -190,7 +190,7 @@ production.innerHTML=`
   
   <button class="rp-button" data-window-toggle="main" aria-pressed="false">Hide Main</button><button class="rp-button" data-window-toggle="side" aria-pressed="false">Hide Side</button>
  </div>
- <section class="rp-viewport rp-viewport-main"><div class="rp-main-host"></div><div class="rp-3d-guides" role="group" aria-label="3D viewport orientation controls"><div class="rp-3d-floor"></div><span class="rp-3d-axis x"></span><span class="rp-3d-axis y"></span><span class="rp-3d-axis z"></span><span class="rp-3d-axis-label x">X</span><span class="rp-3d-axis-label y">Y</span><span class="rp-3d-axis-label z">Z / DEPTH</span></div></section>
+ <section class="rp-viewport rp-viewport-main"><div class="rp-main-host"></div><div class="rp-focus-host" hidden></div><div class="rp-input-hints" aria-label="Viewport mouse and keyboard controls"><strong>VIEWPORT</strong><span><kbd>Wheel</kbd> Zoom</span><span><kbd>MMB drag</kbd> Pan</span><span><kbd>Click</kbd> Select</span><span><kbd>V</kbd> Select tool</span><span><kbd>Space</kbd> + drag Pan</span><span><kbd>0</kbd> Fit</span></div><div class="rp-3d-guides" role="group" aria-label="3D viewport orientation controls"><div class="rp-3d-floor"></div><span class="rp-3d-axis x"></span><span class="rp-3d-axis y"></span><span class="rp-3d-axis z"></span><span class="rp-3d-axis-label x">X</span><span class="rp-3d-axis-label y">Y</span><span class="rp-3d-axis-label z">Z / DEPTH</span></div></section>
  <div class="rp-divider" role="separator" aria-orientation="vertical" aria-label="Resize main and secondary viewports" tabindex="0"></div>
  <section class="rp-viewport rp-viewport-side">
   <div class="rp-side-controls"><div class="rp-side-view-buttons"><button class="rp-button active" data-side-view="side" aria-pressed="true">SIDE</button><button class="rp-button" data-side-view="back" aria-pressed="false">BACK</button><button class="rp-button" data-side-view="top" aria-pressed="false">TOP</button></div><div class="rp-orientation-cube rp-cube-side" role="group" aria-label="Viewport orientation cube"><div class="rp-cube-3d"><button class="rp-cube-face front" type="button" data-camera-view="front" aria-label="Select front view">FRONT</button><button class="rp-cube-face side" type="button" data-camera-view="side" aria-label="Select side view">SIDE</button><button class="rp-cube-face back" type="button" data-camera-view="back" aria-label="Select back view">BACK</button><button class="rp-cube-face left" type="button" data-camera-view="left" aria-label="Select left view">LEFT</button><button class="rp-cube-face top" type="button" data-camera-view="top" aria-label="Select top view">TOP</button><button class="rp-cube-face bottom" type="button" data-camera-view="bottom" aria-label="Select bottom view">BOTTOM</button></div></div><button class="rp-button" data-window-toggle="side" aria-pressed="false" title="Close secondary viewport">Hide</button></div>
@@ -275,9 +275,19 @@ assetPanel.querySelector('#rp-asset-form').addEventListener('submit',async event
 });
 renderAssets();
 
+let mainFocus=false;
+const focusHost=production.querySelector('.rp-focus-host');
+const dockPanelHome=new Map();
+production.querySelectorAll('[data-dock-panel]').forEach(panel=>{const anchor=document.createComment('dock-panel-home-'+panel.dataset.dockPanel);panel.parentNode.insertBefore(anchor,panel);dockPanelHome.set(panel,{parent:panel.parentNode,anchor});});
+function restoreDockPanel(panel){const home=dockPanelHome.get(panel);if(home?.anchor?.parentNode)home.anchor.parentNode.insertBefore(panel,home.anchor.nextSibling);}
+function syncDockFocus(){
+ const selected=production.querySelector('[data-dock].active')?.dataset.dock||'animation';
+ production.querySelectorAll('[data-dock-panel]').forEach(panel=>{if(panel.parentNode===focusHost)restoreDockPanel(panel);if(mainFocus&&panel.dataset.dockPanel===selected){focusHost.append(panel);panel.hidden=false;}else panel.hidden=true;});
+ focusHost.hidden=!mainFocus;
+}
 function activateDock(name){
  production.querySelectorAll('[data-dock]').forEach(button=>{const active=button.dataset.dock===name;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
- production.querySelectorAll('[data-dock-panel]').forEach(panel=>panel.hidden=panel.dataset.dockPanel!==name);
+ if(mainFocus)syncDockFocus();else production.querySelectorAll('[data-dock-panel]').forEach(panel=>panel.hidden=panel.dataset.dockPanel!==name);
 }
 production.addEventListener('click',event=>{
  const button=event.target.closest('button,[data-camera-view]');if(!button)return;
@@ -303,8 +313,10 @@ production.addEventListener('click',event=>{
   const target=button.dataset.windowToggle,main=production.querySelector('.rp-viewport-main'),side=production.querySelector('.rp-viewport-side');
   const hiding=target==='main'? !production.classList.contains('rp-main-hidden') : !production.classList.contains('rp-side-hidden');
   if(target==='main'){
+   mainFocus=hiding;
    production.classList.toggle('rp-main-hidden',hiding);
    if(hiding&&production.classList.contains('rp-side-hidden'))production.classList.remove('rp-side-hidden');
+   syncDockFocus();
   }else{
    production.classList.toggle('rp-side-hidden',hiding);
    if(hiding&&production.classList.contains('rp-main-hidden'))production.classList.remove('rp-main-hidden');
@@ -630,4 +642,27 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
  };
  frame.addEventListener('load',applyEditorFix);
  applyEditorFix();
+})();
+
+/* Main-screen panel takeover, plus visible viewport input guidance. */
+(()=>{
+ const root=document.querySelector('.royalty-production');if(!root)return;
+ const style=document.createElement('style');
+ style.textContent=`
+ .royalty-production .rp-viewport-main{position:relative!important;display:flex!important;flex-direction:column!important;min-width:0!important;min-height:0!important}
+ .royalty-production.rp-main-hidden .rp-viewport-main{display:flex!important;grid-column:1!important;grid-row:2!important}
+ .royalty-production.rp-main-hidden .rp-divider{display:block!important}
+ .royalty-production.rp-main-hidden .rp-viewport-side{grid-column:3!important;grid-row:2!important}
+ .royalty-production.rp-main-hidden .rp-main-host,.royalty-production.rp-main-hidden .rp-3d-guides,.royalty-production.rp-main-hidden .rp-main-cube{display:none!important}
+ .royalty-production.rp-main-hidden .rp-dock{display:none!important}
+ .rp-focus-host{display:flex;flex:1 1 auto;min-width:0;min-height:0;width:100%;height:100%;overflow:auto;background:#202629;color:#e6e8e8}
+ .rp-focus-host[hidden]{display:none!important}
+ .rp-focus-host>.rp-dock-panel{display:block!important;flex:1 1 auto;width:100%;height:100%!important;max-height:none!important;min-height:0!important;overflow:auto!important;padding:14px!important;box-sizing:border-box}
+ .rp-focus-host>.rp-dock-panel[hidden]{display:block!important}
+ .rp-input-hints{position:absolute;z-index:12;left:10px;bottom:9px;display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px;max-width:min(90%,720px);padding:6px 9px;border:1px solid #4c5558;border-radius:6px;background:#171c1fdc;color:#d8dddd;font:500 10px/1.25 Inter,system-ui,sans-serif;pointer-events:none}
+ .rp-input-hints strong{color:#d8bd83;letter-spacing:.8px;font-size:9px}.rp-input-hints span{white-space:nowrap}
+ .rp-input-hints kbd{display:inline-block;padding:2px 4px;border:1px solid #697477;border-radius:3px;background:#2b3336;color:#f0f1ed;font:600 9px/1.2 Inter,system-ui,sans-serif}
+ .rp-main-hidden .rp-input-hints{display:none!important}
+ @media(max-width:680px){.rp-input-hints{left:5px;right:5px;bottom:5px;max-width:none;gap:4px 7px;padding:5px 7px;font-size:9px}.rp-input-hints span{white-space:normal}}
+ `;document.head.append(style);
 })();
