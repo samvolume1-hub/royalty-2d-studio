@@ -4,9 +4,7 @@ const root=document.querySelector('#app');
 const shell=root?.querySelector('.royalty-shell');
 if(shell){
   const nav=shell.querySelector('.royalty-nav');
-  const button=document.createElement('button');
-  button.type='button';button.dataset.view='animation';button.textContent='🎞 Motion';button.setAttribute('aria-label','Animation Engine');button.title='Animation Engine';
-  nav?.append(button);
+  if(!nav?.querySelector('[data-view="animation"]')){const button=document.createElement('button');button.type='button';button.dataset.view='animation';button.textContent='🎞 Motion';button.setAttribute('aria-label','Animation Engine');button.title='Animation Engine';nav?.append(button);}
   const pane=document.createElement('section');
   pane.className='royalty-pane';pane.dataset.pane='animation';
   pane.innerHTML=`
