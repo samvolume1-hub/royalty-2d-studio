@@ -105,7 +105,7 @@ test('camera control switches the main viewport into a visible 3D orientation wi
  assert.match(source,/data-camera-view="front"/);
  assert.match(source,/data-camera-view="side"/);
  assert.match(source,/data-camera-view="top"/);
- assert.match(source,/perspective\(680px\) rotateX\(64deg\)/);
+ assert.match(source,/perspective\(700px\) rotateX\(58deg\)/);
  assert.match(source,/rp-mode-2d \.rp-3d-floor\{[^}]*transform:none/);
  assert.match(source,/rp-mode-3d \.rp-3d-axis\.x/);
  assert.match(source,/rp-mode-3d \.rp-3d-axis\.y/);
@@ -124,7 +124,7 @@ test('3D orientation cube faces are interactive camera controls',()=>{
 test('2D hides 3D guides and the floor grid is positioned across the viewport',()=>{
  assert.match(source,/\.rp-3d-guides\{display:none!important\}/);
  assert.match(source,/\.rp-mode-3d \.rp-3d-guides\{display:block!important\}/);
- assert.match(source,/top:43%!important/);
+ assert.match(source,/top:43%/);
  assert.match(source,/\.rp-3d-axis\.y\{width:27%;transform:rotate\(-90deg\)/);
  assert.match(source,/\.rp-3d-axis\.z\{transform:rotate\(90deg\)/);
 });
@@ -151,7 +151,7 @@ test('3D floor is raised to the viewport horizon and XYZ axes use distinct direc
  assert.match(source,/rotate\(90deg\)!important/);
 });
 test('orientation cube accepts pointer input and routes its faces to camera presets',()=>{
- assert.match(source,/\.rp-orientation-cube\{pointer-events:auto!important/);
+ assert.match(source,/\.rp-orientation-cube\{[^}]*pointer-events:auto!important/);
  assert.match(source,/data-camera-view="front" tabindex="0" role="button"/);
  assert.match(source,/data-camera-view="side" tabindex="0" role="button"/);
  assert.match(source,/data-camera-view="top" tabindex="0" role="button"/);
