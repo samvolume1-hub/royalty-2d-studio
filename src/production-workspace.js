@@ -186,6 +186,24 @@ html,body{height:100%;overflow:hidden!important}
 .rp-camera-control svg{stroke:#e1c78f}
 .rp-mode-3d .rp-camera-control{background:#c3a467!important;color:#171717!important;border-color:#d6bd8e!important}
 .rp-mode-2d .rp-camera-control{background:#2a3033!important;color:#dce0df!important}
+
+/* Viewport cleanup: keep the 2D and 3D states distinct and place the XZ floor in the usable stage. */
+.rp-3d-guides{display:none!important}
+.rp-mode-3d .rp-3d-guides{display:block!important}
+.rp-3d-floor{left:7%!important;right:7%!important;bottom:0!important;height:74%!important;transform:perspective(760px) rotateX(66deg)!important;transform-origin:bottom center!important;background-size:40px 40px!important}
+.rp-3d-axis{left:50%!important;top:73%!important}
+.rp-3d-axis.x{width:38%!important;transform:rotate(0deg)!important}
+.rp-3d-axis.y{width:25%!important;transform:rotate(-90deg)!important;background:#83bd78!important}
+.rp-3d-axis.z{width:31%!important;transform:rotate(-35deg)!important;background:#6e9fe5!important}
+.rp-orientation-cube{pointer-events:auto!important;z-index:8!important;right:14px!important;top:54px!important;cursor:pointer}
+.rp-orientation-cube [data-camera-view]{cursor:pointer;pointer-events:all}
+.rp-mode-2d .rp-3d-guides{display:none!important}
+.rp-mode-3d .stage{background-image:none!important;background-color:#777d80!important}
+.rp-camera-side .rp-3d-floor{transform:perspective(760px) rotateX(66deg) rotateZ(90deg)!important}
+.rp-camera-top .rp-3d-floor{height:82%!important;transform:none!important;bottom:0!important;background-size:32px 32px!important}
+.rp-camera-side .rp-3d-axis.z{transform:rotate(55deg)!important}
+.rp-camera-top .rp-3d-axis.z{transform:rotate(90deg)!important}
+
 `;
 document.head.append(style);
 
@@ -206,7 +224,7 @@ production.innerHTML=`
   <button class="rp-button" data-mode="3d" aria-pressed="false" title="2.5D camera preview of the current vector artwork; native 3D mesh editing is a separate engine milestone">3D Plain</button>
   <button class="rp-button" data-window-toggle="main" aria-pressed="false">Hide Main</button><button class="rp-button" data-window-toggle="side" aria-pressed="false">Hide Side</button>
  </div>
- <section class="rp-viewport rp-viewport-main"><span class="rp-viewport-label">MAIN VIEWPORT · CAMERA · GRID</span><div class="rp-window-tools"><button class="rp-button" data-window-toggle="main" aria-pressed="false" title="Close main viewport">Hide</button><button class="rp-button" data-expand="main" title="Maximize main viewport">Maximize</button></div><div class="rp-main-host"></div><div class="rp-3d-guides" aria-hidden="true"><div class="rp-3d-floor"></div><span class="rp-3d-axis x"></span><span class="rp-3d-axis y"></span><span class="rp-3d-axis z"></span><span class="rp-3d-axis-label x">X</span><span class="rp-3d-axis-label y">Y</span><span class="rp-3d-axis-label z">Z / DEPTH</span><div class="rp-orientation-cube" aria-label="3D orientation cube"><svg viewBox="0 0 100 100"><polygon class="face top" points="50,8 86,28 50,48 14,28"/><polygon class="face front" points="14,28 50,48 50,88 14,68"/><polygon class="face side" points="50,48 86,28 86,68 50,88"/><text x="50" y="29">Y</text><text x="31" y="59">X</text><text x="68" y="59">Z</text><path d="M50 8V48M14 28L50 48L86 28M50 48V88" fill="none" stroke="#f2e7cb" stroke-width="1.5"/></svg></div><div class="rp-camera-views" aria-label="Camera view presets"><button class="rp-button" data-camera-view="front" title="Front view">F</button><button class="rp-button" data-camera-view="side" title="Side view">S</button><button class="rp-button" data-camera-view="top" title="Top view">T</button></div></div></section>
+ <section class="rp-viewport rp-viewport-main"><span class="rp-viewport-label">MAIN VIEWPORT · CAMERA · GRID</span><div class="rp-window-tools"><button class="rp-button" data-window-toggle="main" aria-pressed="false" title="Close main viewport">Hide</button><button class="rp-button" data-expand="main" title="Maximize main viewport">Maximize</button></div><div class="rp-main-host"></div><div class="rp-3d-guides" aria-hidden="true"><div class="rp-3d-floor"></div><span class="rp-3d-axis x"></span><span class="rp-3d-axis y"></span><span class="rp-3d-axis z"></span><span class="rp-3d-axis-label x">X</span><span class="rp-3d-axis-label y">Y</span><span class="rp-3d-axis-label z">Z / DEPTH</span><div class="rp-orientation-cube" aria-label="3D orientation cube"><svg viewBox="0 0 100 100"><polygon class="face top" data-camera-view="top" role="button" tabindex="0" aria-label="Top camera view" points="50,8 86,28 50,48 14,28"/><polygon class="face front" data-camera-view="front" role="button" tabindex="0" aria-label="Front camera view" points="14,28 50,48 50,88 14,68"/><polygon class="face side" data-camera-view="side" role="button" tabindex="0" aria-label="Side camera view" points="50,48 86,28 86,68 50,88"/><text x="50" y="29">Y</text><text x="31" y="59">X</text><text x="68" y="59">Z</text><path d="M50 8V48M14 28L50 48L86 28M50 48V88" fill="none" stroke="#f2e7cb" stroke-width="1.5"/></svg></div><div class="rp-camera-views" aria-label="Camera view presets"><button class="rp-button" data-camera-view="front" title="Front view">F</button><button class="rp-button" data-camera-view="side" title="Side view">S</button><button class="rp-button" data-camera-view="top" title="Top view">T</button></div></div></section>
  <div class="rp-divider" role="separator" aria-orientation="vertical" aria-label="Resize main and secondary viewports" tabindex="0"></div>
  <section class="rp-viewport rp-viewport-side">
   <div class="rp-side-controls"><span>ORTHOGRAPHIC VIEW</span><div><button class="rp-button active" data-side-view="side" aria-pressed="true">SIDE</button><button class="rp-button" data-side-view="back" aria-pressed="false">BACK</button><button class="rp-button" data-side-view="top" aria-pressed="false">TOP</button></div><button class="rp-button" data-window-toggle="side" aria-pressed="false" title="Close secondary viewport">Hide</button></div>
@@ -296,7 +314,7 @@ function activateDock(name){
  production.querySelectorAll('[data-dock-panel]').forEach(panel=>panel.hidden=panel.dataset.dockPanel!==name);
 }
 production.addEventListener('click',event=>{
- const button=event.target.closest('button');if(!button)return;
+ const button=event.target.closest('button,[data-camera-view]');if(!button)return;
  if(button.dataset.dock){activateDock(button.dataset.dock);production.querySelector('.rp-dock').classList.remove('rp-collapsed');production.querySelector('[data-dock-collapse]').textContent='Dock −';production.querySelector('[data-dock-collapse]').setAttribute('aria-expanded','true');}
  if(button.hasAttribute('data-dock-collapse')){const dock=production.querySelector('.rp-dock'),collapsed=dock.classList.toggle('rp-collapsed');button.textContent=collapsed?'Dock +':'Dock −';button.setAttribute('aria-expanded',String(!collapsed));}
  if(button.dataset.editorAction){const doc=frame.contentDocument;doc?.getElementById(button.dataset.editorAction)?.click();}
@@ -315,7 +333,7 @@ production.addEventListener('click',event=>{
   const view=button.dataset.cameraView;production.dataset.cameraView=view;
   production.classList.remove('rp-camera-front','rp-camera-side','rp-camera-top');production.classList.add('rp-camera-'+view);
   const doc=frame.contentDocument,svg=doc?.querySelector('#canvas');
-  if(svg){const transforms={front:'none',side:'perspective(900px) rotateY(90deg)',top:'perspective(900px) rotateX(90deg)'};svg.style.transform=transforms[view]||'none';svg.style.transformOrigin='center center';}
+  if(svg){svg.style.transform='none';svg.style.transformOrigin='center center';}
   production.querySelectorAll('[data-camera-view]').forEach(control=>{const active=control.dataset.cameraView===view;control.classList.toggle('active',active);control.setAttribute('aria-pressed',String(active));});
  }
  if(button.dataset.windowToggle){
@@ -408,7 +426,7 @@ function installEditor(){
  dock.addEventListener('click',e=>{const b=e.target.closest('[data-inner]');if(b)setInner(b.dataset.inner);});
  setInner('tools');
  const canvas=doc.querySelector('#canvas');
- if(canvas){canvasObserver=new MutationObserver(()=>{if(!syncing)scheduleSideSync();});canvasObserver.observe(canvas,{childList:true,subtree:true,attributes:true});}
+ if(canvas){canvas.replaceChildren();canvas.setAttribute('aria-label','Empty production canvas');canvasObserver=new MutationObserver(()=>{if(!syncing)scheduleSideSync();});canvasObserver.observe(canvas,{childList:true,subtree:true,attributes:true});}
  doc.addEventListener('click',e=>{if(e.target.closest('button,input,select,textarea'))scheduleSideSync();},true);
  doc.addEventListener('change',scheduleSideSync,true);
  doc.addEventListener('input',scheduleSideSync,true);
