@@ -144,10 +144,12 @@ test('viewport starts clean without demo character or imported reference assets'
  assert.match(source,/const rig=doc\.querySelector\('#rig-overlay'\)/);
  assert.match(source,/ref\.removeAttribute\('src'\)/);
 });
-test('3D floor is raised to the viewport horizon and XYZ axes use distinct directions',()=>{
- assert.match(source,/top:43%/);
- assert.match(source,/rotate\(-90deg\)/);
- assert.match(source,/rotate\(90deg\)/);
+test('scene floor is a real X/Z plane with depth markers and camera orientation presets',()=>{
+ assert.match(sceneStageSource,/rotateX\(76deg\)/);
+ assert.match(sceneStageSource,/rp-scene-depth-marks/);
+ assert.match(sceneStageSource,/Z -200/);
+ assert.match(sceneStageSource,/side: \[-9, -90\]/);
+ assert.match(sceneStageSource,/top: \[-78, 0\]/);
 });
 test('orientation cube is placed beside the right-side buttons instead of overlaying the main viewport',()=>{
  assert.match(source,/\.rp-side-controls\{display:flex;align-items:center;justify-content:space-between/);
