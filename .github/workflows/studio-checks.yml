@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/v151-react-foundation-migration
+      - fix/remove-duplicate-animation-entry
   pull_request:
     branches:
       - main
