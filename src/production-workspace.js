@@ -195,6 +195,46 @@ style.textContent+=`
 @media(max-width:680px){.rp-dock-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px!important}.rp-dock-tabs .rp-button{white-space:normal!important;min-height:34px!important}.rp-save-menu-popover{left:auto;right:0}}
 `;
 
+
+/* Precision repairs: preserve dock navigation, hidden-state semantics, and reachable controls. */
+(()=>{
+ const precisionStyle=document.createElement('style');
+ precisionStyle.textContent=`
+  /* A hidden panel must remain hidden even inside the expanded workspace. */
+  .rp-dock-panel[hidden],
+  .rp-focus-host>.rp-dock-panel[hidden],
+  .rp-dock-panel>.royalty-pane[hidden],
+  .rp-focus-host[hidden]{display:none!important}
+  .rp-dock-panel>.royalty-pane{display:revert!important}
+  /* Hide Main expands the selected workspace but keeps its tab rail available. */
+  .royalty-production.rp-main-hidden .rp-dock{display:block!important;grid-column:1/-1!important;grid-row:3!important;min-height:38px!important;max-height:38px!important;overflow:visible!important}
+  .royalty-production.rp-main-hidden .rp-dock-tabs{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;min-height:38px!important;max-height:38px!important}
+  .royalty-production.rp-main-hidden .rp-dock-panel{display:none!important}
+  .royalty-production.rp-main-hidden .rp-viewport-main{display:flex!important;min-width:0!important;min-height:0!important}
+  .rp-focus-host{min-width:0!important;max-width:100%!important;overflow:auto!important}
+  .rp-focus-host>.rp-dock-panel{display:block!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+  /* Keep the top command bar clickable instead of clipping controls at the viewport edge. */
+  .royalty-production-bar{position:relative!important;z-index:30!important;box-sizing:border-box!important;min-width:0!important;max-width:100%!important;max-height:none!important;height:auto!important;overflow:visible!important;display:flex!important;flex-wrap:wrap!important;align-items:center!important}
+  .rp-save-menu{position:relative!important;z-index:80!important;flex:0 0 auto!important;pointer-events:auto!important}
+  .rp-save-menu>[data-save-menu-toggle]{position:relative!important;z-index:81!important;pointer-events:auto!important}
+  .rp-save-menu-popover{z-index:82!important;pointer-events:auto!important}
+  /* Inner editor toolbar wraps inside the canvas; it cannot push beyond the left viewport. */
+  .canvas-tools{box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:6px!important;flex-wrap:wrap!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important}
+  .canvas-tools>div{display:flex!important;align-items:center!important;gap:4px!important;flex-wrap:wrap!important;min-width:0!important;max-width:100%!important}
+  .canvas-card,.workspace,.stage{box-sizing:border-box!important;min-width:0!important;max-width:100%!important}
+  /* Restore readable text on the compact inner workspace switches. */
+  .royalty-inner-tabs{display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:5px!important;min-width:0!important;max-width:100%!important}
+  .royalty-inner-tabs button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;width:auto!important;min-width:58px!important;height:auto!important;min-height:30px!important;padding:6px 10px!important;overflow:visible!important;white-space:nowrap!important;text-indent:0!important;font:700 11px/1.2 Inter,system-ui,sans-serif!important;color:#f0eee7!important;letter-spacing:.1px!important}
+  .royalty-inner-tabs button::before,.royalty-inner-tabs button::after{content:none!important}
+  @media(max-width:680px){
+   .royalty-production-bar{gap:5px!important}
+   .royalty-inner-tabs button{min-width:0!important;padding:6px 8px!important}
+   .canvas-tools{align-items:flex-start!important}
+  }
+ `;
+ document.head.append(precisionStyle);
+})();
+
 const production=document.createElement('section');
 production.className='royalty-production';
 production.innerHTML=`
