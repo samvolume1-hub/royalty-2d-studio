@@ -72,3 +72,12 @@ test('Forge keyframes publish into the shared production animation library', () 
   assert.match(workspaces, /ROYALTY_ANIMATION_CLIP_UPSERT/);
   assert.match(workspaces, /createAnimationClip\(msg\.clip\)/);
 });
+
+test('Forge includes a layered skeletal deformation preview for extracted PNG artwork', () => {
+ const forge=readFileSync(new URL('../standalone.html',import.meta.url),'utf8');
+ assert.match(forge,/id="rig-deform-preview"/);
+ assert.match(forge,/function renderDeformedRig/);
+ assert.match(forge,/rigLayerPivot/);
+ assert.match(forge,/ctx\.rotate\(rotation\)/);
+ assert.match(forge,/toggleDeformedRigPreview/);
+});
