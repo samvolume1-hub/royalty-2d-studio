@@ -36,3 +36,14 @@ test('character pose library supplies reusable pose clips', () => {
   assert.equal(sampleAnimationClip(clip,1).rightArm.rotation,-105);
   assert.throws(()=>createPoseClip('teleport'),/Unknown character pose/);
 });
+
+test('animation clips are shared with film and game production', () => {
+  const source = readFileSync(new URL('../src/workspaces.js', import.meta.url), 'utf8');
+  const codec = readFileSync(new URL('../src/lib/workspace-backups.js', import.meta.url), 'utf8');
+  assert.match(source, /data-view="animation"/);
+  assert.match(source, /motion-assign-film/);
+  assert.match(source, /motion-assign-game/);
+  assert.match(source, /sampleAnimationClip\(motion,time\)/);
+  assert.match(codec, /animations: Array\.isArray\(data\?\.animations\)/);
+  assert.match(codec, /animationClipId/);
+});
