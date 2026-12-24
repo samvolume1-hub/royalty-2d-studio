@@ -139,3 +139,26 @@ test('orientation cube can be operated with keyboard controls',()=>{
  assert.match(source,/\['Enter',' '\]\.includes\(event\.key\)/);
  assert.match(source,/face\.click\(\)/);
 });
+
+test('viewport starts clean without demo character or imported reference assets',()=>{
+ assert.match(source,/canvas\.replaceChildren\(\)/);
+ assert.match(source,/const rig=doc\.querySelector\('#rig-overlay'\)/);
+ assert.match(source,/ref\.removeAttribute\('src'\)/);
+});
+test('3D floor is raised to the viewport horizon and XYZ axes use distinct directions',()=>{
+ assert.match(source,/top:43%!important/);
+ assert.match(source,/rotate\(-90deg\)!important/);
+ assert.match(source,/rotate\(90deg\)!important/);
+});
+test('orientation cube accepts pointer input and routes its faces to camera presets',()=>{
+ assert.match(source,/\.rp-orientation-cube\{pointer-events:auto!important/);
+ assert.match(source,/data-camera-view="front" tabindex="0" role="button"/);
+ assert.match(source,/data-camera-view="side" tabindex="0" role="button"/);
+ assert.match(source,/data-camera-view="top" tabindex="0" role="button"/);
+ assert.match(source,/event\.target\.closest\('button,\[data-camera-view\]'\)/);
+});
+test('camera presets no longer rotate flat SVG artwork and only one 3D toggle remains',()=>{
+ assert.doesNotMatch(source,/perspective\(900px\) rotate[XY]/);
+ assert.doesNotMatch(source,/>3D Plain</);
+ assert.match(source,/<span>Camera<\/span>/);
+});
