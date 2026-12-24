@@ -237,5 +237,5 @@ test('production entry mounts the full Forge and separate Film and Game workspac
   assert.match(workspaces, /film-preview/);
   assert.match(workspaces, /playtest-map/);
   assert.match(workspaces, /MediaRecorder/);
-  assert.match(workspaces, /data-playtest-start/);
+  assert.match(workspaces, /id="playtest-start"/);
 });
