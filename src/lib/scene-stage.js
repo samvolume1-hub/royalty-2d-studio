@@ -127,9 +127,12 @@ export function createSceneStage(doc, options = {}) {
   try {
     const saved = JSON.parse(doc.defaultView.localStorage.getItem(storageKey) || 'null');
     if (saved && saved.version === 1) {
-      const extras = Array.isArray(saved.objects) ? saved.objects.filter(item => item && item.id !== 'primary-artwork' && typeof item.src === 'string').map(normalizeSceneObject) : [];
+      const extras = Array.isArray(saved.objects) ? saved.objects.filter(item => item && item.id !== 'primary-artwork' && typeof item.src === 'string').slice(0, 100).map(normalizeSceneObject) : [];
       const main = normalizeSceneObject((saved.objects || []).find(item => item && item.id === 'primary-artwork') || defaultState.objects[0]);
       state = { ...defaultState, ...saved, camera: { ...defaultState.camera, ...(saved.camera || {}) }, objects: [{ ...main, id: 'primary-artwork', primary: true }, ...extras] };
+      state.camera = { x: clampSceneValue(state.camera.x, -300, 300, 0), y: clampSceneValue(state.camera.y, -220, 220, 0), z: clampSceneValue(state.camera.z, -300, 300, 0), view: ['front', 'side', 'back', 'left', 'top', 'bottom'].includes(state.camera.view) ? state.camera.view : 'front' };
+      state.selectedId = state.objects.some(item => item.id === state.selectedId) ? state.selectedId : 'primary-artwork';
+      state.parallax = Boolean(state.parallax);
     }
   } catch {}
   let drag = null;
@@ -193,6 +196,7 @@ export function createSceneStage(doc, options = {}) {
     persist();
   }
   function addObject(raw) {
+    if (state.objects.length >= 101) return { ok: false, reason: 'This scene has reached its 100 imported-object limit.' };
     const src = raw && typeof raw.src === 'string' ? raw.src : '';
     if (!/^data:image\/(png|jpeg|jpg|webp|svg\+xml);/i.test(src) && !/^https?:\/\//i.test(src)) return { ok: false, reason: 'Choose a PNG, JPG, WebP or SVG image.' };
     let objectId = raw.id || 'scene-' + Date.now() + '-' + (++idCounter);
