@@ -1,0 +1,263 @@
+/* Royalty 2D Studio — unified production workspace.
+   Consolidates the existing creative tools into one viewport-led environment.
+   Existing editor and workspace DOM is moved, not recreated, so its event handlers and project state remain live. */
+const shell=document.querySelector('.royalty-shell');
+if(!shell) throw new Error('Production workspace could not find the studio shell.');
+const forge=shell.querySelector('[data-pane="forge"]');
+const frame=forge?.querySelector('iframe');
+if(!frame) throw new Error('Character editor frame is missing.');
+
+const style=document.createElement('style');
+style.textContent=`
+html,body,#app{margin:0!important;min-height:100%!important;background:#171a1d!important;color:#e6e8e8!important}
+body{overflow-x:hidden!important}
+.royalty-shell{max-width:none!important;width:100%!important;margin:0!important;padding:12px clamp(12px,1.8vw,28px) 24px!important;color:#e6e8e8!important;background:#171a1d!important}
+.royalty-head{display:flex!important;align-items:center!important;min-height:46px;margin:0 0 10px!important;padding:0 2px!important}
+.royalty-brand strong{color:#f2f1eb!important;letter-spacing:1.6px!important}
+.royalty-brand small{color:#9da2a4!important}
+.royalty-mark{width:34px!important;height:34px!important;border-radius:8px!important;background:#b99a59!important;color:#171717!important}
+.royalty-production{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:9px;min-height:calc(100dvh - 105px)}
+.royalty-production-bar{grid-column:1/-1;display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 9px;border:1px solid #383e40;border-radius:8px;background:#202528}
+.royalty-production-bar strong{font-size:11px;letter-spacing:1.3px;color:#e8e8e2}
+.royalty-production-bar .project-name{flex:1;min-width:100px;background:#171c1f;border:1px solid #41494b;border-radius:5px;padding:7px 9px;color:#e6e8e8;font-size:11px}
+.royalty-production button{font:600 10px/1.2 inherit;cursor:pointer}
+.rp-button{border:1px solid #4b5355;background:#2a3033;color:#dce0df;border-radius:5px;padding:8px 10px}
+.rp-button[aria-pressed=true],.rp-button.active{background:#454c4f;border-color:#929b9d;color:#fff}
+.rp-viewport{min-width:0;min-height:420px;position:relative;overflow:hidden;border:1px solid #454d4f;border-radius:9px;background:#777d80}
+.rp-viewport-main{grid-column:1;grid-row:2}
+.rp-viewport-side{grid-column:2;grid-row:2;display:flex;flex-direction:column}
+.rp-viewport-label{position:absolute;z-index:3;left:12px;top:10px;padding:5px 7px;background:#252a2cbb;color:#e4e7e7;border:1px solid #aeb5b644;border-radius:4px;font-size:9px;letter-spacing:1px;pointer-events:none}
+.rp-frame{width:100%;height:100%;min-height:420px;border:0;display:block;background:#777d80}
+.rp-side-controls{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:7px;background:#252b2e;border-bottom:1px solid #4a5153}
+.rp-side-controls span{font-size:9px;color:#d5d9d9;letter-spacing:1px}
+.rp-side-controls .rp-button{padding:6px 8px}
+.rp-side-stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;background-color:#777d80;background-image:linear-gradient(#a8adaf35 1px,transparent 1px),linear-gradient(90deg,#a8adaf35 1px,transparent 1px);background-size:28px 28px}
+.rp-side-stage svg{width:90%;height:90%;max-height:100%;overflow:visible}
+.rp-side-stage .empty{font-size:11px;color:#e2e5e5}
+.rp-dock{grid-column:1/-1;min-width:0;border:1px solid #3c4446;border-radius:8px;background:#202629;overflow:hidden}
+.rp-dock-tabs{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:7px;border-bottom:1px solid #3d4547;background:#252c2f}
+.rp-dock-tabs .rp-button{min-width:74px}
+.rp-dock-panel{padding:12px;max-height:36vh;overflow:auto}
+.rp-dock-panel[hidden]{display:none!important}
+.rp-dock-panel>.royalty-pane{display:block!important}
+.rp-dock-panel .royalty-hero{margin:0 0 10px;padding:12px 15px;background:#292f32;border:1px solid #454d4f;border-radius:6px}
+.rp-dock-panel .royalty-hero h1{font-size:18px;margin:5px 0}
+.rp-dock-panel .royalty-hero p,.rp-dock-panel .royalty-card p{color:#b6bdbf}
+.rp-dock-panel .royalty-card{background:#282f32;border-color:#485154;border-radius:6px;padding:12px}
+.rp-dock-panel .royalty-item,.rp-dock-panel .royalty-step{background:#202629;border-color:#414a4d}
+.rp-dock-panel .royalty-action{background:#333b3e;border-color:#5b6568;color:#e5e8e8;border-radius:5px}
+.rp-dock-panel .royalty-action.primary{background:#c3a467;border-color:#d6bd8e;color:#191919}
+.rp-dock-panel .royalty-form input,.rp-dock-panel .royalty-form select{background:#171c1f;border-color:#4a5355;color:#edf0ef}
+.rp-dock-panel .royalty-kicker,.rp-dock-panel .royalty-status{color:#d3bc8a}
+.rp-assets{display:grid;grid-template-columns:minmax(180px,260px) 1fr;gap:12px}
+.rp-assets form{display:grid;gap:8px;align-content:start}
+.rp-assets input,.rp-assets select{width:100%;padding:8px;background:#171c1f;color:#e7e9e9;border:1px solid #4b5557;border-radius:5px}
+.rp-assets-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.rp-asset-card{padding:9px;border:1px solid #465053;border-radius:6px;background:#252c2f;min-width:0}
+.rp-asset-card img{width:100%;height:90px;object-fit:contain;background:#777d80;border-radius:4px}
+.rp-asset-card b,.rp-asset-card small{display:block;overflow-wrap:anywhere}
+.rp-asset-card small{color:#aeb7b8;margin:4px 0 8px}
+.rp-asset-card button{margin:2px 4px 0 0}
+.rp-dock-status{font-size:10px;color:#cbb987;margin-top:7px;min-height:14px}
+.royalty-nav,.royalty-pane[data-pane="home"],.royalty-pane[data-pane="forge"]{display:none!important}
+@media(max-width:900px){.royalty-production{grid-template-columns:minmax(0,1fr) minmax(190px,.38fr)}.rp-viewport{min-height:360px}.rp-frame{min-height:360px}}
+@media(max-width:680px){.royalty-shell{padding:8px!important}.royalty-production{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,56vh) 220px auto;gap:7px}.rp-viewport-main{grid-column:1;grid-row:2}.rp-viewport-side{grid-column:1;grid-row:3;min-height:190px}.rp-frame{min-height:56vh}.rp-viewport{min-height:0}.rp-dock{grid-column:1;grid-row:4}.rp-dock-panel{max-height:34vh}.rp-assets{grid-template-columns:1fr}.royalty-production-bar{flex-wrap:wrap}.royalty-production-bar .project-name{flex:1 1 100%;order:2}}
+@media(prefers-reduced-motion:reduce){.royalty-production *{transition:none!important;animation:none!important}}
+`;
+document.head.append(style);
+
+const production=document.createElement('section');
+production.className='royalty-production';
+production.innerHTML=`
+ <div class="royalty-production-bar">
+  <strong>ROYALTY 2D STUDIO</strong>
+  <input class="project-name" aria-label="Project name" value="Untitled Character Project">
+  <button class="rp-button" data-editor-action="undo">Undo</button>
+  <button class="rp-button" data-editor-action="redo">Redo</button>
+  <button class="rp-button" data-editor-action="reset">Reset</button>
+  <button class="rp-button active" data-mode="2d" aria-pressed="true">2D Plain</button>
+  <button class="rp-button" data-mode="3d" aria-pressed="false" title="2.5D camera preview of the current vector artwork; native 3D mesh editing is a separate engine milestone">3D Plain</button>
+  <button class="rp-button" data-expand="main">Expand View</button>
+ </div>
+ <section class="rp-viewport rp-viewport-main"><span class="rp-viewport-label">MAIN VIEWPORT · CAMERA · GRID</span><div class="rp-main-host"></div></section>
+ <section class="rp-viewport rp-viewport-side">
+  <div class="rp-side-controls"><span>ORTHOGRAPHIC VIEW</span><div><button class="rp-button active" data-side-view="side" aria-pressed="true">SIDE</button><button class="rp-button" data-side-view="back" aria-pressed="false">BACK</button><button class="rp-button" data-side-view="top" aria-pressed="false">TOP</button></div><button class="rp-button" data-expand="side" title="Hide secondary viewport">×</button></div>
+  <div class="rp-side-stage"><div class="empty">Loading synchronized view…</div></div>
+ </section>
+ <section class="rp-dock">
+  <div class="rp-dock-tabs" role="tablist" aria-label="Production dock">
+   <button class="rp-button active" data-dock="animation" role="tab">Animation</button>
+   <button class="rp-button" data-dock="film" role="tab">Film</button>
+   <button class="rp-button" data-dock="game" role="tab">Game</button>
+   <button class="rp-button" data-dock="assets" role="tab">Smart Assets</button>
+   <button class="rp-button" data-dock="backup" role="tab">Project Backup</button>
+  </div>
+  <div class="rp-dock-panel" data-dock-panel="animation"></div>
+  <div class="rp-dock-panel" data-dock-panel="film" hidden></div>
+  <div class="rp-dock-panel" data-dock-panel="game" hidden></div>
+  <div class="rp-dock-panel" data-dock-panel="assets" hidden></div>
+  <div class="rp-dock-panel" data-dock-panel="backup" hidden></div>
+ </section>`;
+shell.append(production);
+const mainHost=production.querySelector('.rp-main-host');
+mainHost.append(frame);
+const panes={animation:shell.querySelector('[data-pane="animation"]'),film:shell.querySelector('[data-pane="film"]'),game:shell.querySelector('[data-pane="game"]')};
+for(const name of ['animation','film','game']){
+ const pane=panes[name],target=production.querySelector('[data-dock-panel="'+name+'"]');
+ if(pane)target.append(pane);
+}
+const backupPanel=production.querySelector('[data-dock-panel="backup"]');
+const backupButtons=[...shell.querySelector('.royalty-head').querySelectorAll('button,input')];
+const backupWrap=document.createElement('div');backupWrap.className='royalty-card';
+backupWrap.innerHTML='<h3>Project portability</h3><p class="royalty-muted">Export a complete workspace backup before moving to another device. Import restores the saved film, game, animation and character project records supported by the current backup format.</p>';
+backupButtons.forEach(el=>backupWrap.append(el));
+backupPanel.append(backupWrap);
+
+const assetPanel=production.querySelector('[data-dock-panel="assets"]');
+assetPanel.innerHTML=`
+ <div class="rp-assets">
+  <form id="rp-asset-form">
+   <strong>Curated Smart Asset Library</strong>
+   <label>Asset name<input id="rp-asset-name" maxlength="80" required placeholder="e.g. Royalty Hero — side pose"></label>
+   <label>Category<select id="rp-asset-category"><option>Characters</option><option>Body parts</option><option>Rigging</option><option>Animation</option><option>Environments</option><option>Objects</option><option>Effects</option><option>Audio</option></select></label>
+   <label>Asset file (SVG or PNG)<input id="rp-asset-file" type="file" accept=".svg,.png,image/svg+xml,image/png" required></label>
+   <label><input id="rp-asset-tested" type="checkbox"> I have manually tested this asset</label>
+   <button class="rp-button" type="submit">Add to library</button>
+   <div class="rp-dock-status" id="rp-asset-status" role="status">Only assets prepared and approved by our team belong here. No AI generation is used to populate this library.</div>
+  </form>
+  <div class="rp-assets-list" id="rp-assets-list"></div>
+ </div>`;
+const assetKey='royalty-smart-assets-v1';
+let assets=[];try{const saved=JSON.parse(localStorage.getItem(assetKey)||'[]');if(Array.isArray(saved))assets=saved.filter(x=>x&&typeof x.id==='string'&&typeof x.data==='string');}catch{}
+const assetList=assetPanel.querySelector('#rp-assets-list');
+const assetStatus=assetPanel.querySelector('#rp-asset-status');
+function renderAssets(){
+ assetList.replaceChildren();
+ if(!assets.length){assetList.innerHTML='<p class="royalty-muted">Your curated library is empty. Add a prepared SVG or PNG, test it, then approve it for reuse.</p>';return;}
+ for(const item of assets){
+  const card=document.createElement('article');card.className='rp-asset-card';
+  const preview=document.createElement('img');preview.src=item.data;preview.alt=item.name;
+  const title=document.createElement('b');title.textContent=item.name;
+  const meta=document.createElement('small');meta.textContent=item.category+' · '+(item.tested?'Tested':'Not tested')+' · '+(item.approved?'Approved':'Draft');
+  const approve=document.createElement('button');approve.className='rp-button';approve.textContent=item.approved?'Revoke approval':'Approve';approve.onclick=()=>{item.approved=!item.approved;saveAssets();};
+  const download=document.createElement('button');download.className='rp-button';download.textContent='Download';download.onclick=()=>{const a=document.createElement('a');a.href=item.data;a.download=item.filename||'royalty-asset';a.click();};
+  const remove=document.createElement('button');remove.className='rp-button';remove.textContent='Remove';remove.onclick=()=>{assets=assets.filter(x=>x.id!==item.id);saveAssets();};
+  card.append(preview,title,meta,approve,download,remove);assetList.append(card);
+ }
+}
+function saveAssets(){try{localStorage.setItem(assetKey,JSON.stringify(assets));renderAssets();}catch{assetStatus.textContent='Library storage is full. Remove large assets or export files individually.';}}
+assetPanel.querySelector('#rp-asset-form').addEventListener('submit',async event=>{
+ event.preventDefault();const file=assetPanel.querySelector('#rp-asset-file').files?.[0],name=assetPanel.querySelector('#rp-asset-name').value.trim(),category=assetPanel.querySelector('#rp-asset-category').value,tested=assetPanel.querySelector('#rp-asset-tested').checked;
+ if(!file||!name)return;
+ if(file.size>2_000_000){assetStatus.textContent='Choose an SVG or PNG smaller than 2 MB.';return;}
+ const isSvg=file.type==='image/svg+xml'||file.name.toLowerCase().endsWith('.svg'),isPng=file.type==='image/png'||file.name.toLowerCase().endsWith('.png');
+ if(!isSvg&&!isPng){assetStatus.textContent='Only SVG and PNG assets are supported.';return;}
+ const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+ if(isSvg){const source=await file.text();if(!/^\s*<svg[\s>]/i.test(source)||!/<\/svg>\s*$/i.test(source)||/<script|foreignObject|on\w+\s*=|javascript:/i.test(source)){assetStatus.textContent='SVG rejected: it must be a valid, script-free SVG document.';return;}}
+ assets.unshift({id:crypto.randomUUID?.()||String(Date.now()),name,category,tested,approved:false,filename:file.name,data,createdAt:new Date().toISOString()});
+ saveAssets();assetStatus.textContent='Asset added as a draft. Approve only after reviewing and testing it.';event.target.reset();
+});
+renderAssets();
+
+function activateDock(name){
+ production.querySelectorAll('[data-dock]').forEach(button=>{const active=button.dataset.dock===name;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
+ production.querySelectorAll('[data-dock-panel]').forEach(panel=>panel.hidden=panel.dataset.dockPanel!==name);
+}
+production.addEventListener('click',event=>{
+ const button=event.target.closest('button');if(!button)return;
+ if(button.dataset.dock)activateDock(button.dataset.dock);
+ if(button.dataset.editorAction){const doc=frame.contentDocument;doc?.getElementById(button.dataset.editorAction)?.click();}
+ if(button.dataset.mode){
+  production.querySelectorAll('[data-mode]').forEach(b=>{const active=b===button;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
+  const doc=frame.contentDocument,stage=doc?.querySelector('.stage'),svg=doc?.querySelector('#canvas');
+  if(stage){stage.classList.toggle('rp-mode-3d',button.dataset.mode==='3d');stage.classList.toggle('rp-mode-2d',button.dataset.mode==='2d');}
+  if(svg)svg.style.transform=button.dataset.mode==='3d'?'perspective(1100px) rotateX(7deg) rotateY(-8deg) scale(.94)':'none';
+ }
+ if(button.dataset.sideView)selectSideView(button.dataset.sideView);
+ if(button.dataset.expand==='main'){
+  production.querySelector('.rp-viewport-main').classList.toggle('rp-fullscreen');
+  production.classList.toggle('rp-main-expanded');
+ }
+ if(button.dataset.expand==='side'){
+  const side=production.querySelector('.rp-viewport-side');side.hidden=!side.hidden;
+  production.classList.toggle('rp-side-hidden',side.hidden);
+ }
+});
+function selectSideView(view){
+ production.querySelectorAll('[data-side-view]').forEach(b=>{const active=b.dataset.sideView===view;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
+ const doc=frame.contentDocument,stage=production.querySelector('.rp-side-stage');
+ if(!doc||!stage)return;
+ const target=doc.querySelector('.view-tabs [data-view="'+view+'"]');
+ const front=doc.querySelector('.view-tabs [data-view="front"]');
+ if(!target||!front){stage.innerHTML='<div class="empty">Turnaround view is unavailable for this asset.</div>';return;}
+ syncing=true;target.click();
+ const source=doc.querySelector('#canvas');
+ const clone=source?.cloneNode(true);
+ front.click();syncing=false;
+ stage.replaceChildren();
+ if(clone){clone.removeAttribute('id');clone.setAttribute('aria-label',view+' orthographic view');stage.append(clone);}
+ else stage.innerHTML='<div class="empty">No character artwork yet.</div>';
+}
+let syncing=false,refreshTimer=0;
+function scheduleSideSync(){if(syncing)return;clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>selectSideView(production.querySelector('[data-side-view].active')?.dataset.sideView||'side'),90);}
+function installEditor(){
+ const doc=frame.contentDocument;if(!doc||!doc.querySelector('.app-shell'))return false;
+ if(doc.documentElement.dataset.royaltyUnified==='yes')return true;
+ doc.documentElement.dataset.royaltyUnified='yes';
+ const appShell=doc.querySelector('.app-shell'),workspace=doc.querySelector('.workspace'),canvasCard=doc.querySelector('.canvas-card');
+ if(!appShell||!workspace||!canvasCard)return false;
+ const dock=doc.createElement('section');dock.className='royalty-inner-dock';dock.innerHTML='<div class="royalty-inner-tabs"><button data-inner="tools">Tools</button><button data-inner="brief">Character</button><button data-inner="ai">AI Forge</button><button data-inner="rig">Rig</button><button data-inner="motion">Motion</button><button data-inner="sheet">Assets</button></div><div class="royalty-inner-panels"><div data-inner-panel="tools"></div><div data-inner-panel="brief" hidden></div><div data-inner-panel="ai" hidden></div><div data-inner-panel="rig" hidden></div><div data-inner-panel="motion" hidden></div><div data-inner-panel="sheet" hidden></div></div>';
+ const innerStyle=doc.createElement('style');innerStyle.textContent=`
+ html,body,#app{background:#777d80!important;color:#e7e9e9!important;max-width:none!important;width:100%!important;margin:0!important;padding:0!important;overflow-x:hidden!important}
+ .app-shell{display:block!important;gap:0!important}
+ .topbar,.brief,.ai-generator,.sheet-card,.project-tools,.pro-lab,#character-rig-studio{display:none}
+ .workspace{display:block!important;margin:0!important;padding:0!important}
+ .canvas-card{width:100%!important;margin:0!important;padding:7px!important;border:0!important;border-radius:0!important;background:#777d80!important;box-shadow:none!important}
+ .canvas-heading{padding:3px 5px!important;margin:0 0 5px!important}
+ .canvas-heading h2{font-size:12px!important;color:#202527!important}
+ .canvas-export-actions{display:none!important}
+ .canvas-tools{padding:0 5px!important;margin:0 0 5px!important}
+ .stage{height:calc(70dvh - 55px)!important;min-height:300px!important;max-height:none!important;border-radius:3px!important;background-color:#777d80!important;background-image:linear-gradient(#a8adaf45 1px,transparent 1px),linear-gradient(90deg,#a8adaf45 1px,transparent 1px)!important;background-size:28px 28px!important}
+ .stage svg{width:100%!important;height:100%!important;max-height:none!important;object-fit:contain!important;transform-origin:center!important}
+ .stage #canvas{position:relative;z-index:1}
+ .stage-tags{bottom:7px!important;left:7px!important}
+ .stage-tags span{background:#303638d9!important;color:#e2e5e5!important;border-color:#aeb5b6!important}
+ .control-heading,.view-tabs,.stats,.callout{display:none!important}
+ .royalty-inner-dock{margin-top:8px;border:1px solid #4b5355;border-radius:6px;background:#202629;color:#e6e8e8;overflow:hidden}
+ .royalty-inner-tabs{display:flex;flex-wrap:wrap;gap:5px;padding:7px;background:#252c2f;border-bottom:1px solid #454d50}
+ .royalty-inner-tabs button{border:1px solid #4b5557;border-radius:4px;background:#30383b;color:#e3e7e7;padding:7px 9px;font-size:10px}
+ .royalty-inner-tabs button.active{background:#515a5d;border-color:#a4adaf}
+ .royalty-inner-panels{padding:9px;max-height:35dvh;overflow:auto}
+ .royalty-inner-panels>[hidden]{display:none!important}
+ .royalty-inner-panels .toolkit{display:block!important;max-height:none!important;overflow:visible!important;box-shadow:none!important;background:transparent!important;border:0!important;padding:0!important}
+ .royalty-inner-panels .tool-section{border-color:#454d50!important}
+ .royalty-inner-panels .tool-section button,.royalty-inner-panels .secondary-btn{background:#30383b!important;color:#e6e8e8!important;border-color:#586164!important}
+ .royalty-inner-panels .primary{background:#c3a467!important;color:#181818!important;border-color:#d6bd8e!important}
+ .royalty-inner-panels .ai-generator,.royalty-inner-panels .brief,.royalty-inner-panels .sheet-card,.royalty-inner-panels .pro-lab,.royalty-inner-panels #character-rig-studio{display:block!important;margin:0!important;max-width:none!important}
+ .royalty-inner-panels .card{background:#282f32!important;border-color:#4b5557!important}
+ .royalty-inner-panels input,.royalty-inner-panels textarea,.royalty-inner-panels select{background:#171c1f!important;color:#edf0ef!important;border-color:#4b5557!important}
+ .royalty-inner-panels h1,.royalty-inner-panels h2,.royalty-inner-panels h3,.royalty-inner-panels label{color:#e5e8e8!important}
+ .royalty-inner-panels p,.royalty-inner-panels .help{color:#b7c0c1!important}
+ @media(max-width:650px){.stage{height:52dvh!important;min-height:250px!important}.royalty-inner-panels{max-height:38dvh}.royalty-inner-tabs button{flex:1}}
+ `;
+ doc.head.append(innerStyle);
+ const panels={tools:dock.querySelector('[data-inner-panel="tools"]'),brief:dock.querySelector('[data-inner-panel="brief"]'),ai:dock.querySelector('[data-inner-panel="ai"]'),rig:dock.querySelector('[data-inner-panel="rig"]'),motion:dock.querySelector('[data-inner-panel="motion"]'),sheet:dock.querySelector('[data-inner-panel="sheet"]')};
+ const toolkit=workspace.querySelector('.toolkit');if(toolkit)panels.tools.append(toolkit);
+ const move=(selector,panel)=>{const el=doc.querySelector(selector);if(el)panels[panel].append(el);};
+ move('.brief','brief');move('.ai-generator','ai');move('#character-rig-studio','rig');move('.pro-lab','motion');move('.sheet-card','sheet');move('.project-tools','sheet');
+ appShell.append(dock);
+ const tabs=[...dock.querySelectorAll('[data-inner]')];
+ function setInner(name){tabs.forEach(b=>b.classList.toggle('active',b.dataset.inner===name));dock.querySelectorAll('[data-inner-panel]').forEach(p=>p.hidden=p.dataset.innerPanel!==name);}
+ dock.addEventListener('click',e=>{const b=e.target.closest('[data-inner]');if(b)setInner(b.dataset.inner);});
+ setInner('tools');
+ const canvas=doc.querySelector('#canvas');
+ if(canvas){new MutationObserver(scheduleSideSync).observe(canvas,{childList:true,subtree:true,attributes:true});}
+ doc.addEventListener('click',e=>{if(e.target.closest('button,input,select,textarea'))scheduleSideSync();},true);
+ doc.addEventListener('change',scheduleSideSync,true);
+ selectSideView('side');
+ return true;
+}
+frame.addEventListener('load',()=>{let attempts=0;const timer=setInterval(()=>{attempts++;if(installEditor()||attempts>30){clearInterval(timer);if(attempts>30)console.warn('Royalty inner editor dock did not finish mounting.');}},150);});
+if(frame.contentDocument?.readyState==='complete')installEditor();
+activateDock('animation');
+selectSideView('side');
