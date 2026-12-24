@@ -68,7 +68,7 @@ const TILE_GLYPHS={grass:'',water:'≈',road:'',building:'⌂',tree:'♣',mounta
 const validTiles=new Set(Object.keys(TILE_GLYPHS));
 try{const saved=JSON.parse(localStorage.getItem(storeKey)||'null');if(saved&&typeof saved==='object')data={...data,...saved,characters:Array.isArray(saved.characters)?saved.characters:[]};}catch{}
 const persist=()=>{try{localStorage.setItem(storeKey,JSON.stringify(data));}catch{setStatus('film-status','Browser storage is full; export your project records.');}};
-function setStatus(id,msg){const el=document.getElementById(id);if(el)el.textContent=msg;}
+function setStatus(id,msg){const elements=id==='shared-character-status'?shell.querySelectorAll('#shared-character-status'):[document.getElementById(id)].filter(Boolean);elements.forEach(el=>el.textContent=msg);}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function renderFilms(){
   const box=document.getElementById('film-projects');
