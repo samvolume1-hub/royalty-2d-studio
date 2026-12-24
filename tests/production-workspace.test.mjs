@@ -90,3 +90,15 @@ test('viewport open-close controls use explicit Show Main and Show Side labels',
  assert.match(source,/data-window-toggle="main"/);
  assert.match(source,/data-window-toggle="side"/);
 });
+
+
+test('camera control switches the main viewport into a visible 3D orientation with cube and XYZ floor axes',()=>{
+ assert.match(source,/rp-camera-control/);
+ assert.match(source,/aria-label="Camera toggle 3D view"/);
+ assert.match(source,/rp-3d-guides/);
+ assert.match(source,/rp-3d-floor/);
+ assert.match(source,/rp-orientation-cube/);
+ for(const axis of ['X','Y','Z \/ DEPTH'])assert.ok(source.includes(axis),'axis label missing: '+axis);
+ assert.match(source,/production\.classList\.toggle\('rp-mode-3d',is3d\)/);
+ assert.match(source,/perspective\(900px\) rotateX\(18deg\) rotateY\(-24deg\)/);
+});
