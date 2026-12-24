@@ -25,7 +25,12 @@ body{overflow-x:hidden!important}
 .rp-button[aria-pressed=true],.rp-button.active{background:#454c4f;border-color:#929b9d;color:#fff}
 .rp-viewport{min-width:0;min-height:420px;position:relative;overflow:hidden;border:1px solid #454d4f;border-radius:9px;background:#777d80}
 .rp-viewport-main{grid-column:1;grid-row:2}
-.rp-viewport-side{grid-column:2;grid-row:2;display:flex;flex-direction:column}\n.royalty-production.rp-main-expanded{grid-template-columns:minmax(0,1fr)}\n.royalty-production.rp-main-expanded .rp-viewport-main{grid-column:1/-1}\n.royalty-production.rp-main-expanded .rp-viewport-side{display:none!important}
+.rp-viewport-side{grid-column:2;grid-row:2;display:flex;flex-direction:column}
+.royalty-production.rp-side-hidden{grid-template-columns:minmax(0,1fr)}
+.royalty-production.rp-side-hidden .rp-viewport-main{grid-column:1/-1}
+.royalty-production.rp-main-expanded{grid-template-columns:minmax(0,1fr)}
+.royalty-production.rp-main-expanded .rp-viewport-main{grid-column:1/-1}
+.royalty-production.rp-main-expanded .rp-viewport-side{display:none!important}
 .rp-viewport-label{position:absolute;z-index:3;left:12px;top:10px;padding:5px 7px;background:#252a2cbb;color:#e4e7e7;border:1px solid #aeb5b644;border-radius:4px;font-size:9px;letter-spacing:1px;pointer-events:none}
 .rp-frame{width:100%;height:100%;min-height:420px;border:0;display:block;background:#777d80}
 .rp-side-controls{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:7px;background:#252b2e;border-bottom:1px solid #4a5153}
@@ -100,7 +105,8 @@ production.innerHTML=`
  </section>`;
 shell.append(production);
 const mainHost=production.querySelector('.rp-main-host');
-frame.style.cssText='display:block;width:100%;height:100%;min-height:0;border:0;border-radius:0;background:#777d80';\nmainHost.append(frame);
+frame.style.cssText='display:block;width:100%;height:100%;min-height:0;border:0;border-radius:0;background:#777d80';
+mainHost.append(frame);
 const panes={animation:shell.querySelector('[data-pane="animation"]'),film:shell.querySelector('[data-pane="film"]'),game:shell.querySelector('[data-pane="game"]')};
 for(const name of ['animation','film','game']){
  const pane=panes[name],target=production.querySelector('[data-dock-panel="'+name+'"]');
