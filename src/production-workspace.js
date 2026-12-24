@@ -481,59 +481,50 @@ divider.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includ
   cubeStyle.textContent='.rp-main-cube.rp-cube-front .rp-cube-3d{transform:translateZ(-14px) rotateX(-8deg) rotateY(0deg)!important}.rp-main-cube.rp-cube-left .rp-cube-3d{transform:translateZ(-14px) rotateX(-8deg) rotateY(90deg)!important}.rp-main-cube.rp-cube-bottom .rp-cube-3d{transform:translateZ(-14px) rotateX(90deg) rotateY(0deg)!important}';
   document.head.append(cubeStyle);
  }
- // The expression palette and character thumbnails remain in the editor's Assets panel;
- // the production workspace exposes that panel only through the vertical Assets tab.
- const editorDocument=frame.contentDocument;
- if(editorDocument){
-  const editorStyle=editorDocument.createElement('style');
-  editorStyle.textContent='.royalty-inner-dock{margin-top:0!important;flex:0 0 auto!important}.royalty-inner-tabs{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:thin!important}.royalty-inner-panels{max-height:190px!important;overflow:auto!important}.royalty-inner-panels [data-inner-panel="sheet"]{max-height:190px!important;overflow:auto!important}.royalty-inner-panels .toolkit{max-height:none!important}.royalty-inner-panels .tool-section{max-height:none!important}';
-  editorDocument.head.append(editorStyle);
- }
-})();
+;
 
 
-/* Put the character-editor tool tabs in the same right rail; expression presets live in Assets. */
+/* Compact expression controls belong to the Animation workspace, never the canvas. */
 (()=>{
- const root=document.querySelector('.royalty-production'),rail=root?.querySelector('.rp-dock-tabs');
- if(!root||!rail||rail.dataset.innerTabsAdded==='yes')return;
- rail.dataset.innerTabsAdded='yes';
- const separator=document.createElement('div');separator.className='rp-rail-separator';separator.textContent='EDITOR';rail.append(separator);
- const entries=[['tools','Tools'],['brief','Character'],['ai','AI Forge'],['rig','Rig'],['motion','Motion'],['sheet','Assets']];
- for(const [key,label] of entries){
-  const button=document.createElement('button');button.type='button';button.className='rp-button rp-inner-rail-button';button.dataset.innerDock=key;button.textContent=label;button.setAttribute('aria-label',label+' editor panel');button.title=label;rail.append(button);
- }
- const railStyle=document.createElement('style');
- railStyle.textContent='.rp-rail-separator{flex:0 0 auto;margin:5px 1px 2px;padding-top:7px;border-top:1px solid #596164;color:#c3a467;text-align:center;font:700 8px/1 Inter,system-ui,sans-serif;letter-spacing:.7px}.rp-inner-rail-button{font-size:9px!important;min-height:34px!important;padding:4px 2px!important}.rp-inner-rail-button[aria-pressed=true]{border-color:#c3a467!important;background:#3a3325!important;color:#f1dfb8!important}@media(max-width:680px){.rp-rail-separator{font-size:7px}.rp-inner-rail-button{font-size:8px!important;min-height:32px!important}}';
- document.head.append(railStyle);
- root.addEventListener('click',event=>{
-  const button=event.target.closest('[data-inner-dock]');if(!button)return;
-  const doc=frame.contentDocument,tab=doc?.querySelector('[data-inner="'+button.dataset.innerDock+'"]');
-  if(!tab)return;
-  tab.click();
-  rail.querySelectorAll('[data-inner-dock]').forEach(item=>{const active=item===button;item.setAttribute('aria-pressed',String(active));item.classList.toggle('active',active);});
- });
- const installObserver=new MutationObserver(()=>{
-  const doc=frame.contentDocument;if(!doc)return;
-  const tabs=doc.querySelector('.royalty-inner-tabs');
-  if(tabs)tabs.style.display='none';
-  const toolkit=doc.querySelector('.royalty-inner-panels .toolkit');
-  if(toolkit){
-   const expression=[...toolkit.querySelectorAll('.tool-section')].find(section=>/facial expressions/i.test(section.textContent||''));
-   const sheet=doc.querySelector('[data-inner-panel="sheet"]');
-   if(expression&&sheet&&!sheet.contains(expression)){sheet.append(expression);expression.classList.add('rp-expression-library-section');}
-  }
- });
- if(frame.contentDocument?.documentElement)installObserver.observe(frame.contentDocument.documentElement,{childList:true,subtree:true});
- const doc=frame.contentDocument;
- if(doc){
-  const tabs=doc.querySelector('.royalty-inner-tabs');if(tabs)tabs.style.display='none';
-  const toolkit=doc.querySelector('.royalty-inner-panels .toolkit');
-  const expression=toolkit&&[...toolkit.querySelectorAll('.tool-section')].find(section=>/facial expressions/i.test(section.textContent||''));
-  const sheet=doc.querySelector('[data-inner-panel="sheet"]');
-  if(expression&&sheet&&!sheet.contains(expression)){sheet.append(expression);expression.classList.add('rp-expression-library-section');}
- }
+ const root=document.querySelector('.royalty-production');
+ const frame=root?.querySelector('iframe');
+ const panel=root?.querySelector('[data-dock-panel="animation"]');
+ if(!root||!frame||!panel||panel.dataset.expressionSwitches==='yes')return;
+ panel.dataset.expressionSwitches='yes';
+ const controls=document.createElement('section');
+ controls.className='rp-expression-switches';
+ controls.innerHTML=`
+  <div class="rp-expression-heading"><strong>CHARACTER CONTROLS</strong><span>Compact pose switches · synced to the canvas</span></div>
+  <div class="rp-expression-group"><span class="rp-expression-label">Expression</span><div class="rp-switch-row" data-switch-group="expression">
+   <button type="button" data-rp-expression="happy" aria-pressed="true">Happy</button><button type="button" data-rp-expression="surprised" aria-pressed="false">Surprised</button><button type="button" data-rp-expression="sad" aria-pressed="false">Sad</button><button type="button" data-rp-expression="silly" aria-pressed="false">Silly</button><button type="button" data-rp-expression="angry" aria-pressed="false">Angry</button>
+  </div></div>
+  <div class="rp-expression-group"><span class="rp-expression-label">Mouth</span><div class="rp-switch-row" data-switch-group="mouth">
+   <button type="button" data-rp-mouth="REST" aria-pressed="true">Rest</button><button type="button" data-rp-mouth="AI" aria-pressed="false">AI</button><button type="button" data-rp-mouth="E" aria-pressed="false">E</button><button type="button" data-rp-mouth="O" aria-pressed="false">O</button><button type="button" data-rp-mouth="U" aria-pressed="false">U</button><button type="button" data-rp-mouth="FV" aria-pressed="false">F/V</button><button type="button" data-rp-mouth="MBP" aria-pressed="false">M/B/P</button><button type="button" data-rp-mouth="L" aria-pressed="false">L/TH</button>
+  </div></div>
+  <div class="rp-expression-group"><span class="rp-expression-label">Hand pose</span><div class="rp-switch-row" data-switch-group="hand">
+   <button type="button" data-rp-hand="open" aria-pressed="true">Open</button><button type="button" data-rp-hand="fist" aria-pressed="false">Fist</button><button type="button" data-rp-hand="point" aria-pressed="false">Point</button><button type="button" data-rp-hand="wave" aria-pressed="false">Wave</button><button type="button" data-rp-hand="pinch" aria-pressed="false">Pinch</button><button type="button" data-rp-hand="thumb" aria-pressed="false">Thumb</button>
+  </div></div>`;
+ const style=document.createElement('style');
+ style.textContent=`
+  .rp-expression-switches{display:grid;gap:8px;margin:0 0 10px;padding:9px 11px;border:1px solid #414a4d;border-radius:8px;background:#1d2326}
+  .rp-expression-heading{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.rp-expression-heading strong{font:700 10px/1.2 Inter,system-ui,sans-serif;letter-spacing:1.2px;color:#e7e8e2}.rp-expression-heading span{font:400 10px/1.2 Inter,system-ui,sans-serif;color:#9da7a9}
+  .rp-expression-group{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.rp-expression-label{flex:0 0 64px;font:600 10px/1 Inter,system-ui,sans-serif;letter-spacing:.4px;color:#c5ad7d}
+  .rp-switch-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .rp-switch-row button{appearance:none!important;min-width:0!important;width:auto!important;min-height:27px!important;height:27px!important;padding:4px 11px!important;border:1px solid #4c5659!important;border-radius:999px!important;background:#2a3235!important;color:#cbd1d1!important;font:600 10px/1 Inter,system-ui,sans-serif!important;letter-spacing:.1px!important;white-space:nowrap!important;box-shadow:none!important;transition:background .14s,border-color .14s,color .14s!important}
+  .rp-switch-row button:hover{border-color:#b99a59!important;color:#fff!important}.rp-switch-row button[aria-pressed=true]{background:#c3a467!important;border-color:#e0c78e!important;color:#171a1d!important}
+  .rp-switch-row button:focus-visible{outline:2px solid #e0c78e!important;outline-offset:2px!important}
+  .rp-dock-panel[data-dock-panel="animation"]{padding:8px!important}
+  @media(max-width:680px){.rp-expression-switches{gap:7px;padding:8px}.rp-expression-group{align-items:flex-start;gap:5px}.rp-expression-label{flex-basis:58px;padding-top:7px}.rp-switch-row{gap:4px}.rp-switch-row button{min-height:26px!important;height:26px!important;padding:4px 9px!important}}
+  @media(prefers-reduced-motion:reduce){.rp-switch-row button{transition:none!important}}
+  `;
+ document.head.append(style);
+ panel.prepend(controls);
+ const setPressed=(selector,value)=>controls.querySelectorAll(selector).forEach(button=>button.setAttribute('aria-pressed',String(button.matches(value))));
+ const sync=()=>{const doc=frame.contentDocument;if(!doc)return;const state=[['expression','[data-expression]','data-rp-expression'],['mouth','[data-mouth]','data-rp-mouth'],['hand','[data-hand]','data-rp-hand']];for(const [group,source,target] of state){const selected=doc.querySelector(source+'.selected')||doc.querySelector(source);const value=selected?.getAttribute(source.slice(1,-1).split('=')[0]);if(value!==null&&value!==undefined){controls.querySelectorAll('['+target+']').forEach(button=>button.setAttribute('aria-pressed',String(button.getAttribute(target)===value)));}}};
+ controls.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;const doc=frame.contentDocument;if(!doc)return;const pairs=[['data-rp-expression','data-expression'],['data-rp-mouth','data-mouth'],['data-rp-hand','data-hand']];for(const [outer,inner] of pairs){if(button.hasAttribute(outer)){const value=button.getAttribute(outer);const target=doc.querySelector('['+inner+'="'+value+'"]');if(target)target.click();controls.querySelectorAll('['+outer+']').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));break;}}});
+ const observe=()=>{const doc=frame.contentDocument;if(!doc||doc.documentElement.dataset.rpSwitchObserver==='yes')return;doc.documentElement.dataset.rpSwitchObserver='yes';const toolkit=doc.querySelector('.toolkit');if(toolkit)toolkit.style.display='none';const dock=doc.querySelector('.royalty-inner-dock');if(dock)dock.style.display='none';const observer=new MutationObserver(sync);observer.observe(doc.querySelector('.toolkit')||doc.documentElement,{subtree:true,attributes:true,attributeFilter:['class']});doc.addEventListener('click',event=>{if(event.target.closest('[data-expression],[data-mouth],[data-hand]'))requestAnimationFrame(sync);},true);sync();};
+ frame.addEventListener('load',observe);observe();
 })();
-
 
 
 /* Workspace-wide layout correction: reclaim shell space, widen the tool rail,
