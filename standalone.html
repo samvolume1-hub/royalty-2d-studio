@@ -267,8 +267,10 @@ function characterSvg(view,mini=false){
  if(mini) return `<g transform="translate(0,-8) scale(.58) translate(145,48)">${parts}</g>`;
  return `<rect width="400" height="390" fill="transparent"/>${parts}`;
 }
+function publishSharedCharacterAsset(){try{const name=$('#character-name')?.value.trim()||state.name||character;const slug=name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'character';const svg='<svg xmlns="http://www.w3.org/2000/svg" width="800" height="780" viewBox="0 0 400 390">'+svgStyles()+characterSvg(state.view)+'</svg>';window.parent?.postMessage({type:'ROYALTY_CHARACTER_ASSET_UPSERT',asset:{id:'character-'+slug,name,prompt:state.prompt,style:state.style,view:state.view,svg,updatedAt:new Date().toISOString()}},location.origin);}catch{}}
 function draw(){
  $('#canvas').innerHTML=characterSvg(state.view);
+ publishSharedCharacterAsset();
  $('#canvas').setAttribute('viewBox','0 0 400 390');
  updateCanvasViewport();
  $('#charname').textContent=(state.name||character)+' · Character 001';
