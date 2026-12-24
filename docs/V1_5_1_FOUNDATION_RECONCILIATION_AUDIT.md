@@ -1,50 +1,44 @@
-# Royalty 2D Studio — v1.5.1 Foundation Reconciliation Audit
+# Royalty 2D Studio — Foundation Reconciliation Audit
 
-Date: 2026-12-23
+Date: 2026-12-24
 
-## Source-of-truth decision
+## Active application entry point
 
-The supplied `royalty-2d-studio-v1.5.1-2026-12-23.zip` is the newer application baseline. It is a React 19 + TypeScript + Vite + Express project (package version 1.5.1). The current GitHub `main` and `feat/royalty-studio-dual-workspaces` contain an older, separate Vite/vanilla-JavaScript implementation. The v1.5.1 source must be reconciled into the development branch before adding production workspace features. Do not replace v1.5.1 with the older branch implementation.
+The deployed studio shell is a Vite multi-page app. `index.html` loads `src/main.js` and `src/workspaces.js`; the Character & Animation Forge is mounted from `standalone.html` inside the Forge workspace. Vite explicitly builds both HTML entry points so the embedded editor is present in the Cloudflare Pages output.
 
-## v1.5.1 capabilities confirmed in the archive
+The full Character Forge is the active character-production engine. It includes vector character drawing/editing, view controls, PNG import, local starter auto-rigging, body-part masks, animation timeline/playback, audio-assisted mouth blocking and character exports. Do not replace this with the smaller staged character-reference prototype.
 
-- Character design and editing, turnaround views, rig and parts editing.
-- Hierarchical rigging, normalized skin weights, weight painting and imported PNG mesh deformation.
-- Animation timeline, playback and motion presets.
-- Project library/autosave and SVG, PNG, data ZIP and source ZIP exports.
-- React/TypeScript frontend and Express server.
+## AI provider decision — Gemini removed
 
-## AI and 3D preservation contract — non-negotiable
+The active app does not use Gemini or Google AI Studio. Do not reintroduce:
+- `GEMINI_API_KEY`
+- `@google/genai`
+- Gemini prompt analysis or Gemini vision auto-rig endpoints
+- Google AI Studio secrets or server dependencies
 
-The following existing integration points must remain available and be regression-tested after every major change:
+The existing Cloudflare image-generation Worker is retained. Pages proxies `POST /api/character/generate` to `AI_WORKER_URL/api/character/generate`. The Worker keeps its Workers AI binding named `AI`, its existing model configuration and the `2d`, `3d`, and `auto` style contract.
 
-1. **Gemini Prompt Director** — `POST /api/character/analyze`, using `GEMINI_API_KEY` and model `gemini-helium`.
-2. **Gemini Vision Auto-Rig** — `POST /api/character/auto-rig`, using `GEMINI_API_KEY` and model `gemini-helium`.
-3. **External image-generation worker** — `POST /api/character/generate`, proxying to `AI_WORKER_URL/api/character/generate`.
-4. The generation proxy accepts `2d`, `3d`, and `auto` style values and supports one to four requested outputs. Preserve these request and response contracts.
-5. Preserve the Cloudflare Worker deployment and its environment configuration. The archive intentionally excludes private environment files and does not include the Worker source; do not replace, rename, or silently clear the deployed Worker URL or secrets.
+The 3D generation option currently returns a stylized 3D-looking image, not a native editable 3D mesh. Do not describe it as a mesh exporter.
 
-Important distinction: the v1.5.1 client exposes a 3D-style generation route through the external worker. The archive alone does not prove that this returns an editable 3D mesh/model; verify the live worker's actual output contract before describing it as native 3D model generation. Regardless, keep the 3D generation mode and its existing route intact.
+## Film and Game workspaces
 
-## Gaps against the approved build mission
+### Film
+- Local film projects and editable scene sheets.
+- Per-scene duration, storyboard preview and previous/next scene controls.
+- WebM export of a timed storyboard animatic.
+- Final multi-layer character compositing, camera animation, audio mixing and finished film rendering remain future milestones.
 
-- A complete film production workspace is not yet present.
-- The current animation timeline is character animation, not a complete multi-scene film editor.
-- The archive documents image/vector/data/source exports; it does not establish a finished video render/export pipeline.
-- A separate game-development workspace is not yet present.
-- The archive does not include the external Cloudflare Worker source or private deployment configuration.
+### Game
+- Local game worlds and 12 × 8 tile maps.
+- Terrain plus treasure, NPC and portal object placement.
+- Playtest board with WASD/arrow movement, solid-terrain collision and treasure collection.
+- Full physics, vehicle systems, combat, enemy AI, quest progression, dialogue, level transitions and packaged builds remain future milestones.
 
-## Required integration sequence
+Both workspaces support browser-local autosave and validated portable JSON backups. Browser-local storage is not cloud sync.
 
-1. Reconcile the complete v1.5.1 source into the development branch without changing live `main`.
-2. Confirm the React/Vite build and TypeScript checks.
-3. Run regression checks for Prompt Director, Gemini Vision Auto-Rig, and Cloudflare generation in `2d`, `3d`, and `auto` modes.
-4. Integrate Film and Game as separate workspaces around the existing character/rig/animation engine; do not fork or replace that engine.
-5. Build film scenes, backgrounds, props, multiple characters, camera, dialogue and audio.
-6. Implement deterministic project save/reopen and a real video-render/export pipeline.
-7. Build the separate Game Studio using shared creative assets where formats permit.
-8. Test desktop, tablet and mobile before considering a preview release.
+## Validation and release boundaries
 
-## Build integrity
-
-No production deployment, merge to `main`, destructive change, AI endpoint replacement, or paid service addition is authorized by this audit. A dependency installation attempt in the working container timed out, so no successful production build or typecheck is claimed.
+- GitHub Actions run #38 passed dependency installation, source/workspace tests and the Vite production build for commit `62d6e52`.
+- Cloudflare Pages confirmed a successful preview deployment for commit `62d6e52`.
+- Real-browser interaction and live Worker generation tests remain required.
+- Keep work on `feat/v151-react-foundation-migration`. Do not merge to `main`, deploy production, replace the existing Worker or add paid services without explicit approval.
