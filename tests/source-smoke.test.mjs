@@ -192,11 +192,14 @@ test('workspace backup codec sanitizes labels and recovers missing selections', 
 });
 
 
-test('Vite entry point retains the safe front-reference workflow', () => {
-  for (const id of ['mode', 'brief', 'upload', 'generate', 'approve', 'download']) assert.ok(staged.includes(`id="${id}"`), `missing staged workflow control: ${id}`);
-  assert.match(staged, /\/api\/character\/generate/);
-  assert.match(staged, /styleText/);
-  assert.match(staged, /3d/);
+test('Vite entry point mounts the complete Character Forge and preserves the AI worker editor', () => {
+  assert.match(staged, /standalone\.html/);
+  assert.match(staged, /royalty-character-forge-frame/);
+  assert.match(js, /function autoRigFromPng/);
+  assert.match(js, /function generateStarterAnimation/);
+  assert.match(js, /\/api\/character\/generate/);
+  assert.match(js, /ai-style/);
+  assert.match(js, /3d/);
 });
 
 
@@ -225,4 +228,14 @@ test('game tilemap backup sanitizes unknown tile types and missing selections', 
   assert.equal(codec.worlds[0].levels[0].map.length, 96);
   assert.equal(codec.worlds[0].levels[0].map[0], 'grass');
   assert.equal(codec.selectedLevel, 'level-1');
+});
+
+
+test('production entry mounts the full Forge and separate Film and Game workspaces', () => {
+  assert.match(workspaces, /Film Animation Workspace/);
+  assert.match(workspaces, /Game Development Workspace/);
+  assert.match(workspaces, /film-preview/);
+  assert.match(workspaces, /playtest-map/);
+  assert.match(workspaces, /MediaRecorder/);
+  assert.match(workspaces, /data-playtest-start/);
 });
