@@ -138,7 +138,7 @@ assetPanel.innerHTML=`
    <label>Prepared by / provenance<input id="rp-asset-provenance" maxlength="100" value="Royalty Studio" required></label>
    <label>Usage / licence note<input id="rp-asset-license" maxlength="120" placeholder="Royalty Studio internal use" required></label>
    <label>Category<select id="rp-asset-category"><option>Characters</option><option>Body parts</option><option>Rigging</option><option>Animation</option><option>Environments</option><option>Objects</option><option>Effects</option><option>Audio</option></select></label>
-   <label>Asset file (SVG or PNG)<input id="rp-asset-file" type="file" accept=".svg,.png,image/svg+xml,image/png" required></label>
+   <label>Asset file (SVG, PNG or audio)<input id="rp-asset-file" type="file" accept=".svg,.png,.mp3,.wav,.ogg,image/svg+xml,image/png,audio/mpeg,audio/wav,audio/ogg" required></label>
    <label><input id="rp-asset-tested" type="checkbox"> I have manually tested this asset</label>
    <button class="rp-button" type="submit">Add to library</button>
    <div class="rp-dock-status" id="rp-asset-status" role="status">Only assets prepared and approved by our team belong here. No AI generation is used to populate this library.</div>
@@ -154,7 +154,7 @@ function renderAssets(){
  if(!assets.length){assetList.innerHTML='<p class="royalty-muted">Your curated library is empty. Add a prepared SVG or PNG, test it, then approve it for reuse.</p>';return;}
  for(const item of assets){
   const card=document.createElement('article');card.className='rp-asset-card';
-  const preview=document.createElement('img');preview.src=item.data;preview.alt=item.name;
+  const preview=item.format==='audio'?document.createElement('audio'):document.createElement('img');preview.src=item.data;if(item.format==='audio'){preview.controls=true;preview.preload='metadata';}else preview.alt=item.name;
   const title=document.createElement('b');title.textContent=item.name;
   const meta=document.createElement('small');meta.textContent=item.category+' · v'+(item.version||'1.0.0')+' · '+(item.tested?'Tested':'Not tested')+' · '+(item.approved?'Approved':'Draft')+' · '+(item.provenance||'Unknown source')+' · '+(item.license||'Licence not recorded');
   const approve=document.createElement('button');approve.className='rp-button';approve.textContent=item.approved?'Revoke approval':'Approve';approve.disabled=!item.tested&&!item.approved;approve.title=approve.disabled?'Mark this asset as tested before approval.':'';approve.onclick=()=>{if(!item.tested){assetStatus.textContent='Test this asset before approving it for reuse.';return;}item.approved=!item.approved;saveAssets();};
@@ -167,12 +167,12 @@ function saveAssets(){try{localStorage.setItem(assetKey,JSON.stringify(assets));
 assetPanel.querySelector('#rp-asset-form').addEventListener('submit',async event=>{
  event.preventDefault();const file=assetPanel.querySelector('#rp-asset-file').files?.[0],name=assetPanel.querySelector('#rp-asset-name').value.trim(),category=assetPanel.querySelector('#rp-asset-category').value,tested=assetPanel.querySelector('#rp-asset-tested').checked,version=assetPanel.querySelector('#rp-asset-version').value.trim(),provenance=assetPanel.querySelector('#rp-asset-provenance').value.trim(),license=assetPanel.querySelector('#rp-asset-license').value.trim();
  if(!file||!name)return;
- if(file.size>2_000_000){assetStatus.textContent='Choose an SVG or PNG smaller than 2 MB.';return;}
- const isSvg=file.type==='image/svg+xml'||file.name.toLowerCase().endsWith('.svg'),isPng=file.type==='image/png'||file.name.toLowerCase().endsWith('.png');
- if(!isSvg&&!isPng){assetStatus.textContent='Only SVG and PNG assets are supported.';return;}
+ if(file.size>2_000_000){assetStatus.textContent='Choose an SVG, PNG or audio file smaller than 2 MB.';return;}
+ const isSvg=file.type==='image/svg+xml'||file.name.toLowerCase().endsWith('.svg'),isPng=file.type==='image/png'||file.name.toLowerCase().endsWith('.png'),isAudio=file.type.startsWith('audio/')||/\\.(mp3|wav|ogg)$/i.test(file.name);
+ if(!isSvg&&!isPng&&!isAudio){assetStatus.textContent='Supported formats: SVG, PNG, MP3, WAV and OGG.';return;}
  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
  if(isSvg){const source=await file.text();if(!/^\s*<svg[\s>]/i.test(source)||!/<\/svg>\s*$/i.test(source)||/<script|foreignObject|on\w+\s*=|javascript:/i.test(source)){assetStatus.textContent='SVG rejected: it must be a valid, script-free SVG document.';return;}}
- assets.unshift({id:crypto.randomUUID?.()||String(Date.now()),name,category,tested,approved:false,version,provenance,license,format:isSvg?'svg':'png',filename:file.name,data,createdAt:new Date().toISOString()});
+ assets.unshift({id:crypto.randomUUID?.()||String(Date.now()),name,category,tested,approved:false,version,provenance,license,format:isSvg?'svg':isAudio?'audio':'png',filename:file.name,data,createdAt:new Date().toISOString()});
  saveAssets();assetStatus.textContent='Asset added as a draft. Approve only after reviewing and testing it.';event.target.reset();
 });
 renderAssets();
