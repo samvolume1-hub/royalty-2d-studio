@@ -342,10 +342,7 @@ test('manual save waits for in-flight autosave and publishes the newest local sn
 
     holdNextUpdate = true;
     await nameInput.fill('T4 Autosave Snapshot');
-    await Promise.race([
-      firstUpdateStarted,
-      pause(20_000).then(() => { throw new Error('The debounced autosave never reached the cloud PUT.'); }),
-    ]);
+    await expect.poll(() => firstUpdateHeld, { timeout: 20_000 }).toBe(true);
 
     // Change the editor after autosave has entered the network, then invoke Manual Save.
     await nameInput.fill('T4 Manual Save Snapshot');
