@@ -1,5 +1,10 @@
 name: Royalty 2D Studio CI
 
+# Serialize live-cloud regression runs so disposable fixtures from separate runs cannot overlap.
+concurrency:
+  group: royalty-2d-studio-live-cloud-regression
+  cancel-in-progress: false
+
 # Cloud backend branch verification: type-check and production build.
 # Re-run after fixing the Neon query client nullability.
 # Re-run after final media-upload ownership checks.
@@ -50,5 +55,10 @@ jobs:
         run: npm run test:e2e:cloud:assets
         env:
           STUDIO_BASE_URL: https://royalty-2d-studio.onrender.com
+      - name: Live isolated-preview compare-and-swap verification
+        if: github.event_name == 'pull_request'
+        run: node scripts/verify-preview-cas.mjs
+        env:
+          T4_PREVIEW_URL: https://royalty-2d-studio-t4-preview.onrender.com
       - name: Production build
         run: npm run build

@@ -69,7 +69,7 @@ test('live shared cloud project survives clean-browser reopen, version snapshots
     await waitForCloudReady(api);
     const beforeProjects = await listCloudProjects(api);
     // Ignore other concurrent disposable T2 fixtures; each run owns only its own unique ID.
-    const beforeIds = new Set(beforeProjects.filter((project) => !project.name.startsWith('T2 Cloud Lifecycle ')).map((project) => project.id));
+    const beforeIds = new Set(beforeProjects.filter((project) => !/^(T2 Cloud Lifecycle |T3-Project-)/.test(project.name)).map((project) => project.id));
 
     // Browser A creates and saves a uniquely named disposable project.
     const contextA = await browser.newContext({ viewport: { width: 1440, height: 900 } });

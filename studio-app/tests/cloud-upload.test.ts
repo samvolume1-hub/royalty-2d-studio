@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { uploadCloudAsset, uploadCloudFile } from '../src/services/cloud';
+import { saveCloudProject, uploadCloudAsset, uploadCloudFile } from '../src/services/cloud';
 
 function jsonResponse(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
@@ -244,6 +244,27 @@ test('a failed library asset replacement preserves the previous cloud version', 
       '/api/cloud/assets/new-library-asset',
     ]);
     assert.equal(calls.includes('/api/cloud/assets/old-library-asset'), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test('cloud client rejects a successful HTML fallback instead of treating it as a saved project', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response('<!doctype html><html></html>', {
+    status: 200,
+    headers: { 'Content-Type': 'text/html' },
+  })) as typeof fetch;
+
+  try {
+    await assert.rejects(
+      saveCloudProject({
+        id: 'project-html-fallback',
+        name: 'HTML fallback fixture',
+      } as never, null),
+      /invalid response/i,
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }

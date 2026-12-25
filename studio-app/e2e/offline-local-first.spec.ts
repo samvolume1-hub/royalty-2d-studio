@@ -1,0 +1,384 @@
+import { expect, test } from '@playwright/test';
+
+test('offline project save survives reload and retries cloud sync after reconnect', async ({ browser }) => {
+  const context = await browser.newContext();
+  const cloudProjects = new Map<string, Record<string, unknown>>();
+  let simulatedOffline = false;
+
+  await context.route('**/api/cloud/assets', async (route) => {
+    if (simulatedOffline) return route.abort('internetdisconnected');
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, assets: [] }) });
+  });
+  await context.route('**/api/cloud/projects', async (route) => {
+    if (simulatedOffline) return route.abort('internetdisconnected');
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON() as { project?: Record<string, unknown>; expectedUpdatedAt?: string | null };
+      const project = body.project;
+      const projectId = project && typeof project.id === 'string' ? project.id : '';
+      const current = projectId ? cloudProjects.get(projectId) : undefined;
+      if ((current && body.expectedUpdatedAt !== current.updatedAt) || (!current && body.expectedUpdatedAt !== null)) {
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: false, error: 'Cloud project changed in another session.' }),
+        });
+        return;
+      }
+      const updatedAt = new Date().toISOString();
+      if (projectId) cloudProjects.set(projectId, { ...project, updatedAt });
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, updatedAt }),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, projects: [...cloudProjects.values()] }),
+    });
+  });
+
+  try {
+    const page = await context.newPage();
+    await page.goto('/');
+    await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+
+    simulatedOffline = true;
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'file', exact: true }).click();
+    await page.getByRole('button', { name: 'New Project', exact: true }).click();
+    const projectName = page.getByRole('textbox', { name: 'Project name' });
+    await expect(projectName).toBeVisible();
+    await projectName.fill('T4 Offline Retry Fixture');
+    await page.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').click();
+    await expect(page.getByRole('button', { name: 'Local', exact: true })).toBeVisible();
+
+    // Restore access to the locally hosted app shell while keeping cloud API calls unavailable.
+    // This verifies reload hydration independently of the remote service.
+    await context.setOffline(false);
+    await page.reload();
+    await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Project name' })).toHaveValue('T4 Offline Retry Fixture');
+    await expect(page.getByRole('button', { name: 'Local', exact: true })).toBeVisible();
+    expect(cloudProjects.size).toBe(0);
+
+    // Reconnect and explicitly dispatch the browser event to exercise the retry path.
+    simulatedOffline = false;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible({ timeout: 15_000 });
+    expect([...cloudProjects.values()].some((project) => project.name === 'T4 Offline Retry Fixture')).toBe(true);
+  } finally {
+    await context.close();
+  }
+});
+
+
+test('a stale browser cannot overwrite a newer cloud project and keeps its local draft', async ({ browser }) => {
+  const cloudProjects = new Map<string, Record<string, unknown>>();
+  let revisionCounter = 0;
+
+  const installCloudRoutes = async (context: Awaited<ReturnType<typeof browser.newContext>>) => {
+    await context.route('**/api/cloud/assets', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, assets: [] }) });
+    });
+    await context.route('**/api/cloud/projects', async (route) => {
+      if (route.request().method() === 'PUT') {
+        const body = route.request().postDataJSON() as { project?: Record<string, unknown>; expectedUpdatedAt?: string | null };
+        const project = body.project;
+        const projectId = project && typeof project.id === 'string' ? project.id : '';
+        const current = projectId ? cloudProjects.get(projectId) : undefined;
+        if ((current && body.expectedUpdatedAt !== current.updatedAt) || (!current && body.expectedUpdatedAt !== null)) {
+          await route.fulfill({
+            status: 409,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              ok: false,
+              code: 'PROJECT_REVISION_CONFLICT',
+              error: 'Cloud project changed in another session. Your local copy is preserved; the newer cloud copy was not overwritten.',
+            }),
+          });
+          return;
+        }
+        const updatedAt = new Date(Date.now() + (++revisionCounter * 1000)).toISOString();
+        if (projectId) cloudProjects.set(projectId, { ...project, updatedAt });
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true, updatedAt }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, projects: [...cloudProjects.values()] }),
+      });
+    });
+  };
+
+  const contextA = await browser.newContext();
+  const contextB = await browser.newContext();
+  try {
+    await installCloudRoutes(contextA);
+    await installCloudRoutes(contextB);
+    const pageA = await contextA.newPage();
+    await pageA.goto('/');
+    await expect(pageA.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+    await pageA.getByRole('button', { name: 'file', exact: true }).click();
+    await pageA.getByRole('button', { name: 'New Project', exact: true }).click();
+    const nameA = pageA.getByRole('textbox', { name: 'Project name' });
+    await expect(nameA).toBeVisible();
+    await nameA.fill('T4 Conflict Fixture');
+    await pageA.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').click();
+    await expect.poll(() => cloudProjects.size).toBe(1);
+    const projectId = String([...cloudProjects.values()][0].id);
+
+    const pageB = await contextB.newPage();
+    await pageB.goto('/');
+    await expect(pageB.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+    await pageB.getByTitle('Projects Manager').click();
+    const projectRow = pageB.getByText('T4 Conflict Fixture', { exact: true }).locator('xpath=../..');
+    await expect(projectRow).toBeVisible();
+    await projectRow.getByRole('button', { name: 'Open', exact: true }).click();
+    const nameB = pageB.getByRole('textbox', { name: 'Project name' });
+    await expect(nameB).toHaveValue('T4 Conflict Fixture');
+
+    await nameA.fill('T4 Conflict Fixture — Browser A');
+    await pageA.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').click();
+    await expect.poll(() => cloudProjects.get(projectId)?.name).toBe('T4 Conflict Fixture — Browser A');
+    const acceptedCloudRevision = cloudProjects.get(projectId)?.updatedAt;
+
+    await nameB.fill('T4 Conflict Fixture — Browser B');
+    await pageB.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').click();
+    await expect(pageB.getByRole('button', { name: 'Local', exact: true })).toBeVisible();
+    await expect(pageB.getByText(/Cloud project changed in another session/i)).toBeVisible();
+    expect(cloudProjects.get(projectId)?.name).toBe('T4 Conflict Fixture — Browser A');
+    expect(cloudProjects.get(projectId)?.updatedAt).toBe(acceptedCloudRevision);
+
+    // Reload must preserve Browser B's local draft rather than replacing it with Browser A's cloud version.
+    await pageB.reload();
+    await expect(pageB.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+    await expect(pageB.getByRole('textbox', { name: 'Project name' })).toHaveValue('T4 Conflict Fixture — Browser B');
+    await expect(pageB.getByRole('button', { name: 'Local', exact: true })).toBeVisible();
+    expect(cloudProjects.get(projectId)?.name).toBe('T4 Conflict Fixture — Browser A');
+  } finally {
+    await contextA.close();
+    await contextB.close();
+  }
+});
+
+
+test('offline project deletion is tombstoned and cannot be resurrected on reload', async ({ browser }) => {
+  const context = await browser.newContext();
+  const cloudProjects = new Map<string, Record<string, unknown>>();
+  let simulatedOffline = false;
+  let cloudDeleteCount = 0;
+
+  await context.route('**/api/cloud/assets', async (route) => {
+    if (simulatedOffline) return route.abort('internetdisconnected');
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, assets: [] }) });
+  });
+  await context.route('**/api/cloud/projects', async (route) => {
+    if (simulatedOffline) return route.abort('internetdisconnected');
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON() as { project?: Record<string, unknown>; expectedUpdatedAt?: string | null };
+      const project = body.project;
+      const projectId = project && typeof project.id === 'string' ? project.id : '';
+      const current = projectId ? cloudProjects.get(projectId) : undefined;
+      if ((current && body.expectedUpdatedAt !== current.updatedAt) || (!current && body.expectedUpdatedAt !== null)) {
+        return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'Cloud project changed in another session.' }) });
+      }
+      const updatedAt = new Date().toISOString();
+      if (projectId) cloudProjects.set(projectId, { ...project, updatedAt });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, updatedAt }) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, projects: [...cloudProjects.values()] }) });
+  });
+  await context.route('**/api/cloud/projects/*', async (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback();
+    if (simulatedOffline) return route.abort('internetdisconnected');
+    cloudDeleteCount += 1;
+    const projectId = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop() || '');
+    const deleted = cloudProjects.delete(projectId);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, deleted }) });
+  });
+
+  try {
+    const page = await context.newPage();
+    await page.goto('/');
+    await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'file', exact: true }).click();
+    await page.getByRole('button', { name: 'New Project', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Project name' }).fill('T4 Offline Delete Fixture');
+    await page.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').click();
+    await expect.poll(() => cloudProjects.size).toBe(1);
+
+    await page.getByTitle('Projects Manager').click();
+    const row = page.getByText('T4 Offline Delete Fixture', { exact: true }).locator('xpath=../..');
+    await expect(row).toBeVisible();
+    simulatedOffline = true;
+    await row.getByTitle('Delete project').click();
+    await expect(page.getByText('T4 Offline Delete Fixture', { exact: true })).toHaveCount(0);
+    expect(cloudProjects.size).toBe(1);
+
+    await page.reload();
+    await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+    await page.getByTitle('Projects Manager').click();
+    await expect(page.getByText('T4 Offline Delete Fixture', { exact: true })).toHaveCount(0);
+    expect(cloudProjects.size).toBe(1);
+
+    simulatedOffline = false;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(() => cloudProjects.size, { timeout: 15_000 }).toBe(0);
+    expect(cloudDeleteCount).toBe(1);
+    await page.reload();
+    await page.getByTitle('Projects Manager').click();
+    await expect(page.getByText('T4 Offline Delete Fixture', { exact: true })).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+
+test('offline imported audio bytes survive reload and upload on reconnect', async ({ browser }) => {
+  const context = await browser.newContext();
+  const cloudProjects = new Map<string, Record<string, any>>();
+  let simulatedOffline = false;
+  let mediaUploadCount = 0;
+  let revisionCounter = 0;
+
+  await context.route('**/api/cloud/assets', async (route) => {
+    if (simulatedOffline) return route.abort('internetdisconnected');
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, assets: [] }) });
+  });
+  await context.route('**/api/cloud/projects', async (route) => {
+    if (simulatedOffline) return route.abort('internetdisconnected');
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON() as { project?: Record<string, any>; expectedUpdatedAt?: string | null };
+      const project = body.project;
+      const projectId = project && typeof project.id === 'string' ? project.id : '';
+      const current = projectId ? cloudProjects.get(projectId) : undefined;
+      if ((current && body.expectedUpdatedAt !== current.updatedAt) || (!current && body.expectedUpdatedAt !== null)) {
+        return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'Cloud project changed in another session.' }) });
+      }
+      const updatedAt = new Date(Date.now() + (++revisionCounter * 1000)).toISOString();
+      if (projectId) cloudProjects.set(projectId, { ...project, updatedAt });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, updatedAt }) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, projects: [...cloudProjects.values()] }) });
+  });
+  await context.route('**/api/cloud/assets/presign', async (route) => {
+    if (simulatedOffline) return route.abort('internetdisconnected');
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, asset: { id: 't4-offline-audio-asset', file_name: 't4-offline-audio.wav', bucket_name: 'audio-assets' }, url: 'http://127.0.0.1/t4-offline-media-upload', headers: {} }),
+    });
+  });
+  await context.route('**/t4-offline-media-upload', async (route) => {
+    if (route.request().method() === 'PUT') {
+      mediaUploadCount += 1;
+      return route.fulfill({ status: 200, body: '' });
+    }
+    return route.fallback();
+  });
+
+  const wavBytes = Buffer.alloc(44 + 800 * 2);
+  wavBytes.write('RIFF', 0);
+  wavBytes.writeUInt32LE(wavBytes.length - 8, 4);
+  wavBytes.write('WAVE', 8);
+  wavBytes.write('fmt ', 12);
+  wavBytes.writeUInt32LE(16, 16);
+  wavBytes.writeUInt16LE(1, 20);
+  wavBytes.writeUInt16LE(1, 22);
+  wavBytes.writeUInt32LE(8000, 24);
+  wavBytes.writeUInt32LE(16000, 28);
+  wavBytes.writeUInt16LE(2, 32);
+  wavBytes.writeUInt16LE(16, 34);
+  wavBytes.write('data', 36);
+  wavBytes.writeUInt32LE(800 * 2, 40);
+  for (let i = 0; i < 800; i++) wavBytes.writeInt16LE(Math.round(Math.sin((i / 800) * Math.PI * 2 * 220) * 12000), 44 + i * 2);
+
+  try {
+    const page = await context.newPage();
+    await page.goto('/');
+    await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'file', exact: true }).click();
+    await page.getByRole('button', { name: 'New Project', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Project name' }).fill('T4 Offline Media Fixture');
+    await page.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').click();
+    await expect.poll(() => cloudProjects.size).toBe(1);
+    const projectId = String([...cloudProjects.values()][0].id);
+
+    simulatedOffline = true;
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 't4-offline-audio.wav',
+      mimeType: 'audio/wav',
+      buffer: wavBytes,
+    });
+
+    await expect.poll(async () => page.evaluate(async (id) => {
+      return await new Promise<number>((resolve, reject) => {
+        const request = indexedDB.open('Royalty2DStudioDB');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction('projects', 'readonly');
+          const get = tx.objectStore('projects').get(id);
+          get.onsuccess = () => { resolve(get.result?.mediaItems?.length || 0); db.close(); };
+          get.onerror = () => reject(get.error);
+        };
+      });
+    }, projectId)).toBe(1);
+
+    const localBlobSize = await page.evaluate(async () => await new Promise<number>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioOfflineMedia');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('media', 'readonly');
+        const get = tx.objectStore('media').getAll();
+        get.onsuccess = () => { const blob = get.result[0]?.blob; resolve(blob?.size || 0); db.close(); };
+        get.onerror = () => reject(get.error);
+      };
+    }));
+    expect(localBlobSize).toBe(wavBytes.length);
+    expect(mediaUploadCount).toBe(0);
+
+    await page.reload();
+    await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+    const restoredBlobSize = await page.evaluate(async () => await new Promise<number>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioOfflineMedia');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('media', 'readonly');
+        const get = tx.objectStore('media').getAll();
+        get.onsuccess = () => { const blob = get.result[0]?.blob; resolve(blob?.size || 0); db.close(); };
+        get.onerror = () => reject(get.error);
+      };
+    }));
+    expect(restoredBlobSize).toBe(wavBytes.length);
+
+    simulatedOffline = false;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(() => mediaUploadCount, { timeout: 15_000 }).toBe(1);
+    await expect.poll(() => cloudProjects.get(projectId)?.mediaItems?.[0]?.cloudAssetId).toBe('t4-offline-audio-asset');
+    const retainedBlobSize = await page.evaluate(async () => await new Promise<number>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioOfflineMedia');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('media', 'readonly');
+        const get = tx.objectStore('media').getAll();
+        get.onsuccess = () => { const blob = get.result[0]?.blob; resolve(blob?.size || 0); db.close(); };
+        get.onerror = () => reject(get.error);
+      };
+    }));
+    expect(retainedBlobSize).toBe(wavBytes.length);
+  } finally {
+    await context.close();
+  }
+});

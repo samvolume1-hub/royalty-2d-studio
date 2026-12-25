@@ -25,7 +25,7 @@
 | T1. Establish automated test foundation and baseline | [x] VERIFIED | PR #19 merged as `11d899dc`; 9/9 unit tests, 3/3 Chromium E2E tests, TypeScript, production build, and existing root regression suite passed |
 | T2. Verify cloud project lifecycle across clean browser/device contexts | [x] VERIFIED | PR #22 merged; live project lifecycle passed again in PR #23, #24, and #25 CI with PR-only execution |
 | T3. Verify cloud asset upload, download, hydration, and deletion | [x] VERIFIED | PR #26 merged as `606a5787`; live asset lifecycle passed (2/2); database contains no T3 fixtures; all four private storage buckets are empty |
-| T4. Verify offline/local-first behavior and conflict/retry safety | [ ] NOT STARTED | Pending |
+| T4. Verify offline/local-first behavior and conflict/retry safety | [~] IN PROGRESS | Initial code audit complete on `feat/t4-offline-sync-safety`; offline save-status and reconnect retry gaps identified; stale-write protection not yet implemented or tested |
 | T5. Audit and test core drawing/vector editing | [ ] NOT STARTED | Pending |
 | T6. Audit and test timeline/keyframe/curve editing; implement true Bézier tangents | [ ] NOT STARTED | Pending |
 | T7. Audit and test character rigging, IK/FK, weights, smart bones, turnarounds | [ ] NOT STARTED | Pending |
@@ -170,6 +170,62 @@
 - Test simultaneous/stale edits in separate browsers and define safe last-write/conflict behavior before enabling risky overwrite paths.
 - Verify no local draft is silently lost and no cloud failure is reported as a successful cloud save.
 **Acceptance:** local work remains available offline; sync status is truthful; reconnect behavior is deterministic and documented.
+
+### T4 initial code audit — 2026-12-25
+
+**Status:** IN PROGRESS. This records the initial inspection before the first implementation slice; subsequent work is recorded below.
+
+**Files inspected:** `studio-app/src/services/storage.ts`, `studio-app/src/services/cloud.ts`, `studio-app/server/cloud.ts`, `studio-app/src/App.tsx`, `studio-app/tests/cloud-upload.test.ts`, `studio-app/tests/core-services.test.ts`, `studio-app/e2e-cloud/cloud-project-lifecycle.spec.ts`, and `studio-app/playwright.cloud.config.ts`.
+
+**Findings requiring tests/fixes:**
+- `saveProjectToDb` writes to IndexedDB before attempting cloud sync, which is a sound local-first foundation. It returns `{ ok: true, warning }` when the local write succeeds but cloud sync fails.
+- The debounced autosave in `App.tsx` checks only `res.ok` and marks the UI `saved`, ignoring `res.warning`. Therefore a cloud outage can be presented as a successful save even though only the local copy is current.
+- Manual save does surface a local-only/cloud-pending warning, but there is no dedicated reconnect listener or durable retry queue for pending project sync.
+- `listProjectsFromDb` attempts a timestamp-based local/cloud reconciliation during listing and silently falls back to local data when cloud access fails. This is not a deliberate, observable retry mechanism.
+- The cloud project PUT endpoint uses an unconditional `ON CONFLICT ... DO UPDATE`. The client sync decision compares timestamps, but the server does not reject stale writes or require a revision/ETag, so two browsers can overwrite newer cloud data.
+- Existing tests cover cloud asset upload failure cleanup and basic sync-decision logic, but there is no focused IndexedDB offline-save/reconnect test or real-browser offline/conflict test.
+
+**T4 implementation sequence:**
+1. Make local-save success and cloud-sync state distinct in the UI; autosave must never label a local-only save as fully cloud-saved.
+2. Add a durable, idempotent pending-sync/retry path that resumes on reconnect and reports retry failure without losing local edits.
+3. Add server-enforced stale-write/conflict detection before allowing a browser to overwrite a newer cloud revision; preserve both local and remote copies until the conflict is resolved safely.
+4. Add deterministic service tests and Playwright tests using network interruption and two independent browser contexts; verify data survives reload and reconnect.
+
+**Safety boundary:** Use uniquely named disposable projects only. Do not clear IndexedDB, delete cloud projects, or overwrite existing user data as part of these tests.
+
+### T4 project-save reliability slice — 2026-12-25 (PR #28, OPEN)
+
+**Implementation status:** First project-save slice implemented on `feat/t4-offline-sync-safety`; not merged and not deployed to the Render production service.
+
+**Changes in this slice:**
+- `studio-app/src/services/storage.ts` — durable IndexedDB pending-project queue, retry on startup/reconnect, server revision metadata, and preservation of queued local drafts.
+- `studio-app/src/services/cloud.ts` — sends the expected cloud revision on writes and rejects invalid/non-JSON API responses.
+- `studio-app/server/cloud.ts` — compare-and-swap project updates; stale writes return HTTP 409 instead of overwriting a newer cloud revision.
+- `studio-app/src/App.tsx` — truthful `Local` versus `Saved` status, retry feedback, and consistent status handling for autosave/manual save/import/new project flows.
+- `studio-app/e2e/offline-local-first.spec.ts` — real-browser cloud-outage/reload/reconnect test and two-browser stale-write protection test.
+- `studio-app/tests/cloud-upload.test.ts` — regression test for HTML fallback responses being rejected as cloud-save success.
+
+**CI verification:**
+- GitHub Actions run #103 (`Royalty 2D Studio CI`, run ID `51796223831`) — PASS: TypeScript, 15 service tests, 5 real-browser E2E tests (including offline retry and stale-write protection), live shared-cloud project lifecycle, live shared-cloud asset lifecycle, and production build.
+- GitHub Actions run #569 (`Royalty 2D Studio checks`, run ID `51796223836`) — PASS: source/workspace tests and Vite build.
+- The two-browser test confirmed that Browser B's stale save is rejected, Browser A's newer cloud copy remains unchanged, and Browser B's local draft survives reload.
+
+**Verification boundary:** The live cloud lifecycle steps in this CI run target the currently deployed Render service, which does not yet contain the PR #28 server route. The compare-and-swap server behavior was exercised through the isolated Playwright mock, not yet against a deployed preview server. PR #28 remains OPEN and UNMERGED; do not deploy or merge it until server-side behavior has a safe live verification path.
+
+**T4 follow-up implementation — 2026-12-25 (same PR #28 branch):**
+- Added a separate IndexedDB media store in `studio-app/src/services/offlineMedia.ts` that preserves imported audio/video Blob bytes independently of transient object URLs.
+- Video and audio import now persist source bytes before attempting cloud upload. Successfully uploaded media records retain the local Blob for offline playback; failed uploads remain queued.
+- Project hydration restores object URLs from local Blob records. Reconnect sync uploads pending media, writes the resulting cloud asset ID into the project metadata, and queues/saves the updated project without discarding the local source bytes.
+- Project/media deletion removes local media records; offline project deletion uses a durable tombstone and project listing suppresses tombstoned cloud copies until the delete retry succeeds.
+- Added Playwright coverage for offline deletion/reload/reconnect and offline audio bytes surviving reload and uploading on reconnect.
+
+**CI verification update — 2026-12-25:**
+- CI run #116 at `4ba5504a920e2a9694e2f3a4b9d1bfe73974c94f` — PASS across TypeScript, 15 service tests, all 7 browser E2E tests, live shared-cloud project lifecycle, live shared-cloud asset lifecycle, and production build.
+- CI run #117 at `b0ff76d1754a1c0bc7f1eca4e54ea757551f39cd` — PASS across the full same regression sequence.
+- CI run #118 at `7d51850acacc4b2d636f24639e2edba73ea0417a` — final rerun PASS across the full same regression sequence, including all 7 browser E2E tests and both live shared-cloud lifecycle suites.
+- The first run #118 attempt overlapped with another earlier CI run and its disposable T3 asset fixtures, causing preservation assertions to fail because another run cleaned up its own fixtures. After the earlier run completed, rerunning the job passed. Workflow-level concurrency now serializes future live-cloud CI runs; the T2 project preservation assertion excludes known disposable T2/T3 project fixtures.
+
+**Remaining verification boundary:** The current Render production service does not contain PR #28's compare-and-swap server route. Existing live cloud lifecycle tests still target the production deployment and do not exercise this PR's new server implementation. Verify the PR route against an isolated preview deployment and disposable database fixture before merging. Do not point a preview at the production database or mutate existing user projects/assets. T4 remains IN PROGRESS until this server-side check passes.
 
 ### T5 — Drawing and vector editing
 - Exercise every drawing tool and selection operation documented in the blueprint.

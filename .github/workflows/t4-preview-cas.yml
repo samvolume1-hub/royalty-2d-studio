@@ -1,0 +1,27 @@
+name: T4 Isolated Preview CAS
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/t4-preview-cas.yml"
+      - "studio-app/scripts/verify-preview-cas.mjs"
+      - "studio-app/server/cloud.ts"
+      - "studio-app/server.ts"
+
+jobs:
+  preview-cas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify real server compare-and-swap on isolated staging preview
+        run: node studio-app/scripts/verify-preview-cas.mjs
+        env:
+          T4_PREVIEW_URL: https://royalty-2d-studio-t4-preview.onrender.com

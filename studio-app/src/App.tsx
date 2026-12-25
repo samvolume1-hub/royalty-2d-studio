@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createCloudProjectVersion, uploadCloudFile } from './services/cloud';
+import { deleteLocalMediaBlob, markLocalMediaUploaded, saveLocalMediaBlob } from './services/offlineMedia';
 import { deleteObjectsAndAnimationsFromProject } from './services/projectMutations';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
@@ -37,6 +38,8 @@ import {
   deleteProjectFromDb,
   estimateStorageUsage,
   getActiveProjectId,
+  getPendingProjectSyncCount,
+  syncPendingProjects,
   listCustomAssetsFromDb,
   listProjectsFromDb,
   loadPanelLayout,
@@ -187,7 +190,7 @@ export default function App() {
   const [vectorizerPayload, setVectorizerPayload] = useState<{ imageUrl?: string; name?: string } | null>(null);
 
   // Save state & toast
-  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'dirty'>('saved');
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'dirty' | 'local'>('saved');
   const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'warning' | 'error' } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -203,10 +206,20 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3600);
   }, []);
 
+  const persistProject = useCallback(async (projectToSave: StudioProject) => {
+    const result = await saveProjectToDb(projectToSave);
+    setSaveStatus(!result.ok ? 'dirty' : result.warning ? 'local' : 'saved');
+    return result;
+  }, []);
+
   // Load saved project & custom assets from IndexedDB on boot
   useEffect(() => {
     let mounted = true;
     (async () => {
+      const startupSync = await syncPendingProjects();
+      if (startupSync.conflicts > 0) {
+        notify('A newer cloud version exists. Your local copy is preserved on this device; the cloud copy was not overwritten.', 'warning');
+      }
       const assets = await listCustomAssetsFromDb();
       if (mounted) setCustomAssets(assets);
 
@@ -218,9 +231,10 @@ export default function App() {
           const sanitized = stripDeletedBaseCharacters(loaded);
           setProject(sanitized.project);
           if (sanitized.changed) {
-            await saveProjectToDb(sanitized.project);
+            await persistProject(sanitized.project);
           }
-          setSaveStatus('saved');
+          const pendingSyncCount = await getPendingProjectSyncCount();
+          setSaveStatus(pendingSyncCount > 0 ? 'local' : 'saved');
         }
       }
     })();
@@ -228,6 +242,28 @@ export default function App() {
       mounted = false;
     };
   }, []);
+
+
+  // Retry durable local-first project saves whenever connectivity returns.
+  useEffect(() => {
+    const retryPendingCloudSync = async () => {
+      setSaveStatus((current) => current === 'local' ? 'saving' : current);
+      const result = await syncPendingProjects();
+      if (result.pending === 0 && result.synced > 0) {
+        setSaveStatus((current) => current === 'dirty' ? current : 'saved');
+        notify('Cloud sync restored. Your local changes are now backed up.', 'info');
+      } else if (result.pending > 0) {
+        setSaveStatus((current) => current === 'dirty' ? current : 'local');
+        if (result.conflicts > 0) {
+          notify('A newer cloud version exists. Your local copy is preserved on this device; the cloud copy was not overwritten.', 'warning');
+        } else if (result.failed > 0) {
+          notify('Connection returned, but cloud sync is still pending. Your local changes remain saved on this device.', 'warning');
+        }
+      }
+    };
+    window.addEventListener('online', retryPendingCloudSync);
+    return () => window.removeEventListener('online', retryPendingCloudSync);
+  }, [notify]);
 
   // Persist panel layout preferences
   useEffect(() => {
@@ -239,9 +275,9 @@ export default function App() {
     if (saveStatus !== 'dirty') return;
     const timer = window.setTimeout(async () => {
       setSaveStatus('saving');
-      const res = await saveProjectToDb(project);
+      const res = await persistProject(project);
       if (res.ok) {
-        setSaveStatus('saved');
+        setSaveStatus(res.warning ? 'local' : 'saved');
       } else {
         setSaveStatus('dirty');
         notify(res.error || 'Autosave failed — check browser storage quota.', 'error');
@@ -569,9 +605,9 @@ export default function App() {
 
   const handleManualSave = useCallback(async () => {
     setSaveStatus('saving');
-    const res = await saveProjectToDb(project);
+    const res = await persistProject(project);
     if (res.ok) {
-      setSaveStatus('saved');
+      setSaveStatus(res.warning ? 'local' : 'saved');
       if (!res.warning) {
         try {
           await createCloudProjectVersion(project, 'Manual save');
@@ -1061,10 +1097,9 @@ export default function App() {
       }
       const sanitized = stripDeletedBaseCharacters(validated.project);
       setProject(sanitized.project);
-      await saveProjectToDb(sanitized.project);
+      await persistProject(sanitized.project);
       setHistoryPast([]);
       setHistoryFuture([]);
-      setSaveStatus('saved');
       setShowProjectsModal(false);
       notify(`Imported project "${sanitized.project.name}".`, 'info');
     } catch {
@@ -1170,10 +1205,12 @@ export default function App() {
           });
 
           const dur = Number.isFinite(probe.duration) ? Number(probe.duration.toFixed(2)) : undefined;
+          await saveLocalMediaBlob(project.id, itemId, file, 'project-files');
           let cloudAssetId: string | undefined;
           try {
-            await saveProjectToDb(project);
+            await persistProject(project);
             cloudAssetId = (await uploadCloudFile(file, 'project-files', project.id)).id;
+            await markLocalMediaUploaded(itemId, cloudAssetId);
           } catch (err) {
             notify(`Video imported locally; cloud copy could not be uploaded: ${err instanceof Error ? err.message : 'upload failed'}`, 'warning');
           }
@@ -1230,15 +1267,18 @@ export default function App() {
           }
           await ctx.close();
           const dur = Number(decoded.duration.toFixed(2));
+          const audioItemId = `med_aud_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+          await saveLocalMediaBlob(project.id, audioItemId, file, 'audio-assets');
           let cloudAssetId: string | undefined;
           try {
-            await saveProjectToDb(project);
+            await persistProject(project);
             cloudAssetId = (await uploadCloudFile(file, 'audio-assets', project.id)).id;
+            await markLocalMediaUploaded(audioItemId, cloudAssetId);
           } catch (err) {
             notify(`Audio imported locally; cloud copy could not be uploaded: ${err instanceof Error ? err.message : 'upload failed'}`, 'warning');
           }
           const audioItem: ImportedMediaItem = {
-            id: `med_aud_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+            id: audioItemId,
             cloudAssetId,
             name: file.name,
             kind: 'audio',
@@ -1296,10 +1336,9 @@ export default function App() {
           }
           const sanitized = stripDeletedBaseCharacters(validated.project);
           setProject(sanitized.project);
-          await saveProjectToDb(sanitized.project);
+          await persistProject(sanitized.project);
           setHistoryPast([]);
           setHistoryFuture([]);
-          setSaveStatus('saved');
           notify(`Imported project "${sanitized.project.name}".`, 'info');
         } else if (ext === 'ai' || ext === 'eps' || ext === 'pdf') {
           const docItem: ImportedMediaItem = {
@@ -1740,10 +1779,10 @@ export default function App() {
             type="button"
             onClick={handleManualSave}
             className="flex items-center gap-1 bg-[#D6B64C] px-2.5 py-1 text-[10.5px] font-semibold text-[#181A1D] hover:bg-[#E5C965]"
-            title="Save to this device and the shared cloud workspace"
+            title={saveStatus === 'local' ? 'Saved on this device; cloud sync pending' : 'Save to this device and the shared cloud workspace'}
           >
             <Save className="h-3 w-3" />
-            <span>{saveStatus === 'saving' ? 'Saving' : saveStatus === 'dirty' ? 'Save*' : 'Saved'}</span>
+            <span>{saveStatus === 'saving' ? 'Saving' : saveStatus === 'dirty' ? 'Save*' : saveStatus === 'local' ? 'Local' : 'Saved'}</span>
           </button>
           <button
             type="button"
@@ -2067,7 +2106,7 @@ export default function App() {
                   return { ...p, mediaItems: updatedItems, audio: nextAudio };
                 }, false);
               }}
-              onDeleteMediaItem={(id) => deleteObjectsAndAnimations('media', [id])}
+              onDeleteMediaItem={(id) => { void deleteLocalMediaBlob(id); deleteObjectsAndAnimations('media', [id]); }}
               onSwitchToSelectPoints={() => {
                 setWorkspace('draw');
                 setActiveTool('select_points');
@@ -2414,7 +2453,7 @@ export default function App() {
                 type="button"
                 onClick={async () => {
                   const np = createDefaultProject();
-                  await saveProjectToDb(np);
+                  await persistProject(np);
                   setProject(np);
                   setShowProjectsModal(false);
                   notify('Created and saved new studio project.', 'info');
@@ -2450,7 +2489,7 @@ export default function App() {
                           const sanitized = stripDeletedBaseCharacters(loaded || sp);
                           setProject(sanitized.project);
                           if (sanitized.changed) {
-                            void saveProjectToDb(sanitized.project);
+                            void persistProject(sanitized.project);
                           }
                           setHistoryPast([]);
                           setHistoryFuture([]);
