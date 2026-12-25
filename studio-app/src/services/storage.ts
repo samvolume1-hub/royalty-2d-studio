@@ -257,9 +257,13 @@ export async function listCustomAssetsFromDb(): Promise<AssetRecord[]> {
 
     try {
       const remote = await listCloudAssets();
+      const seenLibraryAssetIds = new Set<string>();
+      // Cloud assets are returned newest-first; ignore stale duplicate versions of the same library asset.
       for (const row of remote) {
         const metadata = row.metadata as Record<string, unknown> | undefined;
-        if (metadata?.kind !== 'studio-library' || !row.id) continue;
+        const libraryAssetId = typeof metadata?.assetId === 'string' ? metadata.assetId : '';
+        if (metadata?.kind !== 'studio-library' || !row.id || !libraryAssetId || seenLibraryAssetIds.has(libraryAssetId)) continue;
+        seenLibraryAssetIds.add(libraryAssetId);
         const downloadUrl = await getCloudAssetDownloadUrl(String(row.id));
         const response = await fetch(downloadUrl);
         if (!response.ok) continue;
