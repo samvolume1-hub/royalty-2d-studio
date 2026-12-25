@@ -157,7 +157,7 @@ router.put('/projects', async (req, res) => {
       updatedAt,
     };
 
-    let rows: Array<{ updated_at: string }>;
+    let rows: Array<Record<string, any>>;
     if (expectedUpdatedAt === null) {
       rows = await sql!`
         INSERT INTO public.studio_projects
