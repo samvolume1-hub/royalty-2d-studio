@@ -67,3 +67,98 @@ test('offline project save survives reload and retries cloud sync after reconnec
     await context.close();
   }
 });
+
+
+test('a stale browser cannot overwrite a newer cloud project and keeps its local draft', async ({ browser }) => {
+  const cloudProjects = new Map<string, Record<string, unknown>>();
+  let revisionCounter = 0;
+
+  const installCloudRoutes = async (context: Awaited<ReturnType<typeof browser.newContext>>) => {
+    await context.route('**/api/cloud/assets', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, assets: [] }) });
+    });
+    await context.route('**/api/cloud/projects', async (route) => {
+      if (route.request().method() === 'PUT') {
+        const body = route.request().postDataJSON() as { project?: Record<string, unknown>; expectedUpdatedAt?: string | null };
+        const project = body.project;
+        const projectId = project && typeof project.id === 'string' ? project.id : '';
+        const current = projectId ? cloudProjects.get(projectId) : undefined;
+        if ((current && body.expectedUpdatedAt !== current.updatedAt) || (!current && body.expectedUpdatedAt !== null)) {
+          await route.fulfill({
+            status: 409,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              ok: false,
+              code: 'PROJECT_REVISION_CONFLICT',
+              error: 'Cloud project changed in another session. Your local copy is preserved; the newer cloud copy was not overwritten.',
+            }),
+          });
+          return;
+        }
+        const updatedAt = new Date(Date.now() + (++revisionCounter * 1000)).toISOString();
+        if (projectId) cloudProjects.set(projectId, { ...project, updatedAt });
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true, updatedAt }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, projects: [...cloudProjects.values()] }),
+      });
+    });
+  };
+
+  const contextA = await browser.newContext();
+  const contextB = await browser.newContext();
+  try {
+    await installCloudRoutes(contextA);
+    await installCloudRoutes(contextB);
+    const pageA = await contextA.newPage();
+    await pageA.goto('/');
+    await expect(pageA.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+    await pageA.getByRole('button', { name: 'file', exact: true }).click();
+    await pageA.getByRole('button', { name: 'New Project', exact: true }).click();
+    const nameA = pageA.getByRole('textbox', { name: 'Project name' });
+    await expect(nameA).toBeVisible();
+    await nameA.fill('T4 Conflict Fixture');
+    await pageA.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').click();
+    await expect.poll(() => cloudProjects.size).toBe(1);
+    const projectId = String([...cloudProjects.values()][0].id);
+
+    const pageB = await contextB.newPage();
+    await pageB.goto('/');
+    await expect(pageB.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+    await pageB.getByTitle('Projects Manager').click();
+    const projectRow = pageB.getByText('T4 Conflict Fixture', { exact: true }).locator('xpath=../..');
+    await expect(projectRow).toBeVisible();
+    await projectRow.getByRole('button', { name: 'Open', exact: true }).click();
+    const nameB = pageB.getByRole('textbox', { name: 'Project name' });
+    await expect(nameB).toHaveValue('T4 Conflict Fixture');
+
+    await nameA.fill('T4 Conflict Fixture — Browser A');
+    await pageA.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').click();
+    await expect.poll(() => cloudProjects.get(projectId)?.name).toBe('T4 Conflict Fixture — Browser A');
+    const acceptedCloudRevision = cloudProjects.get(projectId)?.updatedAt;
+
+    await nameB.fill('T4 Conflict Fixture — Browser B');
+    await pageB.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').click();
+    await expect(pageB.getByRole('button', { name: 'Local', exact: true })).toBeVisible();
+    await expect(pageB.getByText(/newer cloud version exists/i)).toBeVisible();
+    expect(cloudProjects.get(projectId)?.name).toBe('T4 Conflict Fixture — Browser A');
+    expect(cloudProjects.get(projectId)?.updatedAt).toBe(acceptedCloudRevision);
+
+    // Reload must preserve Browser B's local draft rather than replacing it with Browser A's cloud version.
+    await pageB.reload();
+    await expect(pageB.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+    await expect(pageB.getByRole('textbox', { name: 'Project name' })).toHaveValue('T4 Conflict Fixture — Browser B');
+    await expect(pageB.getByRole('button', { name: 'Local', exact: true })).toBeVisible();
+    expect(cloudProjects.get(projectId)?.name).toBe('T4 Conflict Fixture — Browser A');
+  } finally {
+    await contextA.close();
+    await contextB.close();
+  }
+});
