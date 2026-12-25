@@ -388,13 +388,26 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
 
     // Save the project after upload so cloud metadata includes its cloudAssetId.
     const savePromise = pageA.waitForResponse(isProjectSave, { timeout: 60_000 });
-    const versionPromise = pageA.waitForResponse(isVersionCreate, { timeout: 60_000 });
+    const versionPromise = pageA.waitForResponse(isVersionCreate, { timeout: 20_000 });
     await pageA.getByTitle('Save to this device and the shared cloud workspace').click();
     const saveResponse = await savePromise;
     const savePayload = await saveResponse.json().catch(() => null);
     expect(saveResponse.ok(), `Cloud project save failed: HTTP ${saveResponse.status()} ${JSON.stringify(savePayload)}`).toBe(true);
+
+    // The toast is emitted only after handleManualSave has evaluated saveProjectToDb's result.
+    // Capture it before awaiting version history so a local-only fallback explains a skipped POST.
+    const saveNotice = pageA.locator('div.fixed.bottom-3.right-3').filter({
+      hasText: /^(Saved locally\\. Cloud sync pending:|Saved ".+" to this device and the shared cloud workspace\\.)/,
+    });
+    await expect(saveNotice, 'manual-save outcome should be visible after the project PUT').toBeVisible({ timeout: 15_000 });
+    const saveNoticeText = (await saveNotice.innerText()).trim();
+    expect(
+      saveNoticeText,
+      `Manual save did not confirm cloud sync; version history is intentionally skipped. PUT payload: ${JSON.stringify(savePayload)}`,
+    ).toMatch(/^Saved ".+" to this device and the shared cloud workspace\\.$/);
+
     const versionResponse = await versionPromise;
-    expect(versionResponse.ok()).toBe(true);
+    expect(versionResponse.ok(), 'manual cloud save should create a project version').toBe(true);
 
     const savedProject = (await listProjects(api)).find((project) => project.id === projectId);
     expect(savedProject?.audio?.cloudAssetId).toBe(mediaAssetId);
