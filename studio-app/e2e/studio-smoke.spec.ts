@@ -29,7 +29,7 @@ test('user can create, name, save, reopen the project manager, and export projec
   await page.getByTitle('Projects Manager').click();
   await expect(page.getByText('Shared Cloud Projects', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Close', exact: true }).click().catch(() => undefined);
+  await page.getByRole('heading', { name: 'Shared Cloud Projects' }).locator('xpath=../..').getByRole('button').click();
   await page.getByRole('button', { name: 'file', exact: true }).click();
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export Project JSON', exact: true }).click();
