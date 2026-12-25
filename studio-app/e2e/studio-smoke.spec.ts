@@ -11,7 +11,7 @@ test('Studio boots, navigates its workspaces, and keeps the timeline available',
     await page.locator('header nav').getByRole('button', { name: workspace, exact: true }).click();
   }
 
-  await expect(page.getByText('Timeline', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Timeline', exact: true })).toBeVisible();
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
 
