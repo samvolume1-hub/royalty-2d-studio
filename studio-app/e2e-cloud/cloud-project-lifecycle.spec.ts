@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type BrowserContext } from '@playwright/test';
+import { env } from 'node:process';
 
-const baseURL = process.env.STUDIO_BASE_URL || 'https://royalty-2d-studio.onrender.com';
+const baseURL = env.STUDIO_BASE_URL || 'https://royalty-2d-studio.onrender.com';
 
 type CloudProject = {
   id: string;
