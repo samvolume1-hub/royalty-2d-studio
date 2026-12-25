@@ -15,7 +15,7 @@ on:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: studio-app
@@ -30,7 +30,15 @@ jobs:
           cache-dependency-path: studio-app/package-lock.json
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Install pinned browser-test runner
+        run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
       - name: TypeScript check
         run: npm run lint
+      - name: Unit and service regression tests
+        run: npm test
+      - name: Real-browser interaction tests
+        run: npm run test:e2e
       - name: Production build
         run: npm run build
