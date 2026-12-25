@@ -12,7 +12,7 @@ import { applyEasing, normalizeSkinWeights, solveTwoBoneIK } from '../src/servic
 import { evaluateBehaviorTransform, inferBehaviorForAsset } from '../src/services/libraryBehaviors';
 import { detectAssetCategory, convertAssetToSmartComponent } from '../src/services/smartComponent';
 import { deleteObjectsAndAnimationsFromProject } from '../src/services/projectMutations';
-import { validateProjectImport } from '../src/services/storage';
+import { serializeProjectForStorage, validateProjectImport } from '../src/services/storage';
 
 function asset(overrides: Partial<AssetRecord> = {}): AssetRecord {
   return {
@@ -124,6 +124,21 @@ test('layer deletion removes its shapes and all animation records targeting thos
   assert.deepEqual(result.project.shapes.map((item) => item.id), ['shape-other']);
   assert.deepEqual(result.project.tracks.map((item) => item.id), ['track-child', 'track-other']);
   assert.equal(result.project.shapes.find((item) => item.id === 'shape-child')?.parentId, null);
+});
+
+
+test('storage serialization strips transient blob URLs without mutating the live project', () => {
+  const input = projectFixture();
+  input.audio = { ...input.audio, audioUrl: 'blob:temporary-audio' };
+  input.mediaItems = [{
+    id: 'media-1', name: 'temporary.png', kind: 'image', objectUrl: 'blob:temporary-image',
+  } as NonNullable<StudioProject['mediaItems']>[number]];
+  const stored = serializeProjectForStorage(input);
+  assert.equal(stored.schemaVersion, 1);
+  assert.equal(stored.audio.audioUrl, undefined);
+  assert.equal(stored.mediaItems?.[0].objectUrl, undefined);
+  assert.equal(input.audio.audioUrl, 'blob:temporary-audio');
+  assert.equal(input.mediaItems[0].objectUrl, 'blob:temporary-image');
 });
 
 test('project import validation accepts a minimally valid project and rejects malformed data', () => {
