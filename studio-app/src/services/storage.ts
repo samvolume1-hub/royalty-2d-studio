@@ -232,7 +232,7 @@ async function readProjectLocally(projectId: string): Promise<StudioProject | nu
 // per-runtime promise queue in browsers without the Web Locks API.
 const projectSaveQueues = new Map<string, Promise<void>>();
 
-async function withProjectCloudSaveLock<T>(projectId: string, operation: () => Promise<T>): Promise<T> {
+export async function withProjectCloudSaveLock<T>(projectId: string, operation: () => Promise<T>): Promise<T> {
   const lockName = `royalty-2d-cloud-project:${projectId}`;
   if (typeof navigator !== 'undefined' && navigator.locks?.request) {
     return navigator.locks.request(lockName, { mode: 'exclusive' }, operation);
