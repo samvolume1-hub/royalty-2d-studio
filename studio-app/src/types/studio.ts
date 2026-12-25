@@ -523,6 +523,7 @@ export interface ImportedMediaItem {
   mimeType: string;
   objectUrl?: string;
   dataUrl?: string;
+  cloudAssetId?: string;
   durationSec?: number;
   width?: number;
   height?: number;
@@ -544,6 +545,7 @@ export interface AudioState {
   dialogueText: string;
   markers: AudioMarker[];
   audioUrl?: string;
+  cloudAssetId?: string;
 }
 
 export interface ProjectSettings {
