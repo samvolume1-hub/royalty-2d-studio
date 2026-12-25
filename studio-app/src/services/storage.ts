@@ -1,5 +1,6 @@
 import { AssetRecord, PanelLayout, StudioProject } from '../types/studio';
 import { deleteCloudAsset, deleteCloudProject, getCloudAssetDownloadUrl, listCloudAssets, listCloudProjects, saveCloudProject, uploadCloudAsset } from './cloud';
+import { deleteLocalMediaBlob, deleteLocalMediaForProject, readPendingLocalMedia, restoreLocalMediaUrls, uploadPendingLocalMedia } from './offlineMedia';
 
 const DB_NAME = 'Royalty2DStudioDB';
 const DB_VERSION = 2;
@@ -258,6 +259,43 @@ export async function syncPendingProjects(): Promise<{ synced: number; pending: 
     }
   }
 
+  // Upload locally preserved media before project sync so cloud metadata can reference
+  // the completed object upload. The source Blob remains local for offline playback.
+  try {
+    const pendingMedia = await readPendingLocalMedia();
+    for (const media of pendingMedia) {
+      try {
+        if (deletions.some((entry) => entry.projectId === media.projectId)) {
+          await deleteLocalMediaBlob(media.id);
+          continue;
+        }
+        const project = await readProjectLocally(media.projectId);
+        const itemExists = project?.mediaItems?.some((item) => item.id === media.id);
+        if (!project || !itemExists) {
+          await deleteLocalMediaBlob(media.id);
+          continue;
+        }
+        const cloudAssetId = await uploadPendingLocalMedia(media);
+        const mediaItems = (project.mediaItems || []).map((item) =>
+          item.id === media.id ? { ...item, cloudAssetId } : item
+        );
+        const audioItem = mediaItems.find((item) => item.id === media.id && item.kind === 'audio');
+        const updatedProject: StudioProject = {
+          ...project,
+          mediaItems,
+          audio: audioItem ? { ...project.audio, cloudAssetId } : project.audio,
+        };
+        const saved = await saveProjectToDb(updatedProject);
+        if (!saved.ok) throw new Error(saved.error || 'Unable to save media cloud reference.');
+        synced += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+  } catch {
+    failed += 1;
+  }
+
   let entries: PendingProjectSync[];
   try {
     entries = await readPendingProjectSyncEntries();
@@ -424,7 +462,18 @@ export async function loadProjectFromDb(id: string): Promise<StudioProject | nul
       req.onerror = () => reject(req.error);
     });
     db.close();
-    return item ? await hydrateProjectCloudMedia(item) : null;
+    if (!item) return null;
+    const mediaItems = await restoreLocalMediaUrls(item.mediaItems || []);
+    const localAudio = mediaItems.find((media) => media.kind === 'audio');
+    const restored = {
+      ...item,
+      mediaItems,
+      audio: {
+        ...item.audio,
+        audioUrl: localAudio?.objectUrl || item.audio.audioUrl,
+      },
+    };
+    return await hydrateProjectCloudMedia(restored);
   } catch {
     return null;
   }
@@ -444,6 +493,7 @@ export async function deleteProjectFromDb(id: string): Promise<void> {
     tx.onabort = () => reject(tx.error || new Error('Unable to delete local project.'));
   });
   db.close();
+  await deleteLocalMediaForProject(id).catch(() => undefined);
   try {
     await deleteCloudProject(id);
     await clearPendingProjectDeletion(id);
