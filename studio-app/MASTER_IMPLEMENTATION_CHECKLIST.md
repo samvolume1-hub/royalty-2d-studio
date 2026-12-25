@@ -212,9 +212,14 @@
 
 **Verification boundary:** The live cloud lifecycle steps in this CI run target the currently deployed Render service, which does not yet contain the PR #28 server route. The compare-and-swap server behavior was exercised through the isolated Playwright mock, not yet against a deployed preview server. PR #28 remains OPEN and UNMERGED; do not deploy or merge it until server-side behavior has a safe live verification path.
 
-**Additional T4 gap discovered:** Imported audio/video media use transient `blob:` object URLs. `serializeProjectForStorage` strips those URLs, and the import flow does not persist the source Blob in IndexedDB. If cloud upload fails while offline, the media item can remain in the project but its actual media bytes are unavailable after reload. This needs a separate local-media persistence and retry slice before T4 can be called complete.
+**T4 follow-up implementation — 2026-12-25 (same PR #28 branch):**
+- Added a separate IndexedDB media store in `studio-app/src/services/offlineMedia.ts` that preserves imported audio/video Blob bytes independently of transient object URLs.
+- Video and audio import now persist source bytes before attempting cloud upload. Successfully uploaded media records retain the local Blob for offline playback; failed uploads remain queued.
+- Project hydration restores object URLs from local Blob records. Reconnect sync uploads pending media, writes the resulting cloud asset ID into the project metadata, and queues/saves the updated project without discarding the local source bytes.
+- Project/media deletion removes local media records; offline project deletion uses a durable tombstone and project listing suppresses tombstoned cloud copies until the delete retry succeeds.
+- Added Playwright coverage for offline deletion/reload/reconnect and offline audio bytes surviving reload and uploading on reconnect.
 
-**Other remaining T4 checks:** offline deletion/tombstone behavior, media upload retry, and live verification of the server compare-and-swap route. T4 remains IN PROGRESS.
+**Verification boundary:** These follow-up changes are implemented on the existing PR #28 branch, but their CI runs and browser assertions are not yet confirmed green. The compare-and-swap server route still needs live verification against an isolated preview and disposable database fixture. T4 remains IN PROGRESS until those checks pass.
 
 ### T5 — Drawing and vector editing
 - Exercise every drawing tool and selection operation documented in the blueprint.
