@@ -397,14 +397,14 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     // The toast is emitted only after handleManualSave has evaluated saveProjectToDb's result.
     // Capture it before awaiting version history so a local-only fallback explains a skipped POST.
     const saveNotice = pageA.locator('div.fixed.bottom-3.right-3').filter({
-      hasText: /^(Saved locally\\. Cloud sync pending:|Saved ".+" to this device and the shared cloud workspace\\.)/,
+      hasText: /^(Saved locally\. Cloud sync pending:|Saved ".+" to this device and the shared cloud workspace\.)/,
     });
     await expect(saveNotice, 'manual-save outcome should be visible after the project PUT').toBeVisible({ timeout: 15_000 });
     const saveNoticeText = (await saveNotice.innerText()).trim();
     expect(
       saveNoticeText,
       `Manual save did not confirm cloud sync; version history is intentionally skipped. PUT payload: ${JSON.stringify(savePayload)}`,
-    ).toMatch(/^Saved ".+" to this device and the shared cloud workspace\\.$/);
+    ).toMatch(/^Saved ".+" to this device and the shared cloud workspace\.$/);
 
     const versionResponse = await versionPromise;
     expect(versionResponse.ok(), 'manual cloud save should create a project version').toBe(true);
