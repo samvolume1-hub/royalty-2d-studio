@@ -414,7 +414,7 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     const afterAssetIds = new Set((await listAssets(api)).map((asset) => asset.id));
     for (const id of beforeAssetIds) expect(afterAssetIds.has(id)).toBe(true);
 
-    // An unuploaded presigned URL must be rejected after its actual five-minute expiry.
+    // An unuploaded presigned URL must be rejected after its requested short expiry.
     const expiryResponse = await api.post(`${baseURL}/api/cloud/assets/presign`, {
       data: {
         bucket: 'audio-assets',
