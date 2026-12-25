@@ -59,8 +59,8 @@ function projectFixture(): StudioProject {
       shape('shape-other', 'layer-b'),
     ],
     tracks: [track('track-a', 'shape-a:position', 'shape-a'), track('track-child', 'shape-child:rotation'), track('track-other', 'shape-other:position')],
-    scene: { props: [] } as StudioProject['scene'],
-    audio: { fileName: null, samplePeaks: [], durationSec: 0 } as StudioProject['audio'],
+    scene: { props: [] } as unknown as StudioProject['scene'],
+    audio: { fileName: null, samplePeaks: [], durationSec: 0 } as unknown as StudioProject['audio'],
     mediaItems: [],
   };
 }
