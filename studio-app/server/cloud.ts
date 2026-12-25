@@ -132,9 +132,19 @@ router.delete('/projects/:id', async (req, res) => {
     return;
   }
   try {
+    const projectUuid = stableProjectUuid(id);
+    if (s3) {
+      const assets = await sql`
+        SELECT bucket_name, object_key FROM public.studio_assets
+        WHERE owner_id = ${ownerId}::uuid AND project_id = ${projectUuid}::uuid
+      `;
+      for (const asset of assets) {
+        await s3.send(new DeleteObjectCommand({ Bucket: asset.bucket_name, Key: asset.object_key }));
+      }
+    }
     const result = await sql`
       DELETE FROM public.studio_projects
-      WHERE owner_id = ${ownerId}::uuid AND id = ${stableProjectUuid(id)}::uuid
+      WHERE owner_id = ${ownerId}::uuid AND id = ${projectUuid}::uuid
       RETURNING id
     `;
     res.json({ ok: true, deleted: result.length > 0 });
