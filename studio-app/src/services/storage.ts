@@ -270,9 +270,11 @@ export async function syncPendingProjects(): Promise<{ synced: number; pending: 
           continue;
         }
         const project = await readProjectLocally(media.projectId);
-        const mediaItem = project?.mediaItems?.find((item) => item.id === media.id);
-        if (!project || !mediaItem) {
-          if (!media.cloudAssetId) await deleteLocalMediaBlob(media.id);
+        if (!project) continue;
+        const mediaItem = project.mediaItems?.find((item) => item.id === media.id);
+        if (!mediaItem) {
+          if (media.cloudAssetId) await deleteCloudAsset(media.cloudAssetId).catch(() => undefined);
+          await deleteLocalMediaBlob(media.id);
           continue;
         }
         if (mediaItem.cloudAssetId) {
