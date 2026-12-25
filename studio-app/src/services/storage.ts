@@ -182,7 +182,7 @@ async function writePendingProjectSync(projectId: string, updatedAt: string): Pr
   db.close();
 }
 
-async function clearPendingProjectSync(projectId: string, expectedUpdatedAt: string): Promise<void> {
+async function clearPendingProjectSync(projectId: string, expectedUpdatedAt?: string): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_META, 'readwrite');
@@ -190,7 +190,7 @@ async function clearPendingProjectSync(projectId: string, expectedUpdatedAt: str
     const request = store.get(pendingProjectSyncKey(projectId));
     request.onsuccess = () => {
       const value = request.result?.value as PendingProjectSync | undefined;
-      if (value?.updatedAt === expectedUpdatedAt) store.delete(pendingProjectSyncKey(projectId));
+      if (!expectedUpdatedAt || value?.updatedAt === expectedUpdatedAt) store.delete(pendingProjectSyncKey(projectId));
     };
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error || new Error('Unable to clear cloud sync queue.'));
@@ -253,7 +253,7 @@ export async function syncPendingProjects(): Promise<{ synced: number; pending: 
     try {
       await deleteCloudProject(deletion.projectId);
       await clearPendingProjectDeletion(deletion.projectId);
-      await clearPendingProjectSync(deletion.projectId, (await readPendingProjectSyncEntries()).find((entry) => entry.projectId === deletion.projectId)?.updatedAt || '');
+      await clearPendingProjectSync(deletion.projectId);
     } catch {
       failed += 1;
     }
