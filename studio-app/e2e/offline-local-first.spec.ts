@@ -9,13 +9,24 @@ test('offline project save survives reload and retries cloud sync after reconnec
   });
   await context.route('**/api/cloud/projects', async (route) => {
     if (route.request().method() === 'PUT') {
-      const body = route.request().postDataJSON() as { project?: Record<string, unknown> };
+      const body = route.request().postDataJSON() as { project?: Record<string, unknown>; expectedUpdatedAt?: string | null };
       const project = body.project;
-      if (project && typeof project.id === 'string') cloudProjects.set(project.id, project);
+      const projectId = project && typeof project.id === 'string' ? project.id : '';
+      const current = projectId ? cloudProjects.get(projectId) : undefined;
+      if ((current && body.expectedUpdatedAt !== current.updatedAt) || (!current && body.expectedUpdatedAt !== null)) {
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: false, error: 'Cloud project changed in another session.' }),
+        });
+        return;
+      }
+      const updatedAt = new Date().toISOString();
+      if (projectId) cloudProjects.set(projectId, { ...project, updatedAt });
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ ok: true, updatedAt: new Date().toISOString() }),
+        body: JSON.stringify({ ok: true, updatedAt }),
       });
       return;
     }
