@@ -80,6 +80,7 @@ async function cleanupKnownFailedFixture(api: APIRequestContext): Promise<void> 
   const staleAsset = (await listAssets(api)).find((asset) => asset.file_name === staleFileName);
   if (staleAsset) {
     const cleanup = await api.delete(`${baseURL}/api/cloud/assets/${encodeURIComponent(staleAsset.id)}`);
+    // The API exposes only safe stage/code diagnostics when cleanup fails.
     const cleanupBody = await cleanup.text();
     expect(cleanup.ok(), `stale asset cleanup failed with HTTP ${cleanup.status()}: ${cleanupBody}`).toBe(true);
   }
