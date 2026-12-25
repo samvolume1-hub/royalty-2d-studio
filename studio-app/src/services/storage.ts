@@ -94,6 +94,33 @@ type PendingProjectSync = {
 
 const pendingProjectSyncKey = (projectId: string) => `pendingProjectSync:${projectId}`;
 
+const cloudProjectRevisionKey = (projectId: string) => `cloudProjectRevision:${projectId}`;
+
+async function readCloudProjectRevision(projectId: string): Promise<string | null> {
+  const db = await openDb();
+  const revision = await new Promise<string | null>((resolve, reject) => {
+    const tx = db.transaction(STORE_META, 'readonly');
+    const request = tx.objectStore(STORE_META).get(cloudProjectRevisionKey(projectId));
+    request.onsuccess = () => resolve(typeof request.result?.value === 'string' ? request.result.value : null);
+    request.onerror = () => reject(request.error || new Error('Unable to read cloud project revision.'));
+  });
+  db.close();
+  return revision;
+}
+
+async function writeCloudProjectRevision(projectId: string, revision: string): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_META, 'readwrite');
+    tx.objectStore(STORE_META).put({ key: cloudProjectRevisionKey(projectId), value: revision });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('Unable to store cloud project revision.'));
+    tx.onabort = () => reject(tx.error || new Error('Unable to store cloud project revision.'));
+  });
+  db.close();
+}
+
+
 async function writePendingProjectSync(projectId: string, updatedAt: string): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
@@ -167,11 +194,12 @@ export async function getPendingProjectSyncCount(): Promise<number> {
 export async function syncPendingProjects(): Promise<{ synced: number; pending: number; failed: number }> {
   let synced = 0;
   let failed = 0;
+  let conflicts = 0;
   let entries: PendingProjectSync[];
   try {
     entries = await readPendingProjectSyncEntries();
   } catch {
-    return { synced, pending: 0, failed: 1 };
+    return { synced, pending: 0, failed: 1, conflicts };
   }
 
   for (const entry of entries) {
@@ -181,16 +209,19 @@ export async function syncPendingProjects(): Promise<{ synced: number; pending: 
         await clearPendingProjectSync(entry.projectId, entry.updatedAt);
         continue;
       }
-      await saveCloudProject(project);
+      const expectedUpdatedAt = await readCloudProjectRevision(entry.projectId);
+      const result = await saveCloudProject(project, expectedUpdatedAt);
+      await writeCloudProjectRevision(entry.projectId, result.updatedAt);
       // Do not clear a newer queue entry created while this upload was in flight.
       await clearPendingProjectSync(entry.projectId, entry.updatedAt);
       synced += 1;
-    } catch {
+    } catch (error) {
       failed += 1;
+      if (error instanceof Error && error.message.includes('Cloud project changed')) conflicts += 1;
     }
   }
 
-  return { synced, pending: await getPendingProjectSyncCount(), failed };
+  return { synced, pending: await getPendingProjectSyncCount(), failed, conflicts };
 }
 
 export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boolean; error?: string; warning?: string }> {
@@ -211,7 +242,9 @@ export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boo
     }
 
     try {
-      await saveCloudProject(payload);
+      const expectedUpdatedAt = await readCloudProjectRevision(payload.id);
+      const result = await saveCloudProject(payload, expectedUpdatedAt);
+      await writeCloudProjectRevision(payload.id, result.updatedAt);
       if (!queueWarning) await clearPendingProjectSync(payload.id, payload.updatedAt).catch(() => undefined);
       return { ok: true };
     } catch (err: unknown) {
@@ -240,13 +273,33 @@ export async function listProjectsFromDb(): Promise<StudioProject[]> {
 
     try {
       const remoteList = await listCloudProjects();
+      const pendingIds = new Set((await readPendingProjectSyncEntries()).map((entry) => entry.projectId));
       for (const remote of remoteList) {
         const local = localList.find((item) => item.id === remote.id);
+        if (!local) {
+          await writeProjectLocally(remote);
+          await writeCloudProjectRevision(remote.id, remote.updatedAt);
+          continue;
+        }
+        // Never replace a local draft that is already queued for cloud sync.
+        if (pendingIds.has(remote.id)) continue;
+
         const decision = getProjectSyncDecision(local, remote);
         if (decision === 'download') {
           await writeProjectLocally(remote);
-        } else if (decision === 'upload' && local) {
-          await saveCloudProject(local);
+          await writeCloudProjectRevision(remote.id, remote.updatedAt);
+        } else if (decision === 'upload') {
+          await writePendingProjectSync(local.id, local.updatedAt);
+          try {
+            const expectedUpdatedAt = await readCloudProjectRevision(local.id);
+            const result = await saveCloudProject(local, expectedUpdatedAt);
+            await writeCloudProjectRevision(local.id, result.updatedAt);
+            await clearPendingProjectSync(local.id, local.updatedAt);
+          } catch {
+            // Preserve the local draft and its queue marker when the remote revision changed.
+          }
+        } else {
+          await writeCloudProjectRevision(remote.id, remote.updatedAt);
         }
       }
     } catch {
