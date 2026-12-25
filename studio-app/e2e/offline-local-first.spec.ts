@@ -3,11 +3,14 @@ import { expect, test } from '@playwright/test';
 test('offline project save survives reload and retries cloud sync after reconnect', async ({ browser }) => {
   const context = await browser.newContext();
   const cloudProjects = new Map<string, Record<string, unknown>>();
+  let simulatedOffline = false;
 
   await context.route('**/api/cloud/assets', async (route) => {
+    if (simulatedOffline) return route.abort('internetdisconnected');
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, assets: [] }) });
   });
   await context.route('**/api/cloud/projects', async (route) => {
+    if (simulatedOffline) return route.abort('internetdisconnected');
     if (route.request().method() === 'PUT') {
       const body = route.request().postDataJSON() as { project?: Record<string, unknown>; expectedUpdatedAt?: string | null };
       const project = body.project;
@@ -42,6 +45,7 @@ test('offline project save survives reload and retries cloud sync after reconnec
     await page.goto('/');
     await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
 
+    simulatedOffline = true;
     await context.setOffline(true);
     await page.getByRole('button', { name: 'file', exact: true }).click();
     await page.getByRole('button', { name: 'New Project', exact: true }).click();
@@ -59,6 +63,7 @@ test('offline project save survives reload and retries cloud sync after reconnec
     expect(cloudProjects.size).toBe(0);
 
     // Reconnect and explicitly dispatch the browser event to exercise the retry path.
+    simulatedOffline = false;
     await context.setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible({ timeout: 15_000 });
