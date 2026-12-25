@@ -191,7 +191,7 @@ async function readCloudProjectRevision(projectId: string): Promise<string | nul
   return revision;
 }
 
-async function writeCloudProjectRevision(projectId: string, revision: string): Promise<void> {
+async function writeCloudProjectRevision(projectId: string, revision: string, updateTabSnapshot = true): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_META, 'readwrite');
@@ -201,7 +201,7 @@ async function writeCloudProjectRevision(projectId: string, revision: string): P
     tx.onabort = () => reject(tx.error || new Error('Unable to store cloud project revision.'));
   });
   db.close();
-  tabCloudProjectRevisions.set(projectId, revision);
+  if (updateTabSnapshot) tabCloudProjectRevisions.set(projectId, revision);
 }
 
 async function getExpectedCloudProjectRevision(projectId: string): Promise<string | null> {
@@ -472,7 +472,7 @@ export async function listProjectsFromDb(): Promise<StudioProject[]> {
         const local = localList.find((item) => item.id === remote.id);
         if (!local) {
           await writeProjectLocally(remote);
-          await writeCloudProjectRevision(remote.id, remote.updatedAt);
+          await writeCloudProjectRevision(remote.id, remote.updatedAt, false);
           continue;
         }
         // Never replace a local draft that is already queued for cloud sync.
@@ -481,7 +481,7 @@ export async function listProjectsFromDb(): Promise<StudioProject[]> {
         const decision = getProjectSyncDecision(local, remote);
         if (decision === 'download') {
           await writeProjectLocally(remote);
-          await writeCloudProjectRevision(remote.id, remote.updatedAt);
+          await writeCloudProjectRevision(remote.id, remote.updatedAt, false);
         } else if (decision === 'upload') {
           await writePendingProjectSync(local.id, local.updatedAt);
           try {
@@ -490,7 +490,7 @@ export async function listProjectsFromDb(): Promise<StudioProject[]> {
             // Preserve the local draft and its queue marker when the remote revision changed.
           }
         } else {
-          await writeCloudProjectRevision(remote.id, remote.updatedAt);
+          await writeCloudProjectRevision(remote.id, remote.updatedAt, false);
         }
       }
     } catch {
@@ -590,6 +590,7 @@ export async function deleteProjectFromDb(id: string): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       const tx = cleanupDb.transaction(STORE_META, 'readwrite');
       tx.objectStore(STORE_META).delete(cloudProjectRevisionKey(id));
+      tabCloudProjectRevisions.delete(id);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error || new Error('Unable to clear deleted project revision.'));
       tx.onabort = () => reject(tx.error || new Error('Unable to clear deleted project revision.'));
