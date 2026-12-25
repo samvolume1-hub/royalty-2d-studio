@@ -45,6 +45,28 @@ export function deleteCloudProject(id: string): Promise<{ ok: boolean; deleted: 
   return cloudRequest(`/projects/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
+async function uploadPresignedAsset(
+  assetId: string,
+  url: string,
+  headers: Record<string, string>,
+  body: BodyInit,
+): Promise<void> {
+  try {
+    const uploaded = await fetch(url, {
+      method: 'PUT',
+      headers,
+      body,
+    });
+    if (!uploaded.ok) {
+      throw new Error(`Cloud upload failed (HTTP ${uploaded.status}).`);
+    }
+  } catch (error) {
+    // A failed or interrupted PUT leaves a presign metadata row unless it is explicitly removed.
+    await deleteCloudAsset(assetId).catch(() => undefined);
+    throw error instanceof Error ? error : new Error('Cloud upload failed.');
+  }
+}
+
 export async function uploadCloudAsset(input: {
   bucket: 'project-files' | 'imported-assets' | 'audio-assets' | 'exports';
   fileName: string;
@@ -53,12 +75,49 @@ export async function uploadCloudAsset(input: {
   projectId?: string;
   metadata?: Record<string, unknown>;
 }): Promise<{ ok: boolean; asset: { id: string; file_name: string; bucket_name: string } }> {
-  return cloudRequest('/assets', {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
-}
+  const libraryAssetId = input.bucket === 'imported-assets' && input.metadata?.kind === 'studio-library' && typeof input.metadata.assetId === 'string'
+    ? input.metadata.assetId
+    : null;
+  // Keep local-first uploads moving if the listing endpoint is temporarily unavailable.
+  const previousAssets = libraryAssetId ? await listCloudAssets().catch(() => []) : [];
+  const previousAssetIds = [...new Set(previousAssets
+    .filter((row) => {
+      const metadata = row.metadata as Record<string, unknown> | undefined;
+      return metadata?.kind === 'studio-library'
+        && metadata.assetId === libraryAssetId
+        && typeof row.id === 'string';
+    })
+    .map((row) => String(row.id)))];
 
+  const base64 = input.data.replace(/^data:[^;]+;base64,/, '');
+  let binary: string;
+  try {
+    binary = atob(base64);
+  } catch {
+    throw new Error('Asset data must be base64 encoded.');
+  }
+  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  const body = new Blob([bytes.buffer as ArrayBuffer], { type: input.mimeType });
+  const prepared = await cloudRequest<{
+    asset: { id: string; file_name: string; bucket_name: string };
+    url: string;
+    headers: Record<string, string>;
+  }>('/assets/presign', {
+    method: 'POST',
+    body: JSON.stringify({
+      bucket: input.bucket,
+      fileName: input.fileName,
+      mimeType: input.mimeType,
+      byteSize: bytes.byteLength,
+      projectId: input.projectId,
+      metadata: input.metadata,
+    }),
+  });
+  await uploadPresignedAsset(prepared.asset.id, prepared.url, prepared.headers, body);
+  // Replace old library versions only after the new object is safely uploaded.
+  await Promise.all(previousAssetIds.map((id) => deleteCloudAsset(id).catch(() => undefined)));
+  return { ok: true, asset: prepared.asset };
+}
 export async function listCloudAssets(): Promise<Array<Record<string, unknown>>> {
   const result = await cloudRequest<{ assets: Array<Record<string, unknown>> }>('/assets');
   return Array.isArray(result.assets) ? result.assets : [];
@@ -95,14 +154,6 @@ export async function uploadCloudFile(
       projectId,
     }),
   });
-  const uploaded = await fetch(prepared.url, {
-    method: 'PUT',
-    headers: prepared.headers,
-    body: file,
-  });
-  if (!uploaded.ok) {
-    await cloudRequest(`/assets/${encodeURIComponent(prepared.asset.id)}`, { method: 'DELETE' }).catch(() => undefined);
-    throw new Error(`Cloud upload failed (HTTP ${uploaded.status}).`);
-  }
+  await uploadPresignedAsset(prepared.asset.id, prepared.url, prepared.headers, file);
   return { id: prepared.asset.id };
 }

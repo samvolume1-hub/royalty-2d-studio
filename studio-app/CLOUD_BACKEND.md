@@ -42,7 +42,10 @@ Private Neon Object Storage buckets:
 - The Projects Manager merges cloud projects with the local cache.
 - Manual Save creates a version-history snapshot.
 - Imported video and audio use short-lived signed upload/download URLs; the storage credentials stay on the server.
-- Reusable imported library assets are stored in private object storage and restored when the library loads.
+- Reusable imported library assets are serialized as small JSON objects and uploaded through the same short-lived signed PUT flow; `kind` and `assetId` metadata allow clean cross-browser library hydration.
+- Signed upload URLs default to 300 seconds and may be shortened (1–300 seconds); `imported-assets` uploads are capped at 8 MiB and media uploads at 100 MiB.
+- Library asset updates keep the previous object until the replacement PUT succeeds, then remove older versions; hydration chooses the newest version if cleanup is interrupted.
+- The client removes presign metadata when a PUT fails; deletion also tolerates an object that is already absent, so a handled upload failure cannot block project cleanup.
 - If the network is unavailable, local editing and local saves continue. Cloud sync retries on later saves/opening the project list.
 
 ## API
@@ -53,8 +56,7 @@ Private Neon Object Storage buckets:
 - `DELETE /api/cloud/projects/:id`
 - `GET /api/cloud/projects/:id/versions`
 - `POST /api/cloud/projects/:id/versions`
-- `POST /api/cloud/assets/presign`
-- `POST /api/cloud/assets` (small base64 asset uploads)
+- `POST /api/cloud/assets/presign` (creates metadata and returns a short-lived signed PUT URL; accepts optional `metadata` and `expiresInSeconds`)
 - `GET /api/cloud/assets`
 - `GET /api/cloud/assets/:id/download`
 - `DELETE /api/cloud/assets/:id`

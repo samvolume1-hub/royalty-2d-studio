@@ -110,6 +110,25 @@
 
 **Known boundary:** this verifies project persistence and deletion for the current public shared-workspace design. It does not verify media/object-storage round trips (T3), offline/conflict behavior (T4), or simultaneous editing. The API remains intentionally unauthenticated, so the public URL is internet-accessible rather than building-network-only.
 
+### T3 implementation record — IN PROGRESS
+
+**Preflight:** Neon Object Storage confirms the four configured buckets (`project-files`, `imported-assets`, `audio-assets`, `exports`) exist and are private. The Render service has the required storage environment-variable names; the live cloud status reported storage configured without returning credential fields. The Neon Render credential is scoped for storage read/write on the production branch.
+
+**Issues found by the first live test attempt:**
+- The previous server-side base64 `POST /assets` library upload returned HTTP 500. The client library path has been moved to the same short-lived presigned PUT flow as media uploads; the old direct route was removed.
+- A network-level failure during a presigned PUT left its metadata row behind because the client only cleaned up HTTP error responses. Both network and HTTP failures now use one cleanup helper.
+- Neon Object Storage returns 404 for deletion of an object that was never created. Asset and project deletion now treat `NoSuchKey`/404 as already absent and continue removing the exact metadata/project row.
+- Cloud hydration restored the audio blob URL into project state but the Audio workspace did not attach it to the playback element. The audio view now binds the hydrated URL to its element.
+
+**Implementation in PR #23:**
+- Library JSON and media uploads use `POST /assets/presign` and a browser PUT; the server stores whitelisted library metadata (`kind`, `assetId`) before returning the signed URL.
+- Imported library JSON is capped at 8 MiB; other media uploads at 100 MiB. Signed upload expiry defaults to 300 seconds and can be shortened to 1–300 seconds.
+- Library re-uploads retain the previous cloud object until the new PUT succeeds, then remove older rows; hydration chooses the newest row per `assetId` if cleanup is interrupted.
+- Missing-object deletion is idempotent for the exact asset/project being removed.
+- Unit tests cover presigned library upload, network failure cleanup, and HTTP failure cleanup.
+- Live tests cover JSON library upload/download/private access/cross-browser hydration/deletion, real browser media upload and byte verification, audio hydration, upload-failure cleanup, expired URL rejection, and project/object deletion.
+
+**Verification boundary:** PR CI runs the existing T2 live project lifecycle and all local tests. T3 live tests are deliberately run in a follow-up verification PR after PR #23 is merged and the new server/client code is confirmed deployed to Render. The exact disposable fixture left by the first failed test run is cleaned at the start of that post-deploy suite. T3 must remain IN PROGRESS until that live suite passes and the Neon/storage counts return to baseline.
 ### T3 — Cloud asset lifecycle
 - Verify small JSON/library asset uploads and signed audio/video/media uploads.
 - Verify object bytes, metadata, MIME type, size limits, signed download, browser hydration, and deletion.
@@ -204,4 +223,4 @@
 - No live destructive tests have been run as part of this initial inspection.
 
 ## Current task
-**T3 — Cloud asset lifecycle** is next. Use disposable, small test assets only; verify object bytes and metadata without touching existing library or project assets.
+**T3 — Cloud asset lifecycle** is in progress. Use disposable, small test assets only; verify object bytes and metadata without touching existing library or project assets.
