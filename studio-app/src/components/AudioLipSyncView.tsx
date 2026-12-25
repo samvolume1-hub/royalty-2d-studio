@@ -33,6 +33,18 @@ export const AudioLipSyncView: React.FC<AudioLipSyncViewProps> = ({
   const fps = project.settings.fps;
 
   useEffect(() => {
+    const audioElement = audioElRef.current;
+    if (!audioElement) return;
+    if (audio.audioUrl) {
+      audioElement.src = audio.audioUrl;
+      audioElement.load();
+    } else {
+      audioElement.removeAttribute('src');
+      audioElement.load();
+    }
+  }, [audio.audioUrl, audio.fileName]);
+
+  useEffect(() => {
     const canvas = waveRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
