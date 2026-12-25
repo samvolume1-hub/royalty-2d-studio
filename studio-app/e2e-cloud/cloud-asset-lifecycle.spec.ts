@@ -1,0 +1,439 @@
+import { Buffer } from 'node:buffer';
+import { env } from 'node:process';
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type BrowserContext,
+  type Page,
+} from '@playwright/test';
+
+const baseURL = env.STUDIO_BASE_URL || 'https://royalty-2d-studio.onrender.com';
+
+type CloudAsset = {
+  id: string;
+  project_id: string | null;
+  bucket_name: string;
+  file_name: string;
+  mime_type: string;
+  byte_size: number;
+  metadata?: Record<string, unknown>;
+};
+
+type CloudProject = {
+  id: string;
+  name: string;
+  shapes: unknown[];
+  mediaItems?: Array<{ cloudAssetId?: string; name?: string }>;
+  audio?: { cloudAssetId?: string; fileName?: string };
+};
+
+async function pause(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForStorageReady(api: APIRequestContext): Promise<void> {
+  let lastState = 'no response';
+  for (let attempt = 0; attempt < 24; attempt += 1) {
+    try {
+      const response = await api.get(`${baseURL}/api/cloud/status`, { timeout: 15_000 });
+      if (response.ok()) {
+        const status = await response.json();
+        const sensitiveKeys = Object.keys(status).filter((key) => /secret|access.?key|credential/i.test(key));
+        expect(sensitiveKeys, 'cloud status must not expose storage credentials').toEqual([]);
+        if (status.databaseConfigured && status.databaseConnected) {
+          expect(status.storageConfigured, 'S3-compatible object storage must be configured').toBe(true);
+          expect(status.buckets).toContain('imported-assets');
+          expect(status.buckets).toContain('audio-assets');
+          return;
+        }
+        lastState = `databaseConfigured=${status.databaseConfigured}, databaseConnected=${status.databaseConnected}`;
+      } else {
+        lastState = `HTTP ${response.status()}`;
+      }
+    } catch (error) {
+      lastState = error instanceof Error ? error.message : String(error);
+    }
+    await pause(5_000);
+  }
+  throw new Error(`Live cloud storage did not become ready: ${lastState}`);
+}
+
+async function listAssets(api: APIRequestContext): Promise<CloudAsset[]> {
+  const response = await api.get(`${baseURL}/api/cloud/assets`);
+  expect(response.ok(), 'cloud asset listing should succeed').toBe(true);
+  const payload = await response.json();
+  return Array.isArray(payload.assets) ? payload.assets as CloudAsset[] : [];
+}
+
+async function listProjects(api: APIRequestContext): Promise<CloudProject[]> {
+  const response = await api.get(`${baseURL}/api/cloud/projects`);
+  expect(response.ok(), 'cloud project listing should succeed').toBe(true);
+  const payload = await response.json();
+  return Array.isArray(payload.projects) ? payload.projects as CloudProject[] : [];
+}
+
+async function getDownloadUrl(api: APIRequestContext, assetId: string): Promise<{ url: string; expiresIn: number }> {
+  const response = await api.get(`${baseURL}/api/cloud/assets/${encodeURIComponent(assetId)}/download`);
+  expect(response.ok(), 'signed asset download URL should be issued').toBe(true);
+  return await response.json() as { url: string; expiresIn: number };
+}
+
+async function fetchSignedBytes(page: Page, url: string): Promise<{ status: number; contentType: string | null; base64: string }> {
+  return page.evaluate(async (signedUrl) => {
+    const response = await fetch(signedUrl);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    let binary = '';
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+    }
+    return {
+      status: response.status,
+      contentType: response.headers.get('content-type'),
+      base64: btoa(binary),
+    };
+  }, url);
+}
+
+function makeSilentWav(): Buffer {
+  const sampleRate = 44_100;
+  const sampleCount = sampleRate;
+  const dataBytes = sampleCount * 2;
+  const wav = Buffer.alloc(44 + dataBytes);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + dataBytes, 4);
+  wav.write('WAVE', 8);
+  wav.write('fmt ', 12);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(sampleRate, 24);
+  wav.writeUInt32LE(sampleRate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(dataBytes, 40);
+  // A valid one-second, mono, 16-bit PCM silent WAV.
+  return wav;
+}
+
+function isProjectSave(response: { url(): string; request(): { method(): string } }): boolean {
+  return new URL(response.url()).pathname === '/api/cloud/projects'
+    && response.request().method() === 'PUT';
+}
+
+function isVersionCreate(response: { url(): string; request(): { method(): string } }): boolean {
+  return /\/api\/cloud\/projects\/[^/]+\/versions$/.test(new URL(response.url()).pathname)
+    && response.request().method() === 'POST';
+}
+
+async function createProject(page: Page, api: APIRequestContext, name: string): Promise<string> {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'file', exact: true }).click();
+  await page.getByRole('button', { name: 'New Project', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Project name' }).fill(name);
+
+  const savePromise = page.waitForResponse(isProjectSave, { timeout: 60_000 });
+  const versionPromise = page.waitForResponse(isVersionCreate, { timeout: 60_000 });
+  await page.getByTitle('Save to this device and the shared cloud workspace').click();
+  const [saveResponse, versionResponse] = await Promise.all([savePromise, versionPromise]);
+  expect(saveResponse.ok()).toBe(true);
+  expect(versionResponse.ok()).toBe(true);
+
+  const created = (await listProjects(api)).find((project) => project.name === name);
+  expect(created, 'the disposable cloud project should be listed').toBeDefined();
+  return created!.id;
+}
+
+async function openProjectInFreshBrowser(page: Page, name: string): Promise<void> {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await page.getByTitle('Projects Manager').click();
+  const row = page.getByText(name, { exact: true }).locator('xpath=../..');
+  await expect(row).toBeVisible({ timeout: 60_000 });
+  await row.getByRole('button', { name: 'Open', exact: true }).click();
+}
+
+test('JSON library assets upload, stay private, hydrate in a clean browser, and delete', async ({ browser, request }) => {
+  test.setTimeout(180_000);
+  const api = request;
+  await waitForStorageReady(api);
+
+  const beforeIds = new Set((await listAssets(api)).map((asset) => asset.id));
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const assetName = `T3-Library-${suffix}`;
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=',
+    'base64',
+  );
+  const contexts: BrowserContext[] = [];
+  let libraryAssetId: string | undefined;
+  let cloudRowId: string | undefined;
+  let signedDownloadUrl: string | undefined;
+
+  try {
+    const contextA = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    contexts.push(contextA);
+    const pageA = await contextA.newPage();
+    await pageA.goto(baseURL, { waitUntil: 'domcontentloaded' });
+    await expect(pageA.getByText('Royalty 2D Studio', { exact: true })).toBeVisible({ timeout: 60_000 });
+    await pageA.locator('header nav').getByRole('button', { name: 'Assets', exact: true }).click();
+
+    pageA.on('request', (requestEvent) => {
+      if (new URL(requestEvent.url()).pathname === '/api/cloud/assets' && requestEvent.method() === 'POST') {
+        const body = requestEvent.postDataJSON() as { metadata?: { assetId?: string } };
+        libraryAssetId = body.metadata?.assetId;
+      }
+    });
+    const uploadPromise = pageA.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/api/cloud/assets' && response.request().method() === 'POST',
+      { timeout: 60_000 },
+    );
+    await pageA.locator('input[type="file"][accept=".svg,.png,.jpg,.jpeg,.webp"]').setInputFiles({
+      name: `${assetName}.png`,
+      mimeType: 'image/png',
+      buffer: png,
+    });
+    const uploadResponse = await uploadPromise;
+    expect(uploadResponse.status()).toBe(201);
+    await expect(pageA.getByText(assetName, { exact: true })).toBeVisible();
+    expect(libraryAssetId).toBeTruthy();
+
+    const rows = await listAssets(api);
+    const row = rows.find((asset) => asset.metadata?.assetId === libraryAssetId);
+    expect(row, 'the library JSON object should have cloud metadata').toBeDefined();
+    cloudRowId = row!.id;
+    expect(beforeIds.has(cloudRowId)).toBe(false);
+    expect(row!.bucket_name).toBe('imported-assets');
+    expect(row!.file_name).toMatch(/\.json$/);
+    expect(row!.mime_type).toBe('application/json');
+    expect(row!.byte_size).toBeGreaterThan(0);
+    expect(row!.byte_size).toBeLessThanOrEqual(8 * 1024 * 1024);
+
+    const download = await getDownloadUrl(api, cloudRowId);
+    signedDownloadUrl = download.url;
+    expect(download.expiresIn).toBe(300);
+    const downloaded = await fetchSignedBytes(pageA, download.url);
+    expect(downloaded.status).toBe(200);
+    expect(downloaded.contentType).toContain('application/json');
+    const assetJson = JSON.parse(Buffer.from(downloaded.base64, 'base64').toString('utf8'));
+    expect(assetJson.name).toBe(assetName);
+    expect(assetJson.thumbnailUrl).toMatch(/^data:image\/png;base64,/);
+
+    const unsignedUrl = new URL(download.url);
+    unsignedUrl.search = '';
+    const unsignedResponse = await api.get(unsignedUrl.toString());
+    expect([403, 404]).toContain(unsignedResponse.status());
+
+    // Browser B has no IndexedDB or local asset cache; it must hydrate the library JSON from cloud.
+    const contextB = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    contexts.push(contextB);
+    const pageB = await contextB.newPage();
+    await pageB.goto(baseURL, { waitUntil: 'domcontentloaded' });
+    await pageB.locator('header nav').getByRole('button', { name: 'Assets', exact: true }).click();
+    await expect(pageB.getByText(assetName, { exact: true })).toBeVisible({ timeout: 60_000 });
+
+    const assetCard = pageB.getByText(assetName, { exact: true }).locator('xpath=../..');
+    await assetCard.getByTitle('Delete imported asset').click();
+    await expect.poll(async () => (await listAssets(api)).some((asset) => asset.id === cloudRowId)).toBe(false);
+
+    const deletedObjectResponse = await api.get(signedDownloadUrl);
+    expect(deletedObjectResponse.status()).toBe(404);
+
+    const contextC = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    contexts.push(contextC);
+    const pageC = await contextC.newPage();
+    await pageC.goto(baseURL, { waitUntil: 'domcontentloaded' });
+    await pageC.locator('header nav').getByRole('button', { name: 'Assets', exact: true }).click();
+    await expect(pageC.getByText(assetName, { exact: true })).toHaveCount(0);
+
+    const afterIds = new Set((await listAssets(api)).map((asset) => asset.id));
+    for (const id of beforeIds) expect(afterIds.has(id)).toBe(true);
+  } finally {
+    if (cloudRowId) {
+      await api.delete(`${baseURL}/api/cloud/assets/${encodeURIComponent(cloudRowId)}`).catch(() => undefined);
+    }
+    for (const context of contexts) await context.close().catch(() => undefined);
+  }
+});
+
+test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-browser hydration, expiry, and deletion', async ({ browser, request }) => {
+  test.setTimeout(420_000);
+  const api = request;
+  await waitForStorageReady(api);
+
+  const beforeProjects = await listProjects(api);
+  const beforeProjectIds = new Set(beforeProjects.map((project) => project.id));
+  const beforeAssets = await listAssets(api);
+  const beforeAssetIds = new Set(beforeAssets.map((asset) => asset.id));
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const projectName = `T3-Project-${suffix}`;
+  const failedFileName = `T3-Failed-${suffix}.wav`;
+  const audioFileName = `T3-Audio-${suffix}.wav`;
+  const wav = makeSilentWav();
+  const contexts: BrowserContext[] = [];
+  let projectId: string | undefined;
+  let failedAssetId: string | undefined;
+  let mediaAssetId: string | undefined;
+  let mediaDownloadUrl: string | undefined;
+  let expiryAssetId: string | undefined;
+
+  try {
+    const contextA = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    contexts.push(contextA);
+    const pageA = await contextA.newPage();
+    projectId = await createProject(pageA, api, projectName);
+
+    // Force a network-level PUT failure. The client must remove the presigned metadata row.
+    await pageA.route('**/*', async (route) => {
+      const requestEvent = route.request();
+      if (requestEvent.method() === 'PUT' && requestEvent.url().includes('X-Amz-Signature=')) {
+        await route.abort();
+      } else {
+        await route.continue();
+      }
+    });
+    const failedPresignPromise = pageA.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/api/cloud/assets/presign' && response.request().method() === 'POST',
+      { timeout: 60_000 },
+    );
+    const failedPutPromise = pageA.waitForEvent(
+      'requestfailed',
+      (requestEvent) => requestEvent.method() === 'PUT' && requestEvent.url().includes('X-Amz-Signature='),
+    );
+    await pageA.locator('input[type="file"]').last().setInputFiles({
+      name: failedFileName,
+      mimeType: 'audio/wav',
+      buffer: wav,
+    });
+    const failedPresignResponse = await failedPresignPromise;
+    const failedPresign = await failedPresignResponse.json();
+    failedAssetId = failedPresign.asset.id;
+    await failedPutPromise;
+    await expect.poll(async () => (await listAssets(api)).some((asset) => asset.id === failedAssetId)).toBe(false);
+    await pageA.unroute('**/*');
+
+    // Successful browser upload: PUT uses the signed URL and exact Content-Type header.
+    const presignPromise = pageA.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/api/cloud/assets/presign' && response.request().method() === 'POST',
+      { timeout: 60_000 },
+    );
+    const putPromise = pageA.waitForResponse(
+      (response) => response.request().method() === 'PUT' && response.url().includes('X-Amz-Signature='),
+      { timeout: 60_000 },
+    );
+    await pageA.locator('input[type="file"]').last().setInputFiles({
+      name: audioFileName,
+      mimeType: 'audio/wav',
+      buffer: wav,
+    });
+    const presignResponse = await presignPromise;
+    const presign = await presignResponse.json();
+    mediaAssetId = presign.asset.id;
+    expect(presign.expiresIn).toBe(300);
+    expect(presign.headers['Content-Type']).toBe('audio/wav');
+    const putResponse = await putPromise;
+    expect(putResponse.ok()).toBe(true);
+
+    const mediaRow = (await listAssets(api)).find((asset) => asset.id === mediaAssetId);
+    expect(mediaRow, 'uploaded media must have a metadata row').toBeDefined();
+    expect(mediaRow!.bucket_name).toBe('audio-assets');
+    expect(mediaRow!.file_name).toBe(audioFileName);
+    expect(mediaRow!.mime_type).toBe('audio/wav');
+    expect(mediaRow!.byte_size).toBe(wav.length);
+    expect(mediaRow!.project_id).toBeTruthy();
+
+    const download = await getDownloadUrl(api, mediaAssetId);
+    mediaDownloadUrl = download.url;
+    const downloaded = await fetchSignedBytes(pageA, download.url);
+    expect(downloaded.status).toBe(200);
+    expect(downloaded.contentType).toContain('audio/wav');
+    expect(Buffer.from(downloaded.base64, 'base64').equals(wav)).toBe(true);
+
+    const unsignedUrl = new URL(download.url);
+    unsignedUrl.search = '';
+    const unsignedResponse = await api.get(unsignedUrl.toString());
+    expect([403, 404]).toContain(unsignedResponse.status());
+
+    // Save the project after upload so cloud metadata includes its cloudAssetId.
+    const savePromise = pageA.waitForResponse(isProjectSave, { timeout: 60_000 });
+    const versionPromise = pageA.waitForResponse(isVersionCreate, { timeout: 60_000 });
+    await pageA.getByTitle('Save to this device and the shared cloud workspace').click();
+    const [saveResponse, versionResponse] = await Promise.all([savePromise, versionPromise]);
+    expect(saveResponse.ok()).toBe(true);
+    expect(versionResponse.ok()).toBe(true);
+
+    const savedProject = (await listProjects(api)).find((project) => project.id === projectId);
+    expect(savedProject?.audio?.cloudAssetId).toBe(mediaAssetId);
+    expect(savedProject?.mediaItems?.some((item) => item.cloudAssetId === mediaAssetId)).toBe(true);
+
+    // Browser B starts with an empty profile and hydrates the media from its signed download URL.
+    const contextB = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    contexts.push(contextB);
+    const pageB = await contextB.newPage();
+    await openProjectInFreshBrowser(pageB, projectName);
+    await pageB.locator('header nav').getByRole('button', { name: 'Audio', exact: true }).click();
+    await expect(pageB.getByText(audioFileName, { exact: true })).toBeVisible();
+    const hydratedAudioSrc = await pageB.locator('audio').evaluate((element) => (element as HTMLAudioElement).src);
+    expect(hydratedAudioSrc.startsWith('blob:')).toBe(true);
+
+    // Delete the disposable project; the server must remove its media object and metadata.
+    await pageB.getByTitle('Projects Manager').click();
+    const projectRow = pageB.getByText(projectName, { exact: true }).locator('xpath=../..');
+    await expect(projectRow).toBeVisible();
+    await projectRow.getByTitle('Delete project').click();
+    await expect(projectRow).toHaveCount(0);
+    await expect.poll(async () => (await listProjects(api)).some((project) => project.id === projectId)).toBe(false);
+    await expect.poll(async () => (await listAssets(api)).some((asset) => asset.id === mediaAssetId)).toBe(false);
+
+    const deletedMediaResponse = await api.get(mediaDownloadUrl);
+    expect(deletedMediaResponse.status()).toBe(404);
+
+    const afterProjectIds = new Set((await listProjects(api)).map((project) => project.id));
+    for (const id of beforeProjectIds) expect(afterProjectIds.has(id)).toBe(true);
+    const afterAssetIds = new Set((await listAssets(api)).map((asset) => asset.id));
+    for (const id of beforeAssetIds) expect(afterAssetIds.has(id)).toBe(true);
+
+    // An unuploaded presigned URL must be rejected after its actual five-minute expiry.
+    const expiryResponse = await api.post(`${baseURL}/api/cloud/assets/presign`, {
+      data: {
+        bucket: 'project-files',
+        fileName: `T3-Expired-${suffix}.bin`,
+        mimeType: 'application/octet-stream',
+        byteSize: 4,
+      },
+    });
+    expect(expiryResponse.status()).toBe(201);
+    const expiry = await expiryResponse.json();
+    expiryAssetId = expiry.asset.id;
+    expect(expiry.expiresIn).toBe(300);
+    expect(new URL(expiry.url).searchParams.get('X-Amz-Expires')).toBe('300');
+
+    await pause(305_000);
+    const expiredStatus = await pageA.evaluate(async ({ url, mimeType }) => {
+      try {
+        const response = await fetch(url, {
+          method: 'PUT',
+          headers: { 'Content-Type': mimeType },
+          body: new Uint8Array([1, 2, 3, 4]),
+        });
+        return response.status;
+      } catch {
+        return 0;
+      }
+    }, { url: expiry.url as string, mimeType: 'application/octet-stream' });
+    expect(expiredStatus).toBe(403);
+
+    await api.delete(`${baseURL}/api/cloud/assets/${encodeURIComponent(expiryAssetId)}`);
+    await expect.poll(async () => (await listAssets(api)).some((asset) => asset.id === expiryAssetId)).toBe(false);
+  } finally {
+    if (projectId) {
+      await api.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(projectId)}`).catch(() => undefined);
+    }
+    for (const id of [failedAssetId, mediaAssetId, expiryAssetId]) {
+      if (id) await api.delete(`${baseURL}/api/cloud/assets/${encodeURIComponent(id)}`).catch(() => undefined);
+    }
+    for (const context of contexts) await context.close().catch(() => undefined);
+  }
+});
