@@ -61,12 +61,12 @@ async function deleteObjectIfPresent(bucket: string, key: string): Promise<void>
       Code?: string;
       $metadata?: { httpStatusCode?: number };
     };
+    const code = details.name || details.Code;
+    if (code === 'NoSuchBucket') throw error;
     if (
       details.$metadata?.httpStatusCode === 404
-      || details.name === 'NoSuchKey'
-      || details.name === 'NotFound'
-      || details.Code === 'NoSuchKey'
-      || details.Code === 'NotFound'
+      || code === 'NoSuchKey'
+      || code === 'NotFound'
     ) return;
     throw error;
   }
