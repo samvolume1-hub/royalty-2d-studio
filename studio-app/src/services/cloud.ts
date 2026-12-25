@@ -18,9 +18,12 @@ async function cloudRequest<T>(path: string, init?: RequestInit): Promise<T> {
     },
     cache: 'no-store',
   });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok || payload?.ok === false) {
-    throw new Error(payload?.error || `Cloud request failed (HTTP ${response.status}).`);
+  const payload = await response.json().catch(() => null);
+  if (!payload || typeof payload !== 'object' || typeof payload.ok !== 'boolean') {
+    throw new Error('Cloud service returned an invalid response. Check the connection and try again.');
+  }
+  if (!response.ok || payload.ok === false) {
+    throw new Error(payload.error || `Cloud request failed (HTTP ${response.status}).`);
   }
   return payload as T;
 }
