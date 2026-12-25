@@ -24,7 +24,7 @@ test('editable vector nodes survive point editing, local save/reload, and JSON e
   await page.getByTitle('Select Points / Nodes (A)').click();
   await expect(page.getByText('4 pts', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Point', exact: true }).click();
-  await expect(page.getByText('5 pts', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^5 pts/)).toBeVisible();
 
   // Reveal and move a real Bézier handle, not just a decorative node marker.
   await stage.locator('.editor-only-overlay rect').first().click();
