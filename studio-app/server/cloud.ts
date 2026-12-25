@@ -188,6 +188,41 @@ router.post('/projects/:id/versions', async (req, res) => {
   }
 });
 
+router.post('/assets/presign', async (req, res) => {
+  if (!ready(res)) return;
+  if (!s3) {
+    res.status(503).json({ ok: false, error: 'Cloud asset storage is not configured.' });
+    return;
+  }
+  const bucket = cleanName(req.body?.bucket, 40);
+  const fileName = cleanName(req.body?.fileName, 255);
+  const mimeType = cleanName(req.body?.mimeType, 120);
+  const byteSize = Number(req.body?.byteSize);
+  const projectId = cleanName(req.body?.projectId, 180);
+  if (!allowedBuckets.has(bucket) || !fileName || !/^[\\w.+-]+\\/[\\w.+-]+$/.test(mimeType) || !Number.isFinite(byteSize) || byteSize < 1 || byteSize > 100 * 1024 * 1024) {
+    res.status(400).json({ ok: false, error: 'Choose a valid file no larger than 100 MiB.' });
+    return;
+  }
+  const key = `${ownerId}/${projectId ? stableProjectUuid(projectId) : 'library'}/${randomUUID()}-${fileName.replace(/[^\\w.-]/g, '_')}`;
+  try {
+    const rows = await sql`
+      INSERT INTO public.studio_assets
+        (owner_id, project_id, bucket_name, object_key, file_name, mime_type, byte_size, metadata)
+      VALUES
+        (${ownerId}::uuid, ${projectId ? stableProjectUuid(projectId) : null}::uuid,
+         ${bucket}, ${key}, ${fileName}, ${mimeType}, ${byteSize},
+         ${JSON.stringify({ source: 'browser-upload' })}::jsonb)
+      RETURNING id, bucket_name, file_name, mime_type, byte_size
+    `;
+    const url = await getSignedUrl(s3, new PutObjectCommand({
+      Bucket: bucket, Key: key, ContentType: mimeType,
+    }), { expiresIn: 300 });
+    res.status(201).json({ ok: true, asset: rows[0], url, headers: { 'Content-Type': mimeType }, expiresIn: 300 });
+  } catch {
+    res.status(500).json({ ok: false, error: 'Unable to prepare cloud upload.' });
+  }
+});
+
 router.post('/assets', async (req, res) => {
   if (!ready(res)) return;
   if (!s3) {
