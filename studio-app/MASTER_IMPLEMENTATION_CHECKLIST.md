@@ -171,7 +171,29 @@
 - Verify no local draft is silently lost and no cloud failure is reported as a successful cloud save.
 **Acceptance:** local work remains available offline; sync status is truthful; reconnect behavior is deterministic and documented.
 
-### T4 initial code audit — 2026-12-25\n\n**Status:** IN PROGRESS. Inspection only; no T4 application code has been changed yet.\n\n**Files inspected:** `studio-app/src/services/storage.ts`, `studio-app/src/services/cloud.ts`, `studio-app/server/cloud.ts`, `studio-app/src/App.tsx`, `studio-app/tests/cloud-upload.test.ts`, `studio-app/tests/core-services.test.ts`, `studio-app/e2e-cloud/cloud-project-lifecycle.spec.ts`, and `studio-app/playwright.cloud.config.ts`.\n\n**Findings requiring tests/fixes:**\n- `saveProjectToDb` writes to IndexedDB before attempting cloud sync, which is a sound local-first foundation. It returns `{ ok: true, warning }` when the local write succeeds but cloud sync fails.\n- The debounced autosave in `App.tsx` checks only `res.ok` and marks the UI `saved`, ignoring `res.warning`. Therefore a cloud outage can be presented as a successful save even though only the local copy is current.\n- Manual save does surface a local-only/cloud-pending warning, but there is no dedicated reconnect listener or durable retry queue for pending project sync.\n- `listProjectsFromDb` attempts a timestamp-based local/cloud reconciliation during listing and silently falls back to local data when cloud access fails. This is not a deliberate, observable retry mechanism.\n- The cloud project PUT endpoint uses an unconditional `ON CONFLICT ... DO UPDATE`. The client sync decision compares timestamps, but the server does not reject stale writes or require a revision/ETag, so two browsers can overwrite newer cloud data.\n- Existing tests cover cloud asset upload failure cleanup and basic sync-decision logic, but there is no focused IndexedDB offline-save/reconnect test or real-browser offline/conflict test.\n\n**T4 implementation sequence:**\n1. Make local-save success and cloud-sync state distinct in the UI; autosave must never label a local-only save as fully cloud-saved.\n2. Add a durable, idempotent pending-sync/retry path that resumes on reconnect and reports retry failure without losing local edits.\n3. Add server-enforced stale-write/conflict detection before allowing a browser to overwrite a newer cloud revision; preserve both local and remote copies until the conflict is resolved safely.\n4. Add deterministic service tests and Playwright tests using network interruption and two independent browser contexts; verify data survives reload and reconnect.\n\n**Safety boundary:** Use uniquely named disposable projects only. Do not clear IndexedDB, delete cloud projects, or overwrite existing user data as part of these tests.\n\n### T5 — Drawing and vector editing
+### T4 initial code audit — 2026-12-25
+
+**Status:** IN PROGRESS. Inspection only; no T4 application code has been changed yet.
+
+**Files inspected:** `studio-app/src/services/storage.ts`, `studio-app/src/services/cloud.ts`, `studio-app/server/cloud.ts`, `studio-app/src/App.tsx`, `studio-app/tests/cloud-upload.test.ts`, `studio-app/tests/core-services.test.ts`, `studio-app/e2e-cloud/cloud-project-lifecycle.spec.ts`, and `studio-app/playwright.cloud.config.ts`.
+
+**Findings requiring tests/fixes:**
+- `saveProjectToDb` writes to IndexedDB before attempting cloud sync, which is a sound local-first foundation. It returns `{ ok: true, warning }` when the local write succeeds but cloud sync fails.
+- The debounced autosave in `App.tsx` checks only `res.ok` and marks the UI `saved`, ignoring `res.warning`. Therefore a cloud outage can be presented as a successful save even though only the local copy is current.
+- Manual save does surface a local-only/cloud-pending warning, but there is no dedicated reconnect listener or durable retry queue for pending project sync.
+- `listProjectsFromDb` attempts a timestamp-based local/cloud reconciliation during listing and silently falls back to local data when cloud access fails. This is not a deliberate, observable retry mechanism.
+- The cloud project PUT endpoint uses an unconditional `ON CONFLICT ... DO UPDATE`. The client sync decision compares timestamps, but the server does not reject stale writes or require a revision/ETag, so two browsers can overwrite newer cloud data.
+- Existing tests cover cloud asset upload failure cleanup and basic sync-decision logic, but there is no focused IndexedDB offline-save/reconnect test or real-browser offline/conflict test.
+
+**T4 implementation sequence:**
+1. Make local-save success and cloud-sync state distinct in the UI; autosave must never label a local-only save as fully cloud-saved.
+2. Add a durable, idempotent pending-sync/retry path that resumes on reconnect and reports retry failure without losing local edits.
+3. Add server-enforced stale-write/conflict detection before allowing a browser to overwrite a newer cloud revision; preserve both local and remote copies until the conflict is resolved safely.
+4. Add deterministic service tests and Playwright tests using network interruption and two independent browser contexts; verify data survives reload and reconnect.
+
+**Safety boundary:** Use uniquely named disposable projects only. Do not clear IndexedDB, delete cloud projects, or overwrite existing user data as part of these tests.
+
+### T5 — Drawing and vector editing
 - Exercise every drawing tool and selection operation documented in the blueprint.
 - Verify points/handles remain editable; Add/Delete point, Close Shape, Auto-Merge, Lazy Draw, smoothing, grouping, ordering, duplicate, align, undo/redo (where exposed), and SVG import sanitization.
 - Verify no accidental raster flattening of native vector strokes.
