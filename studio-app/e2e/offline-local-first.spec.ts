@@ -244,6 +244,132 @@ test('a stale tab in the same browser cannot reuse another tab latest cloud revi
   }
 });
 
+test('manual save waits for in-flight autosave and publishes the newest local snapshot', async ({ browser }) => {
+  const context = await browser.newContext();
+  const cloudProjects = new Map<string, Record<string, unknown>>();
+  const saveAttempts: Array<{
+    name: string;
+    expectedUpdatedAt: string | null | undefined;
+    status?: number;
+    updatedAt?: string;
+  }> = [];
+  const versionPosts: Array<{ project?: Record<string, unknown>; note?: string }> = [];
+  let revisionCounter = 0;
+  let holdNextUpdate = false;
+  let firstUpdateHeld = false;
+  let signalFirstUpdate!: () => void;
+  let releaseFirstUpdate!: () => void;
+  const firstUpdateStarted = new Promise<void>((resolve) => { signalFirstUpdate = resolve; });
+  const firstUpdateGate = new Promise<void>((resolve) => { releaseFirstUpdate = resolve; });
+
+  await context.route('**/api/cloud/projects', async (route) => {
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON() as {
+        project?: Record<string, unknown>;
+        expectedUpdatedAt?: string | null;
+      };
+      const project = body.project;
+      const projectId = project && typeof project.id === 'string' ? project.id : '';
+      const name = typeof project?.name === 'string' ? project.name : '';
+      const attempt: {
+        name: string;
+        expectedUpdatedAt: string | null | undefined;
+        status?: number;
+        updatedAt?: string;
+      } = { name, expectedUpdatedAt: body.expectedUpdatedAt };
+      saveAttempts.push(attempt);
+
+      if (holdNextUpdate && !firstUpdateHeld) {
+        firstUpdateHeld = true;
+        signalFirstUpdate();
+        await firstUpdateGate;
+      }
+
+      const current = projectId ? cloudProjects.get(projectId) : undefined;
+      if ((current && body.expectedUpdatedAt !== current.updatedAt) || (!current && body.expectedUpdatedAt !== null)) {
+        attempt.status = 409;
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            ok: false,
+            code: 'PROJECT_REVISION_CONFLICT',
+            error: 'Cloud project changed in another session. Your local copy is preserved; the newer cloud copy was not overwritten.',
+          }),
+        });
+        return;
+      }
+
+      const updatedAt = new Date(Date.now() + (++revisionCounter * 1000)).toISOString();
+      if (projectId) cloudProjects.set(projectId, { ...project, updatedAt });
+      attempt.status = 200;
+      attempt.updatedAt = updatedAt;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, updatedAt }) });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, projects: [...cloudProjects.values()] }),
+    });
+  });
+
+  await context.route('**/api/cloud/projects/*/versions', async (route) => {
+    const body = route.request().postDataJSON() as { project?: Record<string, unknown>; note?: string };
+    versionPosts.push(body);
+    await route.fulfill({
+      status: 201,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ok: true,
+        version: { id: `version-${versionPosts.length}`, version_number: versionPosts.length, created_at: new Date().toISOString() },
+      }),
+    });
+  });
+
+  try {
+    const page = await context.newPage();
+    await page.goto('/');
+    await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'file', exact: true }).click();
+    await page.getByRole('button', { name: 'New Project', exact: true }).click();
+    const nameInput = page.getByRole('textbox', { name: 'Project name' });
+    await nameInput.fill('T4 Save Race Fixture');
+    await page.getByTitle('Save to this device and the shared cloud workspace').click();
+    await expect.poll(() => cloudProjects.size).toBe(1);
+    await expect.poll(() => versionPosts.length).toBe(1);
+    const projectId = String([...cloudProjects.values()][0].id);
+
+    holdNextUpdate = true;
+    await nameInput.fill('T4 Autosave Snapshot');
+    await Promise.race([
+      firstUpdateStarted,
+      pause(20_000).then(() => { throw new Error('The debounced autosave never reached the cloud PUT.'); }),
+    ]);
+
+    // Change the editor after autosave has entered the network, then invoke Manual Save.
+    await nameInput.fill('T4 Manual Save Snapshot');
+    await page.getByTitle('Save to this device and the shared cloud workspace').click();
+    await pause(150);
+    expect(saveAttempts, 'manual save must wait behind the in-flight autosave lock').toHaveLength(2);
+
+    releaseFirstUpdate();
+    await expect.poll(() => saveAttempts.length, { timeout: 15_000 }).toBe(3);
+    await expect.poll(() => versionPosts.length, { timeout: 15_000 }).toBe(2);
+
+    expect(saveAttempts[1].name).toBe('T4 Autosave Snapshot');
+    expect(saveAttempts[1].status).toBe(200);
+    expect(saveAttempts[2].name).toBe('T4 Manual Save Snapshot');
+    expect(saveAttempts[2].status).toBe(200);
+    expect(saveAttempts[2].expectedUpdatedAt).toBe(saveAttempts[1].updatedAt);
+    expect(versionPosts[1].project?.name).toBe('T4 Manual Save Snapshot');
+    expect(cloudProjects.get(projectId)?.name).toBe('T4 Manual Save Snapshot');
+  } finally {
+    releaseFirstUpdate();
+    await context.close();
+  }
+});
+
 test('offline project deletion is tombstoned and cannot be resurrected on reload', async ({ browser }) => {
   const context = await browser.newContext();
   const cloudProjects = new Map<string, Record<string, unknown>>();
