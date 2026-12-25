@@ -223,6 +223,7 @@ test('JSON library assets upload, stay private, hydrate in a clean browser, and 
     expect(downloaded.status).toBe(200);
     expect(downloaded.contentType).toContain('application/json');
     const assetJson = JSON.parse(Buffer.from(downloaded.base64, 'base64').toString('utf8'));
+    expect(assetJson.id).toBe(libraryAssetId);
     expect(assetJson.name).toBe(assetName);
     expect(assetJson.thumbnailUrl).toMatch(/^data:image\/png;base64,/);
 
