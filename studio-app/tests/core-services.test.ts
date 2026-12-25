@@ -1,0 +1,138 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { AssetRecord, StudioProject, VectorPoint, VectorShape } from '../src/types/studio';
+import {
+  buildPathFromPoints,
+  insertPointOnSegment,
+  makeRectPoints,
+  parsePathDataToPoints,
+  togglePointSmooth,
+} from '../src/services/vectorNodes';
+import { applyEasing, normalizeSkinWeights, solveTwoBoneIK } from '../src/services/rigMath';
+import { evaluateBehaviorTransform, inferBehaviorForAsset } from '../src/services/libraryBehaviors';
+import { detectAssetCategory, convertAssetToSmartComponent } from '../src/services/smartComponent';
+import { deleteObjectsAndAnimationsFromProject } from '../src/services/projectMutations';
+import { validateProjectImport } from '../src/services/storage';
+
+function asset(overrides: Partial<AssetRecord> = {}): AssetRecord {
+  return {
+    id: 'asset-1', name: 'Oak tree', category: 'props', subcategory: 'nature',
+    kind: 'imported_svg', source: 'test', license: 'CC0', tags: ['tree'],
+    favorite: false, collections: [], dimensions: { width: 120, height: 180 },
+    rigReady: false, views: ['front'], fileFormat: 'SVG', createdAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function shape(id: string, layerId = 'layer-a', links: Partial<VectorShape> = {}): VectorShape {
+  return {
+    id, type: 'path', name: id, layerId, x: 0, y: 0, width: 20, height: 20,
+    rotation: 0, fill: 'none', stroke: '#000', strokeWidth: 1, opacity: 1,
+    visible: true, locked: false, ...links,
+  };
+}
+
+function track(id: string, targetKey: string, ownerId?: string) {
+  return {
+    id, name: id, targetType: 'shape' as const, targetKey, ownerId,
+    visible: true, locked: false, color: '#fff',
+    keyframes: [
+      { id: id + '-0', frame: 0, easing: 'linear' as const, value: 0 },
+      { id: id + '-1', frame: 10, easing: 'linear' as const, value: 10 },
+    ],
+  };
+}
+
+function projectFixture(): StudioProject {
+  return {
+    id: 'project-1', schemaVersion: 1, name: 'Fixture',
+    createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+    settings: {} as StudioProject['settings'],
+    character: {} as StudioProject['character'],
+    layers: [
+      { id: 'layer-a', name: 'A', visible: true, locked: false, opacity: 1, blendMode: 'normal', order: 0, kind: 'vector' },
+      { id: 'layer-b', name: 'B', visible: true, locked: false, opacity: 1, blendMode: 'normal', order: 1, kind: 'vector' },
+    ],
+    shapes: [
+      shape('shape-a'),
+      shape('shape-child', 'layer-b', { parentId: 'shape-a', followGoalId: 'shape-a' }),
+      shape('shape-other', 'layer-b'),
+    ],
+    tracks: [track('track-a', 'shape-a:position', 'shape-a'), track('track-child', 'shape-child:rotation'), track('track-other', 'shape-other:position')],
+    scene: { props: [] } as StudioProject['scene'],
+    audio: { fileName: null, samplePeaks: [], durationSec: 0 } as StudioProject['audio'],
+    mediaItems: [],
+  };
+}
+
+test('vector geometry creates, inserts, smooths and parses editable points', () => {
+  const points = makeRectPoints(10, 20, 40, 30);
+  assert.equal(points.length, 4);
+  assert.match(buildPathFromPoints(points, true), /^M 10 20/);
+  const inserted = insertPointOnSegment(points, 0, true);
+  assert.equal(inserted.length, 5);
+  const smooth = togglePointSmooth(inserted, 1, true);
+  assert.ok(smooth[1].cx1 !== undefined && smooth[1].cx2 !== undefined);
+  const parsed = parsePathDataToPoints(buildPathFromPoints(smooth, true));
+  assert.ok(parsed.points.length >= 4);
+  assert.equal(parsed.closed, true);
+});
+
+test('rig math solves reachable two-bone targets and clamps easing deterministically', () => {
+  const solved = solveTwoBoneIK(0, 0, 20, 20, 30, 30, 1);
+  assert.ok(Number.isFinite(solved.upperDeg));
+  assert.ok(Number.isFinite(solved.lowerDeg));
+  assert.equal(applyEasing(0.5, 'easeIn'), 0.125);
+  assert.equal(applyEasing(2, 'linear'), 1);
+  assert.deepEqual(normalizeSkinWeights({ root: 2, arm: 2 }), { root: 0.5, arm: 0.5 });
+});
+
+test('library behavior inference and evaluation are deterministic', () => {
+  const behavior = inferBehaviorForAsset({ name: 'Oak tree', category: 'props', subcategory: 'nature', tags: ['tree'], vfxType: undefined });
+  assert.equal(behavior.type, 'grass_wave');
+  const first = evaluateBehaviorTransform(behavior, 1.25, 15, 3);
+  const second = evaluateBehaviorTransform(behavior, 1.25, 15, 3);
+  assert.deepEqual(first, second);
+  assert.notEqual(first.dRot, 0);
+});
+
+test('smart component conversion classifies assets and retains editable metadata', () => {
+  assert.equal(detectAssetCategory('Red sports car'), 'vehicles');
+  const converted = convertAssetToSmartComponent(asset({ name: 'Oak tree', svgContent: '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 L10 0 L10 10 Z"/></svg>' }));
+  assert.equal(converted.smartAsset.category, 'environments');
+  assert.equal(converted.smartAsset.kind, 'smart_component');
+  assert.equal(converted.meta.converted, true);
+  assert.ok(converted.meta.nodeCount > 0);
+});
+
+test('cascade deletion removes linked tracks and keyframes and clears surviving references', () => {
+  const input = projectFixture();
+  const result = deleteObjectsAndAnimationsFromProject(input, 'shape', ['shape-a']);
+  assert.deepEqual(result.project.shapes.map((item) => item.id), ['shape-child', 'shape-other']);
+  assert.deepEqual(result.project.tracks.map((item) => item.id), ['track-child', 'track-other']);
+  assert.equal(result.project.shapes[0].parentId, null);
+  assert.equal(result.project.shapes[0].followGoalId, null);
+  assert.equal(result.removedTracks, 1);
+  assert.equal(result.removedKeyframes, 2);
+  assert.equal(input.shapes.length, 3, 'the original project must remain immutable');
+});
+
+test('layer deletion removes its shapes and all animation records targeting those shapes', () => {
+  const input = projectFixture();
+  const result = deleteObjectsAndAnimationsFromProject(input, 'layer', ['layer-a']);
+  assert.deepEqual(result.project.layers.map((item) => item.id), ['layer-b']);
+  assert.deepEqual(result.project.shapes.map((item) => item.id), ['shape-other']);
+  assert.deepEqual(result.project.tracks.map((item) => item.id), ['track-other']);
+});
+
+test('project import validation accepts a minimally valid project and rejects malformed data', () => {
+  const input = {
+    id: 'imported', name: 'Imported', character: {}, settings: {},
+    layers: [], shapes: [], tracks: [],
+  };
+  const valid = validateProjectImport(input);
+  assert.equal(valid.ok, true);
+  assert.equal(valid.project?.id, 'imported');
+  assert.equal(validateProjectImport({ id: 'bad' }).ok, false);
+  assert.equal(validateProjectImport(null).ok, false);
+});
