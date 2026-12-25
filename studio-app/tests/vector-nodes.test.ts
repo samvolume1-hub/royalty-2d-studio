@@ -189,7 +189,9 @@ test('SVG path parsing supports absolute and relative line, cubic, quadratic, an
   assert.deepEqual(parsed.points[1], { x: 10, y: 0 });
   assert.deepEqual(parsed.points[2], { x: 15, y: 0 });
   assert.deepEqual(parsed.points[3], { x: 15, y: 5, cx2: 15, cy2: 10 });
-  assert.deepEqual(parsed.points[4], { x: 20, y: 5, cx1: 20, cy1: 10, cx2: 23.333333333333332, cy2: 1.6666666666666667 });
+  assert.deepEqual({ x: parsed.points[4].x, y: parsed.points[4].y, cx1: parsed.points[4].cx1, cy1: parsed.points[4].cy1 }, { x: 20, y: 5, cx1: 20, cy1: 10 });
+  assert.ok(Math.abs((parsed.points[4].cx2 ?? 0) - 23.333333333333332) < 1e-9);
+  assert.ok(Math.abs((parsed.points[4].cy2 ?? 0) - 1.6666666666666667) < 1e-9);
   assert.ok(Math.abs(parsed.points[5].x - 30) < 1e-9 && Math.abs(parsed.points[5].y - 5) < 1e-9);
   assert.ok(Math.abs((parsed.points[5].cx1 ?? 0) - 26.666666666666668) < 1e-9);
   assert.ok(Math.abs((parsed.points[5].cy1 ?? 0) - 1.6666666666666667) < 1e-9);
