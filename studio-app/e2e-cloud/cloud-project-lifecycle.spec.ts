@@ -17,7 +17,7 @@ async function waitForCloudReady(api: APIRequestContext): Promise<void> {
   let lastState = 'no response';
   for (let attempt = 0; attempt < 24; attempt += 1) {
     try {
-      const response = await api.get('/api/cloud/status', { timeout: 15_000 });
+      const response = await api.get(`${baseURL}/api/cloud/status`, { timeout: 15_000 });
       if (response.ok()) {
         const status = await response.json();
         if (status.databaseConfigured && status.databaseConnected) return;
@@ -34,14 +34,14 @@ async function waitForCloudReady(api: APIRequestContext): Promise<void> {
 }
 
 async function listCloudProjects(api: APIRequestContext): Promise<CloudProject[]> {
-  const response = await api.get('/api/cloud/projects');
+  const response = await api.get(`${baseURL}/api/cloud/projects`);
   expect(response.ok(), 'GET /api/cloud/projects should succeed').toBe(true);
   const payload = await response.json();
   return Array.isArray(payload.projects) ? payload.projects as CloudProject[] : [];
 }
 
 async function listVersions(api: APIRequestContext, projectId: string): Promise<Array<{ version_number: number }>> {
-  const response = await api.get(`/api/cloud/projects/${encodeURIComponent(projectId)}/versions`);
+  const response = await api.get(`${baseURL}/api/cloud/projects/${encodeURIComponent(projectId)}/versions`);
   expect(response.ok(), 'project version listing should succeed').toBe(true);
   const payload = await response.json();
   return Array.isArray(payload.versions) ? payload.versions : [];
@@ -59,7 +59,7 @@ function isProjectSave(response: { url(): string; request(): { method(): string 
 
 test('live shared cloud project survives clean-browser reopen, version snapshots, edit, and delete', async ({ browser, request }) => {
   test.setTimeout(300_000);
-  const api = await request.newContext({ baseURL });
+  const api = request;
   const contexts: BrowserContext[] = [];
   let projectId: string | undefined;
   const fixtureName = `T2 Cloud Lifecycle ${Date.now()}`;
@@ -163,9 +163,8 @@ test('live shared cloud project survives clean-browser reopen, version snapshots
   } finally {
     // Cleanup is restricted to the unique test ID created by this test.
     if (projectId) {
-      await api.delete(`/api/cloud/projects/${encodeURIComponent(projectId)}`).catch(() => undefined);
+      await api.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(projectId)}`).catch(() => undefined);
     }
     for (const context of contexts) await context.close().catch(() => undefined);
-    await api.dispose();
   }
 });
