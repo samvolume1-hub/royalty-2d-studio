@@ -181,13 +181,17 @@ test('JSON library assets upload, stay private, hydrate in a clean browser, and 
     await pageA.locator('header nav').getByRole('button', { name: 'Assets', exact: true }).click();
 
     pageA.on('request', (requestEvent) => {
-      if (new URL(requestEvent.url()).pathname === '/api/cloud/assets' && requestEvent.method() === 'POST') {
+      if (new URL(requestEvent.url()).pathname === '/api/cloud/assets/presign' && requestEvent.method() === 'POST') {
         const body = requestEvent.postDataJSON() as { metadata?: { assetId?: string } };
         libraryAssetId = body.metadata?.assetId;
       }
     });
     const uploadPromise = pageA.waitForResponse(
-      (response) => new URL(response.url()).pathname === '/api/cloud/assets' && response.request().method() === 'POST',
+      (response) => new URL(response.url()).pathname === '/api/cloud/assets/presign' && response.request().method() === 'POST',
+      { timeout: 60_000 },
+    );
+    const putPromise = pageA.waitForResponse(
+      (response) => response.request().method() === 'PUT' && response.url().includes('X-Amz-Signature='),
       { timeout: 60_000 },
     );
     await pageA.locator('input[type="file"][accept=".svg,.png,.jpg,.jpeg,.webp"]').setInputFiles({
@@ -195,8 +199,9 @@ test('JSON library assets upload, stay private, hydrate in a clean browser, and 
       mimeType: 'image/png',
       buffer: png,
     });
-    const uploadResponse = await uploadPromise;
+    const [uploadResponse, putResponse] = await Promise.all([uploadPromise, putPromise]);
     expect(uploadResponse.status()).toBe(201);
+    expect(putResponse.ok(), 'library JSON bytes must upload through the signed PUT URL').toBe(true);
     await expect(pageA.getByText(assetName, { exact: true })).toBeVisible();
     expect(libraryAssetId).toBeTruthy();
 
@@ -262,6 +267,20 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
   test.setTimeout(420_000);
   const api = request;
   await waitForStorageReady(api);
+
+  // Remove only the exact disposable fixture left by the first failing T3 test run.
+  const staleFileName = 'T3-Failed-1798192565664-5awtkp.wav';
+  const staleProjectName = 'T3-Project-1798192565664-5awtkp';
+  const staleAsset = (await listAssets(api)).find((asset) => asset.file_name === staleFileName);
+  if (staleAsset) {
+    const cleanup = await api.delete(`${baseURL}/api/cloud/assets/${encodeURIComponent(staleAsset.id)}`);
+    expect(cleanup.ok(), 'the stale disposable upload metadata should be removable').toBe(true);
+  }
+  const staleProject = (await listProjects(api)).find((project) => project.name === staleProjectName);
+  if (staleProject) {
+    const cleanup = await api.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(staleProject.id)}`);
+    expect(cleanup.ok(), 'the stale disposable project should be removable').toBe(true);
+  }
 
   const beforeProjects = await listProjects(api);
   const beforeProjectIds = new Set(beforeProjects.map((project) => project.id));
@@ -402,15 +421,16 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
         fileName: `T3-Expired-${suffix}.bin`,
         mimeType: 'application/octet-stream',
         byteSize: 4,
+        expiresInSeconds: 5,
       },
     });
     expect(expiryResponse.status()).toBe(201);
     const expiry = await expiryResponse.json();
     expiryAssetId = expiry.asset.id;
-    expect(expiry.expiresIn).toBe(300);
-    expect(new URL(expiry.url).searchParams.get('X-Amz-Expires')).toBe('300');
+    expect(expiry.expiresIn).toBe(5);
+    expect(new URL(expiry.url).searchParams.get('X-Amz-Expires')).toBe('5');
 
-    await pause(305_000);
+    await pause(7_000);
     const expiredStatus = await pageA.evaluate(async ({ url, mimeType }) => {
       try {
         const response = await fetch(url, {
