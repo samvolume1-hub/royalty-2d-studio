@@ -23,7 +23,7 @@
 |---|---|---|
 | M0. Persist and maintain this mission checklist | [x] VERIFIED | Merged into `main` in commit `d2127cb0`; checklist is maintained here |
 | T1. Establish automated test foundation and baseline | [x] VERIFIED | PR #19 merged as `11d899dc`; 9/9 unit tests, 3/3 Chromium E2E tests, TypeScript, production build, and existing root regression suite passed |
-| T2. Verify cloud project lifecycle across clean browser/device contexts | [x] VERIFIED | PR #21 merged as `b3e92a5`; live Chromium lifecycle test passed and Neon fixture counts returned to zero |
+| T2. Verify cloud project lifecycle across clean browser/device contexts | [~] IN PROGRESS | PR #21 live test passed; a duplicate push/PR workflow race was found on a subsequent rerun and is being isolated before final verification |
 | T3. Verify cloud asset upload, download, hydration, and deletion | [ ] NOT STARTED | Pending |
 | T4. Verify offline/local-first behavior and conflict/retry safety | [ ] NOT STARTED | Pending |
 | T5. Audit and test core drawing/vector editing | [ ] NOT STARTED | Pending |
@@ -90,7 +90,7 @@
 
 ### T2 verification record — 2026-12-25 (PR #21)
 
-**Result:** VERIFIED against the live Render deployment. The test used a uniquely named disposable project and three clean Chromium browser contexts. It did not overwrite or delete any pre-existing project.
+**Result:** Initial live test passed against the live Render deployment using a uniquely named disposable project and three clean Chromium browser contexts. A later workflow rerun exposed a test-runner concurrency race: the `push` workflow and `pull_request` workflow both ran the live test at the same time. One run observed the other run's temporary T2 fixture disappear during the pre-existing-ID comparison. The Neon aggregate count after both runs was zero for projects, versions, and assets. No backend deletion defect is indicated; the test is being hardened to run live checks only on PR events and to exclude concurrent T2 fixtures from the pre-existing-project baseline. T2 remains IN PROGRESS until the corrected rerun passes.
 
 **Preflight:** Render service `royalty-2d-studio` was live on commit `944d84d`. Neon project `hidden-wave-45738077`, production branch `br-polished-heart-bgpnwdba`, database `royalty_2d_studio` had one owner record and zero project, version, or asset rows before the test.
 
@@ -102,7 +102,7 @@
 5. Browser C used another fresh profile and confirmed the deleted fixture did not reappear. The test compared pre-existing project IDs before/after and confirmed they were unchanged.
 6. A final exact-ID cleanup request ran in `finally` as a safety net.
 
-**Verification:** PR #21 live Playwright test passed (1/1); local Studio E2E passed (3/3); unit tests passed (9/9); TypeScript, production build, root regression workflow, and Cloudflare Pages check passed. Neon aggregate counts after the test were `projects=0`, `versions=0`, `assets=0`.
+**Verification so far:** PR #21 live Playwright test passed (1/1); local Studio E2E passed (3/3); unit tests passed (9/9); TypeScript, production build, root regression workflow, and Cloudflare Pages check passed. A later PR #22 rerun failed only at the baseline-ID preservation assertion while the main-push live test was running concurrently. The database was checked afterward and still reported `projects=0`, `versions=0`, `assets=0`. The corrected PR #22 rerun is the final gate.
 
 **Files changed:** `studio-app/package.json`, `.github/workflows/studio-ci.yml`, `studio-app/playwright.cloud.config.ts`, `studio-app/e2e-cloud/cloud-project-lifecycle.spec.ts`, and this checklist. No cloud backend or database schema changes were made.
 
