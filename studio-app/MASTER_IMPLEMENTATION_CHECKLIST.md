@@ -219,7 +219,13 @@
 - Project/media deletion removes local media records; offline project deletion uses a durable tombstone and project listing suppresses tombstoned cloud copies until the delete retry succeeds.
 - Added Playwright coverage for offline deletion/reload/reconnect and offline audio bytes surviving reload and uploading on reconnect.
 
-**Verification boundary:** These follow-up changes are implemented on the existing PR #28 branch, but their CI runs and browser assertions are not yet confirmed green. The compare-and-swap server route still needs live verification against an isolated preview and disposable database fixture. T4 remains IN PROGRESS until those checks pass.
+**CI verification update — 2026-12-25:**
+- CI run #116 at `4ba5504a920e2a9694e2f3a4b9d1bfe73974c94f` — PASS across TypeScript, 15 service tests, all 7 browser E2E tests, live shared-cloud project lifecycle, live shared-cloud asset lifecycle, and production build.
+- CI run #117 at `b0ff76d1754a1c0bc7f1eca4e54ea757551f39cd` — PASS across the full same regression sequence.
+- CI run #118 at `7d51850acacc4b2d636f24639e2edba73ea0417a` — final rerun PASS across the full same regression sequence, including all 7 browser E2E tests and both live shared-cloud lifecycle suites.
+- The first run #118 attempt overlapped with another earlier CI run and its disposable T3 asset fixtures, causing preservation assertions to fail because another run cleaned up its own fixtures. After the earlier run completed, rerunning the job passed. Workflow-level concurrency now serializes future live-cloud CI runs; the T2 project preservation assertion excludes known disposable T2/T3 project fixtures.
+
+**Remaining verification boundary:** The current Render production service does not contain PR #28's compare-and-swap server route. Existing live cloud lifecycle tests still target the production deployment and do not exercise this PR's new server implementation. Verify the PR route against an isolated preview deployment and disposable database fixture before merging. Do not point a preview at the production database or mutate existing user projects/assets. T4 remains IN PROGRESS until this server-side check passes.
 
 ### T5 — Drawing and vector editing
 - Exercise every drawing tool and selection operation documented in the blueprint.
