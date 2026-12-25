@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createCloudProjectVersion, uploadCloudFile } from './services/cloud';
+import { deleteLocalMediaBlob, markLocalMediaUploaded, saveLocalMediaBlob } from './services/offlineMedia';
 import { deleteObjectsAndAnimationsFromProject } from './services/projectMutations';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
@@ -1204,10 +1205,12 @@ export default function App() {
           });
 
           const dur = Number.isFinite(probe.duration) ? Number(probe.duration.toFixed(2)) : undefined;
+          await saveLocalMediaBlob(project.id, itemId, file, 'project-files');
           let cloudAssetId: string | undefined;
           try {
             await persistProject(project);
             cloudAssetId = (await uploadCloudFile(file, 'project-files', project.id)).id;
+            await markLocalMediaUploaded(itemId, cloudAssetId);
           } catch (err) {
             notify(`Video imported locally; cloud copy could not be uploaded: ${err instanceof Error ? err.message : 'upload failed'}`, 'warning');
           }
@@ -1264,15 +1267,18 @@ export default function App() {
           }
           await ctx.close();
           const dur = Number(decoded.duration.toFixed(2));
+          const audioItemId = `med_aud_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+          await saveLocalMediaBlob(project.id, audioItemId, file, 'audio-assets');
           let cloudAssetId: string | undefined;
           try {
             await persistProject(project);
             cloudAssetId = (await uploadCloudFile(file, 'audio-assets', project.id)).id;
+            await markLocalMediaUploaded(audioItemId, cloudAssetId);
           } catch (err) {
             notify(`Audio imported locally; cloud copy could not be uploaded: ${err instanceof Error ? err.message : 'upload failed'}`, 'warning');
           }
           const audioItem: ImportedMediaItem = {
-            id: `med_aud_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+            id: audioItemId,
             cloudAssetId,
             name: file.name,
             kind: 'audio',
@@ -2100,7 +2106,7 @@ export default function App() {
                   return { ...p, mediaItems: updatedItems, audio: nextAudio };
                 }, false);
               }}
-              onDeleteMediaItem={(id) => deleteObjectsAndAnimations('media', [id])}
+              onDeleteMediaItem={(id) => { void deleteLocalMediaBlob(id); deleteObjectsAndAnimations('media', [id]); }}
               onSwitchToSelectPoints={() => {
                 setWorkspace('draw');
                 setActiveTool('select_points');
