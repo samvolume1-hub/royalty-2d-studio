@@ -263,12 +263,12 @@ export async function listCustomAssetsFromDb(): Promise<AssetRecord[]> {
         const metadata = row.metadata as Record<string, unknown> | undefined;
         const libraryAssetId = typeof metadata?.assetId === 'string' ? metadata.assetId : '';
         if (metadata?.kind !== 'studio-library' || !row.id || !libraryAssetId || seenLibraryAssetIds.has(libraryAssetId)) continue;
-        seenLibraryAssetIds.add(libraryAssetId);
         const downloadUrl = await getCloudAssetDownloadUrl(String(row.id));
         const response = await fetch(downloadUrl);
         if (!response.ok) continue;
         const asset = await response.json() as AssetRecord;
         if (!asset.id) continue;
+        seenLibraryAssetIds.add(libraryAssetId);
         const localAsset = local.find((item) => item.id === asset.id);
         if (!localAsset || new Date(asset.createdAt).getTime() >= new Date(localAsset.createdAt).getTime()) {
           await writeAssetLocally(asset);
