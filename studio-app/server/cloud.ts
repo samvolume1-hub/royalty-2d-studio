@@ -51,6 +51,20 @@ function cleanName(value: unknown, max = 255): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
+function safeErrorDetails(error: unknown): { code: string; statusCode: number | null } {
+  const details = error as {
+    name?: string;
+    Code?: string;
+    code?: string;
+    statusCode?: number;
+    $metadata?: { httpStatusCode?: number };
+  };
+  return {
+    code: details.Code || details.code || details.name || 'UnknownError',
+    statusCode: details.$metadata?.httpStatusCode ?? details.statusCode ?? null,
+  };
+}
+
 async function deleteObjectIfPresent(bucket: string, key: string): Promise<void> {
   if (!s3) return;
   try {
@@ -344,6 +358,7 @@ router.delete('/assets/:id', async (req, res) => {
     res.status(503).json({ ok: false, error: 'Cloud asset storage is not configured.' });
     return;
   }
+  let stage = 'lookup';
   try {
     const rows = await sql!`
       SELECT bucket_name, object_key FROM public.studio_assets
@@ -353,11 +368,20 @@ router.delete('/assets/:id', async (req, res) => {
       res.json({ ok: true, deleted: false });
       return;
     }
+    stage = 'delete-object';
     await deleteObjectIfPresent(rows[0].bucket_name, rows[0].object_key);
+    stage = 'delete-metadata';
     await sql!`DELETE FROM public.studio_assets WHERE id = ${cleanName(req.params.id, 64)}::uuid AND owner_id = ${ownerId}::uuid`;
     res.json({ ok: true, deleted: true });
-  } catch {
-    res.status(500).json({ ok: false, error: 'Unable to delete cloud asset.' });
+  } catch (error) {
+    const details = safeErrorDetails(error);
+    console.error('[cloud] asset deletion failed', { stage, ...details });
+    res.status(500).json({
+      ok: false,
+      error: 'Unable to delete cloud asset.',
+      stage,
+      ...details,
+    });
   }
 });
 
