@@ -1,5 +1,5 @@
 import { AssetRecord, PanelLayout, StudioProject } from '../types/studio';
-import { deleteCloudProject, listCloudProjects, saveCloudProject } from './cloud';
+import { deleteCloudAsset, deleteCloudProject, listCloudAssets, listCloudProjects, saveCloudProject, uploadCloudAsset } from './cloud';
 
 const DB_NAME = 'Royalty2DStudioDB';
 const DB_VERSION = 1;
@@ -170,17 +170,41 @@ export async function deleteProjectFromDb(id: string): Promise<void> {
   }
 }
 
-export async function saveCustomAssetToDb(asset: AssetRecord): Promise<{ ok: boolean; error?: string }> {
+async function writeAssetLocally(asset: AssetRecord): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_ASSETS, 'readwrite');
+    tx.objectStore(STORE_ASSETS).put(asset);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+function encodeBase64(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+export async function saveCustomAssetToDb(asset: AssetRecord): Promise<{ ok: boolean; error?: string; warning?: string }> {
   try {
-    const db = await openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_ASSETS, 'readwrite');
-      tx.objectStore(STORE_ASSETS).put(asset);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-    return { ok: true };
+    await writeAssetLocally(asset);
+    try {
+      await uploadCloudAsset({
+        bucket: 'imported-assets',
+        fileName: `${asset.id}.json`,
+        mimeType: 'application/json',
+        data: encodeBase64(JSON.stringify(asset)),
+        metadata: { kind: 'studio-library', assetId: asset.id },
+      });
+      return { ok: true };
+    } catch (err: unknown) {
+      return { ok: true, warning: err instanceof Error ? err.message : 'Cloud asset sync is currently unavailable.' };
+    }
   } catch (err: unknown) {
     return { ok: false, error: err instanceof Error ? err.message : 'Unable to save asset.' };
   }
@@ -189,14 +213,39 @@ export async function saveCustomAssetToDb(asset: AssetRecord): Promise<{ ok: boo
 export async function listCustomAssetsFromDb(): Promise<AssetRecord[]> {
   try {
     const db = await openDb();
-    const list = await new Promise<AssetRecord[]>((resolve, reject) => {
+    const local = await new Promise<AssetRecord[]>((resolve, reject) => {
       const tx = db.transaction(STORE_ASSETS, 'readonly');
       const req = tx.objectStore(STORE_ASSETS).getAll();
       req.onsuccess = () => resolve((req.result as AssetRecord[]) || []);
       req.onerror = () => reject(req.error);
     });
     db.close();
-    return list;
+
+    try {
+      const remote = await listCloudAssets();
+      for (const row of remote) {
+        const metadata = row.metadata as Record<string, unknown> | undefined;
+        if (metadata?.kind !== 'studio-library' || !metadata.asset || typeof metadata.asset !== 'object') continue;
+        const asset = metadata.asset as AssetRecord;
+        if (!asset.id) continue;
+        const localAsset = local.find((item) => item.id === asset.id);
+        if (!localAsset || new Date(asset.createdAt).getTime() >= new Date(localAsset.createdAt).getTime()) {
+          await writeAssetLocally(asset);
+        }
+      }
+    } catch {
+      // Local assets remain available if the cloud is offline.
+    }
+
+    const refreshedDb = await openDb();
+    const refreshed = await new Promise<AssetRecord[]>((resolve, reject) => {
+      const tx = refreshedDb.transaction(STORE_ASSETS, 'readonly');
+      const req = tx.objectStore(STORE_ASSETS).getAll();
+      req.onsuccess = () => resolve((req.result as AssetRecord[]) || []);
+      req.onerror = () => reject(req.error);
+    });
+    refreshedDb.close();
+    return refreshed;
   } catch {
     return [];
   }
@@ -211,6 +260,13 @@ export async function deleteCustomAssetFromDb(id: string): Promise<void> {
     tx.onerror = () => reject(tx.error);
   });
   db.close();
+  try {
+    const remote = await listCloudAssets();
+    const match = remote.find((row) => (row.metadata as Record<string, unknown> | undefined)?.assetId === id);
+    if (match?.id) await deleteCloudAsset(String(match.id));
+  } catch {
+    // Keep local deletion available when the cloud is offline.
+  }
 }
 
 export async function estimateStorageUsage(): Promise<{ usageBytes: number; quotaBytes: number } | null> {
