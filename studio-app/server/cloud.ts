@@ -56,7 +56,7 @@ router.get('/status', async (_req, res) => {
   let databaseConnected = false;
   if (databaseConfigured) {
     try {
-      await sql`SELECT 1`;
+      await sql!`SELECT 1`;
       databaseConnected = true;
     } catch {
       databaseConnected = false;
@@ -76,7 +76,7 @@ router.get('/status', async (_req, res) => {
 router.get('/projects', async (_req, res) => {
   if (!ready(res)) return;
   try {
-    const rows = await sql`
+    const rows = await sql!`
       SELECT project_data, created_at, updated_at
       FROM public.studio_projects
       WHERE owner_id = ${ownerId}::uuid
@@ -105,7 +105,7 @@ router.put('/projects', async (req, res) => {
     const projectUuid = stableProjectUuid(projectId);
     const updatedAt = new Date().toISOString();
     const safeProject = { ...project, updatedAt };
-    await sql`
+    await sql!`
       INSERT INTO public.studio_projects
         (id, owner_id, name, schema_version, project_data, updated_at, last_synced_at)
       VALUES
@@ -134,7 +134,7 @@ router.delete('/projects/:id', async (req, res) => {
   try {
     const projectUuid = stableProjectUuid(id);
     if (s3) {
-      const assets = await sql`
+      const assets = await sql!`
         SELECT bucket_name, object_key FROM public.studio_assets
         WHERE owner_id = ${ownerId}::uuid AND project_id = ${projectUuid}::uuid
       `;
@@ -142,7 +142,7 @@ router.delete('/projects/:id', async (req, res) => {
         await s3.send(new DeleteObjectCommand({ Bucket: asset.bucket_name, Key: asset.object_key }));
       }
     }
-    const result = await sql`
+    const result = await sql!`
       DELETE FROM public.studio_projects
       WHERE owner_id = ${ownerId}::uuid AND id = ${projectUuid}::uuid
       RETURNING id
@@ -156,7 +156,7 @@ router.delete('/projects/:id', async (req, res) => {
 router.get('/projects/:id/versions', async (req, res) => {
   if (!ready(res)) return;
   try {
-    const rows = await sql`
+    const rows = await sql!`
       SELECT v.id, v.version_number, v.version_note, v.created_at
       FROM public.studio_project_versions v
       JOIN public.studio_projects p ON p.id = v.project_id AND p.owner_id = v.owner_id
@@ -180,7 +180,7 @@ router.post('/projects/:id/versions', async (req, res) => {
   }
   try {
     const projectUuid = stableProjectUuid(projectId);
-    const inserted = await sql`
+    const inserted = await sql!`
       INSERT INTO public.studio_project_versions
         (project_id, owner_id, version_number, project_data, version_note)
       SELECT
@@ -215,7 +215,7 @@ router.post('/assets/presign', async (req, res) => {
   }
   const key = `${ownerId}/${projectId ? stableProjectUuid(projectId) : 'library'}/${randomUUID()}-${fileName.replace(/[^\w.-]/g, '_')}`;
   try {
-    const rows = await sql`
+    const rows = await sql!`
       INSERT INTO public.studio_assets
         (owner_id, project_id, bucket_name, object_key, file_name, mime_type, byte_size, metadata)
       VALUES
@@ -265,7 +265,7 @@ router.post('/assets', async (req, res) => {
     : `${ownerId}/${projectId ? stableProjectUuid(projectId) : 'library'}/${randomUUID()}-${safeFileName}`;
   try {
     await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: mimeType }));
-    const rows = await sql`
+    const rows = await sql!`
       INSERT INTO public.studio_assets
         (owner_id, project_id, bucket_name, object_key, file_name, mime_type, byte_size, metadata)
       VALUES
@@ -289,7 +289,7 @@ router.post('/assets', async (req, res) => {
 router.get('/assets', async (_req, res) => {
   if (!ready(res)) return;
   try {
-    const rows = await sql`
+    const rows = await sql!`
       SELECT id, project_id, bucket_name, file_name, mime_type, byte_size, metadata, created_at, updated_at
       FROM public.studio_assets WHERE owner_id = ${ownerId}::uuid
       ORDER BY updated_at DESC LIMIT 500
@@ -307,7 +307,7 @@ router.get('/assets/:id/download', async (req, res) => {
     return;
   }
   try {
-    const rows = await sql`
+    const rows = await sql!`
       SELECT bucket_name, object_key, file_name, mime_type
       FROM public.studio_assets WHERE id = ${cleanName(req.params.id, 64)}::uuid
         AND owner_id = ${ownerId}::uuid
@@ -336,7 +336,7 @@ router.delete('/assets/:id', async (req, res) => {
     return;
   }
   try {
-    const rows = await sql`
+    const rows = await sql!`
       SELECT bucket_name, object_key FROM public.studio_assets
       WHERE id = ${cleanName(req.params.id, 64)}::uuid AND owner_id = ${ownerId}::uuid
     `;
@@ -345,7 +345,7 @@ router.delete('/assets/:id', async (req, res) => {
       return;
     }
     await s3.send(new DeleteObjectCommand({ Bucket: rows[0].bucket_name, Key: rows[0].object_key }));
-    await sql`DELETE FROM public.studio_assets WHERE id = ${cleanName(req.params.id, 64)}::uuid AND owner_id = ${ownerId}::uuid`;
+    await sql!`DELETE FROM public.studio_assets WHERE id = ${cleanName(req.params.id, 64)}::uuid AND owner_id = ${ownerId}::uuid`;
     res.json({ ok: true, deleted: true });
   } catch {
     res.status(500).json({ ok: false, error: 'Unable to delete cloud asset.' });
