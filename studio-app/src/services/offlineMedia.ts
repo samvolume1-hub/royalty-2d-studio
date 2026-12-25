@@ -14,6 +14,7 @@ export interface OfflineMediaRecord {
   bucket: OfflineMediaBucket;
   blob: Blob;
   cloudAssetId?: string;
+  metadataSynced?: boolean;
   createdAt: string;
 }
 
@@ -80,6 +81,27 @@ export async function markLocalMediaUploaded(id: string, cloudAssetId: string): 
   }
 }
 
+export async function markLocalMediaMetadataSaved(id: string): Promise<void> {
+  const db = await openMediaDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_MEDIA, 'readwrite');
+      const store = tx.objectStore(STORE_MEDIA);
+      const request = store.get(id);
+      request.onsuccess = () => {
+        const record = request.result as OfflineMediaRecord | undefined;
+        if (record) store.put({ ...record, metadataSynced: true });
+      };
+      request.onerror = () => reject(request.error || new Error('Unable to mark local media metadata as saved.'));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('Unable to mark local media metadata as saved.'));
+      tx.onabort = () => reject(tx.error || new Error('Unable to mark local media metadata as saved.'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
 export async function getLocalMediaBlob(id: string): Promise<Blob | null> {
   const db = await openMediaDb();
   try {
@@ -100,7 +122,7 @@ export async function readPendingLocalMedia(): Promise<OfflineMediaRecord[]> {
     return await new Promise<OfflineMediaRecord[]>((resolve, reject) => {
       const tx = db.transaction(STORE_MEDIA, 'readonly');
       const request = tx.objectStore(STORE_MEDIA).getAll();
-      request.onsuccess = () => resolve((request.result as OfflineMediaRecord[]).filter((record) => !record.cloudAssetId));
+      request.onsuccess = () => resolve((request.result as OfflineMediaRecord[]).filter((record) => !record.metadataSynced));
       request.onerror = () => reject(request.error || new Error('Unable to read pending media uploads.'));
     });
   } finally {
@@ -159,6 +181,7 @@ export async function restoreLocalMediaUrls<T extends {
 }
 
 export async function uploadPendingLocalMedia(record: OfflineMediaRecord): Promise<string> {
+  if (record.cloudAssetId) return record.cloudAssetId;
   const file = new File([record.blob], record.name, { type: record.mimeType });
   const uploaded = await uploadCloudFile(file, record.bucket, record.projectId);
   await markLocalMediaUploaded(record.id, uploaded.id);
