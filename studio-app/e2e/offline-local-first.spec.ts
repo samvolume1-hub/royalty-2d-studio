@@ -257,9 +257,7 @@ test('manual save waits for in-flight autosave and publishes the newest local sn
   let revisionCounter = 0;
   let holdNextUpdate = false;
   let firstUpdateHeld = false;
-  let signalFirstUpdate!: () => void;
   let releaseFirstUpdate!: () => void;
-  const firstUpdateStarted = new Promise<void>((resolve) => { signalFirstUpdate = resolve; });
   const firstUpdateGate = new Promise<void>((resolve) => { releaseFirstUpdate = resolve; });
 
   await context.route('**/api/cloud/projects', async (route) => {
@@ -281,7 +279,6 @@ test('manual save waits for in-flight autosave and publishes the newest local sn
 
       if (holdNextUpdate && !firstUpdateHeld) {
         firstUpdateHeld = true;
-        signalFirstUpdate();
         await firstUpdateGate;
       }
 
