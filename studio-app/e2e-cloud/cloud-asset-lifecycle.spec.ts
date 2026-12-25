@@ -417,9 +417,9 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     // An unuploaded presigned URL must be rejected after its actual five-minute expiry.
     const expiryResponse = await api.post(`${baseURL}/api/cloud/assets/presign`, {
       data: {
-        bucket: 'project-files',
-        fileName: `T3-Expired-${suffix}.bin`,
-        mimeType: 'application/octet-stream',
+        bucket: 'audio-assets',
+        fileName: `T3-Expired-${suffix}.wav`,
+        mimeType: 'audio/wav',
         byteSize: 4,
         expiresInSeconds: 5,
       },
@@ -442,7 +442,7 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
       } catch {
         return 0;
       }
-    }, { url: expiry.url as string, mimeType: 'application/octet-stream' });
+    }, { url: expiry.url as string, mimeType: 'audio/wav' });
     expect(expiredStatus).toBe(403);
 
     await api.delete(`${baseURL}/api/cloud/assets/${encodeURIComponent(expiryAssetId!)}`);
