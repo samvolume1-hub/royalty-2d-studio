@@ -34,10 +34,10 @@ export async function listCloudProjects(): Promise<StudioProject[]> {
   return Array.isArray(result.projects) ? result.projects : [];
 }
 
-export function saveCloudProject(project: StudioProject): Promise<{ ok: boolean; updatedAt: string }> {
+export function saveCloudProject(project: StudioProject, expectedUpdatedAt: string | null = null): Promise<{ ok: boolean; updatedAt: string }> {
   return cloudRequest('/projects', {
     method: 'PUT',
-    body: JSON.stringify({ project }),
+    body: JSON.stringify({ project, expectedUpdatedAt }),
   });
 }
 
