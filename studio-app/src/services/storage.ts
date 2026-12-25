@@ -138,6 +138,31 @@ export async function listProjectsFromDb(): Promise<StudioProject[]> {
   }
 }
 
+async function hydrateProjectCloudMedia(project: StudioProject): Promise<StudioProject> {
+  if (!project.mediaItems?.some((item) => item.cloudAssetId)) return project;
+  const mediaItems = await Promise.all((project.mediaItems || []).map(async (item) => {
+    if (!item.cloudAssetId) return item;
+    try {
+      const url = await getCloudAssetDownloadUrl(item.cloudAssetId);
+      const response = await fetch(url);
+      if (!response.ok) return item;
+      const blob = await response.blob();
+      return { ...item, objectUrl: URL.createObjectURL(blob) };
+    } catch {
+      return item;
+    }
+  }));
+  const audioItem = mediaItems.find((item) => item.kind === 'audio' && item.cloudAssetId === project.audio.cloudAssetId);
+  return {
+    ...project,
+    mediaItems,
+    audio: {
+      ...project.audio,
+      audioUrl: audioItem?.objectUrl || project.audio.audioUrl,
+    },
+  };
+}
+
 export async function loadProjectFromDb(id: string): Promise<StudioProject | null> {
   try {
     const db = await openDb();
@@ -148,7 +173,7 @@ export async function loadProjectFromDb(id: string): Promise<StudioProject | nul
       req.onerror = () => reject(req.error);
     });
     db.close();
-    return item;
+    return item ? await hydrateProjectCloudMedia(item) : null;
   } catch {
     return null;
   }
