@@ -1,0 +1,334 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Royalty 2D Studio — Software Schema",
+  "version": "1.0.0",
+  "generatedAt": "2026-12-24",
+  "application": {
+    "name": "Royalty 2D Studio",
+    "architecture": "Single-window React SPA + Express backend",
+    "stack": {
+      "frontend": ["React 19", "TypeScript", "Vite 8", "Tailwind CSS v4", "lucide-react"],
+      "backend": ["Node.js", "Express 4", "Zod 4", "@google/genai"],
+      "packaging": ["JSZip", "scripts/update-source-zip.mjs"]
+    },
+    "runtimePort": 3000,
+    "visualTheme": {
+      "style": "Flat charcoal/graphite Autodesk Maya / Toon Boom Harmony inspired UI",
+      "backgrounds": ["#202226", "#282B30", "#30343A"],
+      "borderColor": "#3E434B",
+      "accentColor": "#D6B64C"
+    },
+    "invariants": [
+      "Single unified application window with dockable/movable/resizable panels",
+      "Vector-first drawing with editable anchor nodes and optional Bezier handles",
+      "No built-in base characters loaded by default; Character Rig layer starts hidden",
+      "Cascade deletion removes all animation tracks and keyframes when any animated asset is deleted",
+      "Honest interoperability flags: nativeMohoRigIncluded=false, nativeCartoonAnimatorSkeletonIncluded=false",
+      "Source ZIP excludes node_modules, dist, .git, exports, .vite, .cache, coverage, .env* (except .env.example), *.zip, *.log"
+    ]
+  },
+  "workspaceModes": [
+    "draw",
+    "character",
+    "rig",
+    "animate",
+    "scene",
+    "audio",
+    "assets",
+    "export"
+  ],
+  "turnaroundViews": ["front", "three_quarter", "side", "back", "top"],
+  "tools": [
+    "select",
+    "select_points",
+    "move",
+    "rotate",
+    "pen",
+    "pencil",
+    "brush",
+    "eraser",
+    "line",
+    "rect",
+    "ellipse",
+    "polygon",
+    "text",
+    "fill",
+    "eyedropper",
+    "bone",
+    "test_rig",
+    "weight_paint",
+    "anchor",
+    "pan",
+    "zoom"
+  ],
+  "keyboardShortcuts": {
+    "R": "Reset active panel parameters to defaults",
+    "Delete": "Delete selected shape(s), prop(s), or vector point(s) (cascades linked animation keys)",
+    "Ctrl+A": "Select all shapes or points in active context",
+    "Ctrl+D": "Duplicate selected object(s)",
+    "Esc": "Clear selection / cancel active operation",
+    "Ctrl+Left/Middle/Right Mouse": "Viewport pan, zoom, and multi-select/node modifier controls"
+  },
+  "layout": {
+    "dockablePanels": {
+      "tools": { "allowedDocks": ["left", "right", "float"], "defaultDock": "left" },
+      "inspector": { "allowedDocks": ["left", "right", "float"], "defaultDock": "right", "defaultWidth": 310, "widthRange": [240, 460] },
+      "timeline": { "allowedDocks": ["bottom", "top", "float"], "defaultDock": "bottom", "defaultHeight": 215, "heightRange": [130, 380] },
+      "nodeGraph": { "allowedDocks": ["viewport", "float"], "defaultFloating": false }
+    },
+    "hudOverlays": {
+      "inputPreviewHud": { "toggleKey": "showInputPreview", "defaultVisible": true, "shows": ["mouseButtons", "modifierKeys", "activeKeys"] }
+    }
+  },
+  "persistence": {
+    "indexedDb": {
+      "databaseName": "Royalty2DStudioDB",
+      "version": 1,
+      "objectStores": {
+        "projects": { "keyPath": "id", "stores": "StudioProject (blob: URLs stripped on save)" },
+        "assets": { "keyPath": "id", "stores": "AssetRecord" },
+        "meta": { "keyPath": "key", "stores": "lastSavedProjectId and metadata" }
+      }
+    },
+    "localStorage": {
+      "royalty2d_panel_layout_v1": "PanelLayout (widths, heights, collapsed flags, dock edges, floating rects, nodeGraph state, showInputPreview)",
+      "royalty2d_active_project_id_v1": "Last opened project ID"
+    }
+  },
+  "entities": {
+    "StudioProject": {
+      "fields": {
+        "id": "string",
+        "schemaVersion": "number (1)",
+        "name": "string",
+        "createdAt": "ISO timestamp string",
+        "updatedAt": "ISO timestamp string",
+        "settings": "ProjectSettings",
+        "character": "CharacterSpec",
+        "layers": "VectorLayer[]",
+        "shapes": "VectorShape[]",
+        "tracks": "AnimationTrack[]",
+        "scene": "SceneState",
+        "audio": "AudioState",
+        "mediaItems": "ImportedMediaItem[]?"
+      }
+    },
+    "ProjectSettings": {
+      "fields": {
+        "width": "number",
+        "height": "number",
+        "fps": "number",
+        "startFrame": "number",
+        "endFrame": "number",
+        "colorProfile": "'sRGB' | 'Rec.709'",
+        "gridSize": "number",
+        "snapToGrid": "boolean",
+        "showGrid": "boolean",
+        "showAxes": "boolean",
+        "showSafeArea": "boolean",
+        "showOnionSkin": "boolean",
+        "onionBefore": "number",
+        "onionAfter": "number",
+        "showBones": "boolean",
+        "showAnchors": "boolean",
+        "showWeightHeatmap": "boolean",
+        "groundY": "number?",
+        "autoGroundAssets": "boolean?",
+        "showInputPreview": "boolean?",
+        "autoConvertLibraryAssets": "boolean?"
+      }
+    },
+    "VectorShape": {
+      "fields": {
+        "id": "string",
+        "type": "'path' | 'line' | 'rect' | 'ellipse' | 'polygon' | 'text'",
+        "name": "string",
+        "layerId": "string",
+        "x": "number",
+        "y": "number",
+        "width": "number",
+        "height": "number",
+        "rotation": "number",
+        "fill": "string",
+        "stroke": "string",
+        "strokeWidth": "number",
+        "opacity": "number",
+        "points": "Array<{ x, y, cx1?, cy1?, cx2?, cy2? }>?",
+        "d": "string?",
+        "closed": "boolean?",
+        "visible": "boolean",
+        "locked": "boolean",
+        "groupId": "string?",
+        "parentId": "string | null?",
+        "followGoalId": "string | null?",
+        "followStrength": "number? (0..1)",
+        "grounded": "boolean?",
+        "unglued": "boolean?",
+        "isSmartComponent": "boolean?",
+        "behavior": "AssetBehaviorParams?",
+        "smartMeta": "SmartConversionMeta?"
+      }
+    },
+    "ScenePropInstance": {
+      "fields": {
+        "id": "string",
+        "assetId": "string",
+        "name": "string",
+        "x": "number",
+        "y": "number",
+        "scale": "number",
+        "rotation": "number",
+        "opacity": "number",
+        "layer": "'bg' | 'mid' | 'fg'",
+        "color": "string?",
+        "svgContent": "string?",
+        "imageDataUrl": "string?",
+        "category": "AssetCategory?",
+        "parentId": "string | null?",
+        "followGoalId": "string | null?",
+        "followStrength": "number? (0..1)",
+        "grounded": "boolean?",
+        "unglued": "boolean?",
+        "isSmartComponent": "boolean?",
+        "behavior": "AssetBehaviorParams?",
+        "smartMeta": "SmartConversionMeta?"
+      }
+    },
+    "CharacterSpec": {
+      "fields": {
+        "id": "string",
+        "masterId": "string",
+        "name": "string",
+        "category": "'adult' | 'youth' | 'child' | 'elder' | 'stylized'",
+        "proportions": "CharacterProportions (height, headScale, shoulderWidth, torsoLength, waistWidth, hipWidth, armLength, legLength)",
+        "attachments": "SmartAttachment[]",
+        "morphs": "CharacterMorphs (smile, browRaise, browFurrow, blink, eyeLookX, eyeLookY, jawOpen, cheekPuff)",
+        "pose": "CharacterRigPose (rootX/Y + 16 joint rotation angles)",
+        "ikEnabled": "{ arm_l, arm_r, leg_l, leg_r }",
+        "boneWeights": "Record<string, number>",
+        "protectFace": "boolean",
+        "customBones": "BoneDef[]",
+        "autoBehavior": "CharacterAutoBehavior?",
+        "smartBoneDrivers": "SmartBoneDriver[]?"
+      }
+    },
+    "AnimationTrack": {
+      "fields": {
+        "id": "string",
+        "name": "string",
+        "targetType": "'bone' | 'morph' | 'viseme' | 'camera' | 'layer' | 'shape' | 'prop'",
+        "targetKey": "string (e.g. bone key or '<ownerId>:x|y|rotation')",
+        "ownerId": "string? (used for cascade deletion & live transform evaluation)",
+        "characterId": "string?",
+        "visible": "boolean",
+        "locked": "boolean",
+        "color": "string",
+        "keyframes": "Keyframe[]"
+      }
+    },
+    "Keyframe": {
+      "fields": {
+        "id": "string",
+        "frame": "number",
+        "easing": "'linear' | 'easeIn' | 'easeOut' | 'easeInOut' | 'step'",
+        "value": "number | string"
+      }
+    },
+    "AssetRecord": {
+      "fields": {
+        "id": "string",
+        "name": "string",
+        "category": "AssetCategory",
+        "subcategory": "string",
+        "kind": "'vector_master' | 'character_preset' | 'smart_component' | 'vfx_preset' | 'reference_sheet' | 'imported_raster' | 'imported_svg'",
+        "source": "string",
+        "license": "string",
+        "tags": "string[]",
+        "favorite": "boolean",
+        "dimensions": "{ width, height }",
+        "rigReady": "boolean",
+        "views": "TurnaroundView[]",
+        "fileFormat": "string",
+        "autoConvertEnabled": "boolean? (ON by default)",
+        "behavior": "AssetBehaviorParams?",
+        "smartMeta": "SmartConversionMeta?"
+      }
+    },
+    "AssetBehaviorParams": {
+      "supportedTypes": [
+        "none",
+        "grass_wave",
+        "water_flow",
+        "light_fx",
+        "hair_adapt",
+        "cloth_sway",
+        "car_motion",
+        "animal_idle",
+        "fire_fx",
+        "explosion_fx",
+        "rain_fx",
+        "wind_sway",
+        "eye_blink",
+        "breathe",
+        "follow_goal"
+      ],
+      "keyParameters": [
+        "enabled",
+        "speed",
+        "amplitude",
+        "intensity",
+        "windResponse",
+        "lightOn",
+        "flickerMode",
+        "flickerSpeed",
+        "glowLevel",
+        "glowColor",
+        "flowDirection",
+        "wheelSpin",
+        "driveSpeed",
+        "headlightsOn",
+        "bobAmplitude",
+        "tailWagSpeed",
+        "breathSpeed",
+        "blinkIntervalSec",
+        "blinkDurationFrames",
+        "doubleBlinkChance",
+        "parentId",
+        "followGoalId",
+        "followStrength",
+        "grounded",
+        "unglued",
+        "groundOffsetY",
+        "autoScale"
+      ]
+    }
+  },
+  "libraryCategoryRules": {
+    "characters": { "defaultBehavior": "breathe", "groundByDefault": true, "defaultLayer": "mid" },
+    "hair": { "defaultBehavior": "hair_adapt", "groundByDefault": false, "defaultLayer": "mid" },
+    "clothing": { "defaultBehavior": "cloth_sway", "groundByDefault": false, "defaultLayer": "mid" },
+    "faces": { "defaultBehavior": "eye_blink", "groundByDefault": false, "defaultLayer": "mid" },
+    "hands": { "defaultBehavior": "follow_goal", "groundByDefault": false, "defaultLayer": "mid" },
+    "props": { "defaultBehavior": "light_fx", "groundByDefault": true, "defaultLayer": "mid" },
+    "environments": { "defaultBehavior": "grass_wave", "groundByDefault": true, "defaultLayer": "bg" },
+    "buildings": { "defaultBehavior": "none", "groundByDefault": true, "defaultLayer": "bg" },
+    "vehicles": { "defaultBehavior": "car_motion", "groundByDefault": true, "defaultLayer": "mid" },
+    "animals": { "defaultBehavior": "animal_idle", "groundByDefault": true, "defaultLayer": "mid" },
+    "vfx": { "defaultBehavior": "fire_fx", "groundByDefault": false, "defaultLayer": "fg" },
+    "references": { "defaultBehavior": "none", "groundByDefault": false, "defaultLayer": "bg" }
+  },
+  "apiEndpoints": [
+    { "method": "GET", "path": "/api/health", "description": "Server health check and GEMINI_API_KEY configuration status" },
+    { "method": "GET", "path": "/api/source-zip-info", "description": "Returns source-manifest.json metadata for the latest source archive (auto-rebuilds if stale)" },
+    { "method": "GET", "path": "/api/download-source-zip", "description": "Streams exports/royalty-2d-studio-source.zip (auto-rebuilds if stale)" },
+    { "method": "POST", "path": "/api/ai/parse-character", "rateLimit": "20 req/min/IP", "validation": "Zod prompt (2..1200 chars)", "model": "gemini-helium", "fallback": "src/services/localPromptParser.ts" },
+    { "method": "POST", "path": "/api/ai/analyze-reference", "rateLimit": "20 req/min/IP", "validation": "Zod PNG/JPEG/WebP data URL (<= 8MB)", "model": "gemini-helium", "fallback": "src/services/vectorizer.ts" }
+  ],
+  "cascadeDeletionRules": [
+    "Deleting vector shape(s) removes tracks where ownerId matches or targetKey starts with '<shapeId>:'",
+    "Deleting scene prop(s) removes tracks where ownerId matches or targetKey starts with '<propId>:' and clears parentId/followGoalId references",
+    "Deleting a vector layer removes its child shapes and all tracks owned by the layer or removed shapes",
+    "Deleting an imported media item removes its entry and any linked animation tracks",
+    "Deleting a custom library asset finds all placed ScenePropInstance items with sp.assetId === assetId and cascade-deletes them along with all linked tracks and keyframes"
+  ]
+}

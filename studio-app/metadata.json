@@ -1,0 +1,6 @@
+{
+  "name": "Royalty 2D Studio",
+  "description": "Single-window 2D character forge, vector illustration, rigging, animation, lip-sync, VFX, asset library, and Moho/Cartoon Animator export studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

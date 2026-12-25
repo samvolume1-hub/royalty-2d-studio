@@ -1,0 +1,244 @@
+import { AssetRecord, PanelLayout, StudioProject } from '../types/studio';
+
+const DB_NAME = 'Royalty2DStudioDB';
+const DB_VERSION = 1;
+const STORE_PROJECTS = 'projects';
+const STORE_ASSETS = 'assets';
+const STORE_META = 'meta';
+const LAYOUT_KEY = 'royalty2d_panel_layout_v1';
+const ACTIVE_PROJECT_KEY = 'royalty2d_active_project_id_v1';
+
+export const DEFAULT_LAYOUT: PanelLayout = {
+  inspectorWidth: 310,
+  inspectorCollapsed: false,
+  inspectorDock: 'right',
+  inspectorFloat: { x: 900, y: 56, width: 320, height: 500 },
+  timelineHeight: 215,
+  timelineCollapsed: false,
+  timelineDock: 'bottom',
+  timelineFloat: { x: 80, y: 460, width: 780, height: 220 },
+  toolsDock: 'left',
+  toolsFloat: { x: 16, y: 64, width: 52, height: 520 },
+  showNodeGraphInViewport: false,
+  nodeGraphFloating: false,
+  nodeGraphFloat: { x: 260, y: 72, width: 520, height: 390 },
+  showInputPreview: true,
+};
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onerror = () => reject(req.error || new Error('Failed to open IndexedDB'));
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_PROJECTS)) {
+        db.createObjectStore(STORE_PROJECTS, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(STORE_ASSETS)) {
+        db.createObjectStore(STORE_ASSETS, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(STORE_META)) {
+        db.createObjectStore(STORE_META, { keyPath: 'key' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+  });
+}
+
+export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction([STORE_PROJECTS, STORE_META], 'readwrite');
+      const payload: StudioProject = {
+        ...project,
+        audio: project.audio.audioUrl?.startsWith('blob:')
+          ? { ...project.audio, audioUrl: undefined }
+          : project.audio,
+        mediaItems: project.mediaItems?.map((m) =>
+          m.objectUrl?.startsWith('blob:') ? { ...m, objectUrl: undefined } : m
+        ),
+        updatedAt: new Date().toISOString(),
+        schemaVersion: 1,
+      };
+      tx.objectStore(STORE_PROJECTS).put(payload);
+      tx.objectStore(STORE_META).put({ key: 'lastSavedProjectId', value: project.id, updatedAt: payload.updatedAt });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('IndexedDB write failed'));
+      tx.onabort = () => reject(tx.error || new Error('Storage quota may be exceeded'));
+    });
+    db.close();
+    try {
+      localStorage.setItem(ACTIVE_PROJECT_KEY, project.id);
+    } catch {
+      // ignore localStorage fallback errors
+    }
+    return { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Unable to save project.' };
+  }
+}
+
+export async function listProjectsFromDb(): Promise<StudioProject[]> {
+  try {
+    const db = await openDb();
+    const list = await new Promise<StudioProject[]>((resolve, reject) => {
+      const tx = db.transaction(STORE_PROJECTS, 'readonly');
+      const req = tx.objectStore(STORE_PROJECTS).getAll();
+      req.onsuccess = () => resolve((req.result as StudioProject[]) || []);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  } catch {
+    return [];
+  }
+}
+
+export async function loadProjectFromDb(id: string): Promise<StudioProject | null> {
+  try {
+    const db = await openDb();
+    const item = await new Promise<StudioProject | null>((resolve, reject) => {
+      const tx = db.transaction(STORE_PROJECTS, 'readonly');
+      const req = tx.objectStore(STORE_PROJECTS).get(id);
+      req.onsuccess = () => resolve((req.result as StudioProject) || null);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return item;
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteProjectFromDb(id: string): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_PROJECTS, 'readwrite');
+    tx.objectStore(STORE_PROJECTS).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+export async function saveCustomAssetToDb(asset: AssetRecord): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_ASSETS, 'readwrite');
+      tx.objectStore(STORE_ASSETS).put(asset);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    return { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Unable to save asset.' };
+  }
+}
+
+export async function listCustomAssetsFromDb(): Promise<AssetRecord[]> {
+  try {
+    const db = await openDb();
+    const list = await new Promise<AssetRecord[]>((resolve, reject) => {
+      const tx = db.transaction(STORE_ASSETS, 'readonly');
+      const req = tx.objectStore(STORE_ASSETS).getAll();
+      req.onsuccess = () => resolve((req.result as AssetRecord[]) || []);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return list;
+  } catch {
+    return [];
+  }
+}
+
+export async function deleteCustomAssetFromDb(id: string): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_ASSETS, 'readwrite');
+    tx.objectStore(STORE_ASSETS).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+export async function estimateStorageUsage(): Promise<{ usageBytes: number; quotaBytes: number } | null> {
+  try {
+    if (navigator.storage && navigator.storage.estimate) {
+      const est = await navigator.storage.estimate();
+      return {
+        usageBytes: est.usage || 0,
+        quotaBytes: est.quota || 0,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function getActiveProjectId(): string | null {
+  try {
+    return localStorage.getItem(ACTIVE_PROJECT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function loadPanelLayout(): PanelLayout {
+  try {
+    const raw = localStorage.getItem(LAYOUT_KEY);
+    if (!raw) return DEFAULT_LAYOUT;
+    const parsed = JSON.parse(raw) as Partial<PanelLayout>;
+    return {
+      inspectorWidth: Math.min(460, Math.max(240, parsed.inspectorWidth ?? DEFAULT_LAYOUT.inspectorWidth)),
+      inspectorCollapsed: Boolean(parsed.inspectorCollapsed),
+      inspectorDock: parsed.inspectorDock ?? DEFAULT_LAYOUT.inspectorDock,
+      inspectorFloat: parsed.inspectorFloat ?? DEFAULT_LAYOUT.inspectorFloat,
+      timelineHeight: Math.min(380, Math.max(130, parsed.timelineHeight ?? DEFAULT_LAYOUT.timelineHeight)),
+      timelineCollapsed: Boolean(parsed.timelineCollapsed),
+      timelineDock: parsed.timelineDock ?? DEFAULT_LAYOUT.timelineDock,
+      timelineFloat: parsed.timelineFloat ?? DEFAULT_LAYOUT.timelineFloat,
+      toolsDock: parsed.toolsDock ?? DEFAULT_LAYOUT.toolsDock,
+      toolsFloat: parsed.toolsFloat ?? DEFAULT_LAYOUT.toolsFloat,
+      showNodeGraphInViewport: Boolean(parsed.showNodeGraphInViewport),
+      nodeGraphFloating: Boolean(parsed.nodeGraphFloating),
+      nodeGraphFloat: parsed.nodeGraphFloat ?? DEFAULT_LAYOUT.nodeGraphFloat,
+      showInputPreview: parsed.showInputPreview ?? DEFAULT_LAYOUT.showInputPreview,
+    };
+  } catch {
+    return DEFAULT_LAYOUT;
+  }
+}
+
+export function savePanelLayout(layout: PanelLayout): void {
+  try {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+  } catch {
+    // ignore quota errors for layout prefs
+  }
+}
+
+export function validateProjectImport(data: unknown): { ok: boolean; project?: StudioProject; error?: string } {
+  if (!data || typeof data !== 'object') {
+    return { ok: false, error: 'Project file must be a valid JSON object.' };
+  }
+  const obj = data as Partial<StudioProject>;
+  if (!obj.id || !obj.name || !obj.character || !obj.settings) {
+    return { ok: false, error: 'Missing required project fields (id, name, character, settings).' };
+  }
+  if (!Array.isArray(obj.layers) || !Array.isArray(obj.shapes) || !Array.isArray(obj.tracks)) {
+    return { ok: false, error: 'Project layers, shapes, or tracks arrays are invalid.' };
+  }
+  return {
+    ok: true,
+    project: {
+      ...(obj as StudioProject),
+      schemaVersion: obj.schemaVersion || 1,
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
