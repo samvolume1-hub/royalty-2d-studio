@@ -8,7 +8,7 @@ test('Studio boots, navigates its workspaces, and keeps the timeline available',
   await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
 
   for (const workspace of ['Character', 'Rig', 'Animate', 'Scene', 'Audio', 'Assets', 'Export']) {
-    await page.getByRole('button', { name: workspace, exact: true }).click();
+    await page.locator('header nav').getByRole('button', { name: workspace, exact: true }).click();
   }
 
   await expect(page.getByText('Timeline', { exact: true })).toBeVisible();
