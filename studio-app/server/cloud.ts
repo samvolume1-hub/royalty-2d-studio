@@ -213,7 +213,11 @@ router.post('/assets', async (req, res) => {
     return;
   }
   const projectId = cleanName(req.body?.projectId, 180);
-  const key = `${ownerId}/${projectId ? stableProjectUuid(projectId) : 'library'}/${randomUUID()}-${fileName.replace(/[^\w.-]/g, '_')}`;
+  const assetId = cleanName(req.body?.metadata?.assetId, 180);
+  const safeFileName = fileName.replace(/[^\w.-]/g, '_');
+  const key = assetId
+    ? `${ownerId}/library/${createHash('sha256').update(assetId).digest('hex').slice(0, 32)}-${safeFileName}`
+    : `${ownerId}/${projectId ? stableProjectUuid(projectId) : 'library'}/${randomUUID()}-${safeFileName}`;
   try {
     await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: mimeType }));
     const rows = await sql`
@@ -223,6 +227,12 @@ router.post('/assets', async (req, res) => {
         (${ownerId}::uuid, ${projectId ? stableProjectUuid(projectId) : null}::uuid,
          ${bucket}, ${key}, ${fileName}, ${mimeType}, ${body.length},
          ${JSON.stringify(req.body?.metadata || {})}::jsonb)
+      ON CONFLICT (bucket_name, object_key) DO UPDATE SET
+        file_name = EXCLUDED.file_name,
+        mime_type = EXCLUDED.mime_type,
+        byte_size = EXCLUDED.byte_size,
+        metadata = EXCLUDED.metadata,
+        updated_at = now()
       RETURNING id, bucket_name, file_name, mime_type, byte_size, created_at
     `;
     res.status(201).json({ ok: true, asset: rows[0] });
