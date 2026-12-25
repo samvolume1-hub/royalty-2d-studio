@@ -205,6 +205,12 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3600);
   }, []);
 
+  const persistProject = useCallback(async (projectToSave: StudioProject) => {
+    const result = await saveProjectToDb(projectToSave);
+    setSaveStatus(!result.ok ? 'dirty' : result.warning ? 'local' : 'saved');
+    return result;
+  }, []);
+
   // Load saved project & custom assets from IndexedDB on boot
   useEffect(() => {
     let mounted = true;
@@ -221,7 +227,7 @@ export default function App() {
           const sanitized = stripDeletedBaseCharacters(loaded);
           setProject(sanitized.project);
           if (sanitized.changed) {
-            await saveProjectToDb(sanitized.project);
+            await persistProject(sanitized.project);
           }
           const pendingSyncCount = await getPendingProjectSyncCount();
           setSaveStatus(pendingSyncCount > 0 ? 'local' : 'saved');
@@ -263,7 +269,7 @@ export default function App() {
     if (saveStatus !== 'dirty') return;
     const timer = window.setTimeout(async () => {
       setSaveStatus('saving');
-      const res = await saveProjectToDb(project);
+      const res = await persistProject(project);
       if (res.ok) {
         setSaveStatus(res.warning ? 'local' : 'saved');
       } else {
@@ -593,7 +599,7 @@ export default function App() {
 
   const handleManualSave = useCallback(async () => {
     setSaveStatus('saving');
-    const res = await saveProjectToDb(project);
+    const res = await persistProject(project);
     if (res.ok) {
       setSaveStatus(res.warning ? 'local' : 'saved');
       if (!res.warning) {
@@ -1085,7 +1091,7 @@ export default function App() {
       }
       const sanitized = stripDeletedBaseCharacters(validated.project);
       setProject(sanitized.project);
-      await saveProjectToDb(sanitized.project);
+      await persistProject(sanitized.project);
       setHistoryPast([]);
       setHistoryFuture([]);
       setSaveStatus('saved');
@@ -1196,7 +1202,7 @@ export default function App() {
           const dur = Number.isFinite(probe.duration) ? Number(probe.duration.toFixed(2)) : undefined;
           let cloudAssetId: string | undefined;
           try {
-            await saveProjectToDb(project);
+            await persistProject(project);
             cloudAssetId = (await uploadCloudFile(file, 'project-files', project.id)).id;
           } catch (err) {
             notify(`Video imported locally; cloud copy could not be uploaded: ${err instanceof Error ? err.message : 'upload failed'}`, 'warning');
@@ -1256,7 +1262,7 @@ export default function App() {
           const dur = Number(decoded.duration.toFixed(2));
           let cloudAssetId: string | undefined;
           try {
-            await saveProjectToDb(project);
+            await persistProject(project);
             cloudAssetId = (await uploadCloudFile(file, 'audio-assets', project.id)).id;
           } catch (err) {
             notify(`Audio imported locally; cloud copy could not be uploaded: ${err instanceof Error ? err.message : 'upload failed'}`, 'warning');
@@ -1320,7 +1326,7 @@ export default function App() {
           }
           const sanitized = stripDeletedBaseCharacters(validated.project);
           setProject(sanitized.project);
-          await saveProjectToDb(sanitized.project);
+          await persistProject(sanitized.project);
           setHistoryPast([]);
           setHistoryFuture([]);
           setSaveStatus('saved');
@@ -2438,7 +2444,7 @@ export default function App() {
                 type="button"
                 onClick={async () => {
                   const np = createDefaultProject();
-                  await saveProjectToDb(np);
+                  await persistProject(np);
                   setProject(np);
                   setShowProjectsModal(false);
                   notify('Created and saved new studio project.', 'info');
@@ -2474,7 +2480,7 @@ export default function App() {
                           const sanitized = stripDeletedBaseCharacters(loaded || sp);
                           setProject(sanitized.project);
                           if (sanitized.changed) {
-                            void saveProjectToDb(sanitized.project);
+                            void persistProject(sanitized.project);
                           }
                           setHistoryPast([]);
                           setHistoryFuture([]);
