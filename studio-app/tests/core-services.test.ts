@@ -12,7 +12,7 @@ import { applyEasing, normalizeSkinWeights, solveTwoBoneIK } from '../src/servic
 import { evaluateBehaviorTransform, inferBehaviorForAsset } from '../src/services/libraryBehaviors';
 import { detectAssetCategory, convertAssetToSmartComponent } from '../src/services/smartComponent';
 import { deleteObjectsAndAnimationsFromProject } from '../src/services/projectMutations';
-import { getProjectSyncDecision, serializeProjectForStorage, validateProjectImport } from '../src/services/storage';
+import { getProjectSyncDecision, serializeProjectForStorage, validateProjectImport, withProjectCloudSaveLock } from '../src/services/storage';
 
 function asset(overrides: Partial<AssetRecord> = {}): AssetRecord {
   return {
@@ -128,6 +128,34 @@ test('layer deletion removes its shapes and all animation records targeting thos
 });
 
 
+
+test('project cloud-save lock serializes the same project but allows different projects to proceed', async () => {
+  const events: string[] = [];
+  let releaseFirst!: () => void;
+  const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve; });
+  const first = withProjectCloudSaveLock('project-lock-a', async () => {
+    events.push('first-start');
+    await firstGate;
+    events.push('first-end');
+  });
+  const second = withProjectCloudSaveLock('project-lock-a', async () => {
+    events.push('second-start');
+    events.push('second-end');
+  });
+  const otherProject = withProjectCloudSaveLock('project-lock-b', async () => {
+    events.push('other-start');
+    events.push('other-end');
+  });
+
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(events, ['first-start', 'other-start', 'other-end']);
+  releaseFirst();
+  await Promise.all([first, second, otherProject]);
+  assert.deepEqual(events, [
+    'first-start', 'other-start', 'other-end',
+    'first-end', 'second-start', 'second-end',
+  ]);
+});
 
 test('cloud/local project reconciliation selects the newest timestamp without ambiguous ties', () => {
   const local = { ...projectFixture(), updatedAt: '2026-02-02T00:00:00.000Z' };
