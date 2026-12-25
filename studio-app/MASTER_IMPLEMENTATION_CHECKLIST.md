@@ -23,7 +23,7 @@
 |---|---|---|
 | M0. Persist and maintain this mission checklist | [x] VERIFIED | Merged into `main` in commit `d2127cb0`; checklist is maintained here |
 | T1. Establish automated test foundation and baseline | [x] VERIFIED | PR #19 merged as `11d899dc`; 9/9 unit tests, 3/3 Chromium E2E tests, TypeScript, production build, and existing root regression suite passed |
-| T2. Verify cloud project lifecycle across clean browser/device contexts | [~] IN PROGRESS | Live Render/Neon preflight complete; disposable cross-browser lifecycle test is being added |
+| T2. Verify cloud project lifecycle across clean browser/device contexts | [x] VERIFIED | PR #21 merged as `b3e92a5`; live Chromium lifecycle test passed and Neon fixture counts returned to zero |
 | T3. Verify cloud asset upload, download, hydration, and deletion | [ ] NOT STARTED | Pending |
 | T4. Verify offline/local-first behavior and conflict/retry safety | [ ] NOT STARTED | Pending |
 | T5. Audit and test core drawing/vector editing | [ ] NOT STARTED | Pending |
@@ -87,6 +87,28 @@
 - Confirm cloud state persists after browser storage is cleared in the test browser.
 - Verify delete result and absence from the project list; confirm no unrelated project is affected.
 **Acceptance:** a project created in Browser A can be opened in a clean Browser B using the shared public workspace; all content survives; delete is correctly scoped.
+
+### T2 verification record — 2026-12-25 (PR #21)
+
+**Result:** VERIFIED against the live Render deployment. The test used a uniquely named disposable project and three clean Chromium browser contexts. It did not overwrite or delete any pre-existing project.
+
+**Preflight:** Render service `royalty-2d-studio` was live on commit `944d84d`. Neon project `hidden-wave-45738077`, production branch `br-polished-heart-bgpnwdba`, database `royalty_2d_studio` had one owner record and zero project, version, or asset rows before the test.
+
+**Live interaction sequence:**
+1. Browser A created and saved a uniquely named project through the Studio UI; the cloud API returned success and manual version 1 was listed.
+2. Browser A drew a vector rectangle, renamed the project, saved again, and verified the cloud record contained the updated name and vector shape; manual version 2 was listed.
+3. Browser B used a fresh browser profile, refreshed the live app, found the shared project in Projects Manager, opened it, and confirmed the name and vector content were hydrated from cloud.
+4. Browser B deleted only the disposable fixture through the Projects Manager UI. The cloud project list no longer contained its ID and its version list was empty.
+5. Browser C used another fresh profile and confirmed the deleted fixture did not reappear. The test compared pre-existing project IDs before/after and confirmed they were unchanged.
+6. A final exact-ID cleanup request ran in `finally` as a safety net.
+
+**Verification:** PR #21 live Playwright test passed (1/1); local Studio E2E passed (3/3); unit tests passed (9/9); TypeScript, production build, root regression workflow, and Cloudflare Pages check passed. Neon aggregate counts after the test were `projects=0`, `versions=0`, `assets=0`.
+
+**Files changed:** `studio-app/package.json`, `.github/workflows/studio-ci.yml`, `studio-app/playwright.cloud.config.ts`, `studio-app/e2e-cloud/cloud-project-lifecycle.spec.ts`, and this checklist. No cloud backend or database schema changes were made.
+
+**Merge:** PR #21 merged into `main` as `b3e92a5e92e5b8e1714f64ef62e659c998b0a7e5`.
+
+**Known boundary:** this verifies project persistence and deletion for the current public shared-workspace design. It does not verify media/object-storage round trips (T3), offline/conflict behavior (T4), or simultaneous editing. The API remains intentionally unauthenticated, so the public URL is internet-accessible rather than building-network-only.
 
 ### T3 — Cloud asset lifecycle
 - Verify small JSON/library asset uploads and signed audio/video/media uploads.
@@ -182,4 +204,4 @@
 - No live destructive tests have been run as part of this initial inspection.
 
 ## Current task
-**T2 — Cloud project lifecycle** is next. Use disposable test projects and clean browser contexts only; do not delete or overwrite existing user projects.
+**T3 — Cloud asset lifecycle** is next. Use disposable, small test assets only; verify object bytes and metadata without touching existing library or project assets.
