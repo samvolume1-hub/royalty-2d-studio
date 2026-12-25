@@ -15,6 +15,7 @@ test('offline project save survives reload and retries cloud sync after reconnec
       const body = route.request().postDataJSON() as { project?: Record<string, unknown>; expectedUpdatedAt?: string | null };
       const project = body.project;
       const projectId = project && typeof project.id === 'string' ? project.id : '';
+      cloudSaveAttempts.push({ expectedUpdatedAt: body.expectedUpdatedAt, projectUpdatedAt: project?.updatedAt, media: project?.mediaItems });
       const current = projectId ? cloudProjects.get(projectId) : undefined;
       if ((current && body.expectedUpdatedAt !== current.updatedAt) || (!current && body.expectedUpdatedAt !== null)) {
         await route.fulfill({
@@ -78,6 +79,7 @@ test('offline project save survives reload and retries cloud sync after reconnec
 test('a stale browser cannot overwrite a newer cloud project and keeps its local draft', async ({ browser }) => {
   const cloudProjects = new Map<string, Record<string, unknown>>();
   let revisionCounter = 0;
+  const cloudSaveAttempts: Array<{ expectedUpdatedAt?: string | null; projectUpdatedAt?: string; media?: unknown }> = [];
 
   const installCloudRoutes = async (context: Awaited<ReturnType<typeof browser.newContext>>) => {
     await context.route('**/api/cloud/assets', async (route) => {
@@ -365,7 +367,10 @@ test('offline imported audio bytes survive reload and upload on reconnect', asyn
     simulatedOffline = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect.poll(() => mediaUploadCount, { timeout: 15_000 }).toBe(1);
-    await expect.poll(() => cloudProjects.get(projectId)?.mediaItems?.[0]?.cloudAssetId).toBe('t4-offline-audio-asset');
+    await expect.poll(
+      () => cloudProjects.get(projectId)?.mediaItems?.[0]?.cloudAssetId,
+      { message: `cloud media reference should persist; save attempts: ${JSON.stringify(cloudSaveAttempts)}` },
+    ).toBe('t4-offline-audio-asset');
     const retainedBlobSize = await page.evaluate(async () => await new Promise<number>((resolve, reject) => {
       const request = indexedDB.open('Royalty2DStudioOfflineMedia');
       request.onerror = () => reject(request.error);
