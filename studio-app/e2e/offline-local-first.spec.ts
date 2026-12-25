@@ -15,7 +15,6 @@ test('offline project save survives reload and retries cloud sync after reconnec
       const body = route.request().postDataJSON() as { project?: Record<string, unknown>; expectedUpdatedAt?: string | null };
       const project = body.project;
       const projectId = project && typeof project.id === 'string' ? project.id : '';
-      cloudSaveAttempts.push({ expectedUpdatedAt: body.expectedUpdatedAt, projectUpdatedAt: project?.updatedAt, media: project?.mediaItems });
       const current = projectId ? cloudProjects.get(projectId) : undefined;
       if ((current && body.expectedUpdatedAt !== current.updatedAt) || (!current && body.expectedUpdatedAt !== null)) {
         await route.fulfill({
@@ -79,7 +78,6 @@ test('offline project save survives reload and retries cloud sync after reconnec
 test('a stale browser cannot overwrite a newer cloud project and keeps its local draft', async ({ browser }) => {
   const cloudProjects = new Map<string, Record<string, unknown>>();
   let revisionCounter = 0;
-  const cloudSaveAttempts: Array<{ expectedUpdatedAt?: string | null; projectUpdatedAt?: string; media?: unknown }> = [];
 
   const installCloudRoutes = async (context: Awaited<ReturnType<typeof browser.newContext>>) => {
     await context.route('**/api/cloud/assets', async (route) => {
@@ -250,6 +248,7 @@ test('offline imported audio bytes survive reload and upload on reconnect', asyn
   let simulatedOffline = false;
   let mediaUploadCount = 0;
   let revisionCounter = 0;
+  const cloudSaveAttempts: Array<{ expectedUpdatedAt?: string | null; projectUpdatedAt?: string; media?: unknown }> = [];
 
   await context.route('**/api/cloud/assets', async (route) => {
     if (simulatedOffline) return route.abort('internetdisconnected');
@@ -261,6 +260,7 @@ test('offline imported audio bytes survive reload and upload on reconnect', asyn
       const body = route.request().postDataJSON() as { project?: Record<string, any>; expectedUpdatedAt?: string | null };
       const project = body.project;
       const projectId = project && typeof project.id === 'string' ? project.id : '';
+      cloudSaveAttempts.push({ expectedUpdatedAt: body.expectedUpdatedAt, projectUpdatedAt: project?.updatedAt, media: project?.mediaItems });
       const current = projectId ? cloudProjects.get(projectId) : undefined;
       if ((current && body.expectedUpdatedAt !== current.updatedAt) || (!current && body.expectedUpdatedAt !== null)) {
         return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'Cloud project changed in another session.' }) });
