@@ -131,30 +131,64 @@ router.get('/projects', async (_req, res) => {
 router.put('/projects', async (req, res) => {
   if (!ready(res)) return;
   const project = req.body?.project;
+  const expectedUpdatedAt = req.body?.expectedUpdatedAt;
   const projectId = cleanName(project?.id, 180);
   const projectName = cleanName(project?.name, 160);
   if (!projectId || !projectName || !project?.settings || !project?.character || !Array.isArray(project?.layers)) {
     res.status(400).json({ ok: false, error: 'Project data is incomplete.' });
     return;
   }
+  if (expectedUpdatedAt !== null && typeof expectedUpdatedAt !== 'string') {
+    res.status(400).json({ ok: false, error: 'A valid cloud revision is required.' });
+    return;
+  }
   try {
     const projectUuid = stableProjectUuid(projectId);
     const updatedAt = new Date().toISOString();
     const safeProject = { ...project, updatedAt };
-    await sql!`
-      INSERT INTO public.studio_projects
-        (id, owner_id, name, schema_version, project_data, updated_at, last_synced_at)
-      VALUES
-        (${projectUuid}::uuid, ${ownerId}::uuid, ${projectName}, ${Number(project.schemaVersion) || 1},
-         ${JSON.stringify(safeProject)}::jsonb, ${updatedAt}::timestamptz, now())
-      ON CONFLICT (owner_id, id) DO UPDATE SET
-        name = EXCLUDED.name,
-        schema_version = EXCLUDED.schema_version,
-        project_data = EXCLUDED.project_data,
-        updated_at = EXCLUDED.updated_at,
-        last_synced_at = now()
-    `;
-    res.json({ ok: true, id: projectId, updatedAt });
+    const values = {
+      projectUuid,
+      projectName,
+      schemaVersion: Number(project.schemaVersion) || 1,
+      projectData: JSON.stringify(safeProject),
+      updatedAt,
+    };
+
+    let rows: Array<{ updated_at: string }>;
+    if (expectedUpdatedAt === null) {
+      rows = await sql!`
+        INSERT INTO public.studio_projects
+          (id, owner_id, name, schema_version, project_data, updated_at, last_synced_at)
+        VALUES
+          (${values.projectUuid}::uuid, ${ownerId}::uuid, ${values.projectName}, ${values.schemaVersion},
+           ${values.projectData}::jsonb, ${values.updatedAt}::timestamptz, now())
+        ON CONFLICT (owner_id, id) DO NOTHING
+        RETURNING updated_at
+      `;
+    } else {
+      rows = await sql!`
+        UPDATE public.studio_projects
+        SET name = ${values.projectName},
+            schema_version = ${values.schemaVersion},
+            project_data = ${values.projectData}::jsonb,
+            updated_at = ${values.updatedAt}::timestamptz,
+            last_synced_at = now()
+        WHERE owner_id = ${ownerId}::uuid
+          AND id = ${values.projectUuid}::uuid
+          AND updated_at = ${expectedUpdatedAt}::timestamptz
+        RETURNING updated_at
+      `;
+    }
+
+    if (!rows.length) {
+      res.status(409).json({
+        ok: false,
+        code: 'PROJECT_REVISION_CONFLICT',
+        error: 'Cloud project changed in another session. Your local copy is preserved; the newer cloud copy was not overwritten.',
+      });
+      return;
+    }
+    res.json({ ok: true, id: projectId, updatedAt: rows[0].updated_at });
   } catch {
     res.status(500).json({ ok: false, error: 'Unable to save project to the cloud.' });
   }
