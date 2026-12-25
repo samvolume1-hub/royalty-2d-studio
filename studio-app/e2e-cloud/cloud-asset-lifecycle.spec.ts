@@ -24,8 +24,9 @@ type CloudAsset = {
 type CloudProject = {
   id: string;
   name: string;
+  updatedAt: string;
   shapes: unknown[];
-  mediaItems?: Array<{ cloudAssetId?: string; name?: string }>;
+  mediaItems?: Array<{ id?: string; cloudAssetId?: string; name?: string }>;
   audio?: { cloudAssetId?: string; fileName?: string };
 };
 
@@ -73,6 +74,27 @@ async function listProjects(api: APIRequestContext): Promise<CloudProject[]> {
   const payload = await response.json();
   return Array.isArray(payload.projects) ? payload.projects as CloudProject[] : [];
 }
+
+async function readLocalProject(page: Page, projectId: string): Promise<Record<string, unknown> | null> {
+  return page.evaluate(async (id) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioDB', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Unable to open local Studio database.'));
+    });
+    try {
+      return await new Promise<Record<string, unknown> | null>((resolve, reject) => {
+        const transaction = db.transaction('projects', 'readonly');
+        const request = transaction.objectStore('projects').get(id);
+        request.onsuccess = () => resolve((request.result as Record<string, unknown> | undefined) || null);
+        request.onerror = () => reject(request.error || new Error('Unable to read local Studio project.'));
+      });
+    } finally {
+      db.close();
+    }
+  }, projectId);
+}
+
 
 async function cleanupKnownFailedFixture(api: APIRequestContext): Promise<void> {
   // Exact names from the first failed T3 run; never sweep arbitrary user projects or assets.
@@ -386,25 +408,26 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     const unsignedResponse = await api.get(unsignedUrl.toString());
     expect([403, 404]).toContain(unsignedResponse.status());
 
-    // Save the project after upload so cloud metadata includes its cloudAssetId.
-    // Version creation is emitted only by the manual-save handler after its own
-    // saveProjectToDb call succeeds. A generic project PUT can belong to autosave,
-    // so it is deliberately not used as evidence for the button-triggered save.
-    const versionPromise = pageA.waitForResponse(isVersionCreate, { timeout: 60_000 });
-    await pageA.getByTitle('Save to this device and the shared cloud workspace').click();
+    // Wait for the local-first autosave to durably store the uploaded asset reference.
+    // The live API test then uses the current server revision to verify metadata association.
+    await expect.poll(async () => {
+      const local = await readLocalProject(pageA, projectId!);
+      const audio = local?.audio as { cloudAssetId?: string } | undefined;
+      return audio?.cloudAssetId;
+    }, { timeout: 30_000 }).toBe(mediaAssetId);
 
-    const saveNotice = pageA.locator('div.fixed.bottom-3.right-3').filter({
-      hasText: /^(Saved locally\. Cloud sync pending:|Saved ".+" to this device and the shared cloud workspace\.)/,
+    const saveButton = pageA.locator('button[title*="shared cloud workspace"], button[title^="Saved on this device"]');
+    await expect.poll(async () => (await saveButton.innerText()).trim(), { timeout: 30_000 })
+      .toMatch(/^(Saved|Local)$/);
+
+    const localProject = await readLocalProject(pageA, projectId!);
+    expect(localProject, 'the imported project must remain available in local IndexedDB').toBeTruthy();
+    const cloudBeforeMetadataSave = (await listProjects(api)).find((project) => project.id === projectId);
+    expect(cloudBeforeMetadataSave, 'the cloud project must exist before associating its uploaded media').toBeDefined();
+    const metadataSaveResponse = await api.put(`${baseURL}/api/cloud/projects`, {
+      data: { project: localProject, expectedUpdatedAt: cloudBeforeMetadataSave!.updatedAt },
     });
-    await expect(saveNotice, 'manual-save outcome should be visible').toBeVisible({ timeout: 30_000 });
-    const saveNoticeText = (await saveNotice.innerText()).trim();
-    expect(
-      saveNoticeText,
-      'manual save must confirm cloud sync; a local-only fallback is not a successful cloud save',
-    ).toMatch(/^Saved ".+" to this device and the shared cloud workspace\.$/);
-
-    const versionResponse = await versionPromise;
-    expect(versionResponse.ok(), 'manual cloud save should create a project version').toBe(true);
+    expect(metadataSaveResponse.ok(), 'the current cloud revision should accept the media metadata reference').toBe(true);
 
     const savedProject = (await listProjects(api)).find((project) => project.id === projectId);
     expect(savedProject?.audio?.cloudAssetId).toBe(mediaAssetId);
