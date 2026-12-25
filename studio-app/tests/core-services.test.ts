@@ -68,7 +68,7 @@ function projectFixture(): StudioProject {
 test('vector geometry creates, inserts, smooths and parses editable points', () => {
   const points = makeRectPoints(10, 20, 40, 30);
   assert.equal(points.length, 4);
-  assert.match(buildPathFromPoints(points, true), /^M 10(?:\\.0)? 20(?:\\.0)?/);
+  assert.ok(buildPathFromPoints(points, true).startsWith('M 10.0 20.0'));
   const inserted = insertPointOnSegment(points, 0, true);
   assert.equal(inserted.length, 5);
   const smooth = togglePointSmooth(inserted, 1, true);
