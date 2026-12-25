@@ -23,7 +23,7 @@
 |---|---|---|
 | M0. Persist and maintain this mission checklist | [x] VERIFIED | Merged into `main` in commit `d2127cb0`; checklist is maintained here |
 | T1. Establish automated test foundation and baseline | [x] VERIFIED | PR #19 merged as `11d899dc`; 9/9 unit tests, 3/3 Chromium E2E tests, TypeScript, production build, and existing root regression suite passed |
-| T2. Verify cloud project lifecycle across clean browser/device contexts | [ ] NOT STARTED | Pending |
+| T2. Verify cloud project lifecycle across clean browser/device contexts | [~] IN PROGRESS | Live Render/Neon preflight complete; disposable cross-browser lifecycle test is being added |
 | T3. Verify cloud asset upload, download, hydration, and deletion | [ ] NOT STARTED | Pending |
 | T4. Verify offline/local-first behavior and conflict/retry safety | [ ] NOT STARTED | Pending |
 | T5. Audit and test core drawing/vector editing | [ ] NOT STARTED | Pending |
