@@ -1094,7 +1094,6 @@ export default function App() {
       await persistProject(sanitized.project);
       setHistoryPast([]);
       setHistoryFuture([]);
-      setSaveStatus('saved');
       setShowProjectsModal(false);
       notify(`Imported project "${sanitized.project.name}".`, 'info');
     } catch {
@@ -1329,7 +1328,6 @@ export default function App() {
           await persistProject(sanitized.project);
           setHistoryPast([]);
           setHistoryFuture([]);
-          setSaveStatus('saved');
           notify(`Imported project "${sanitized.project.name}".`, 'info');
         } else if (ext === 'ai' || ext === 'eps' || ext === 'pdf') {
           const docItem: ImportedMediaItem = {
