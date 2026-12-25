@@ -1,0 +1,162 @@
+# Royalty 2D Studio — Master Implementation & Verification Checklist
+
+**Mission rule:** One task at a time. Do not start the next task until the current task is implemented, exercised through real application interactions, acceptance-tested, regression-checked, and recorded as VERIFIED.
+
+**Workspace constraints**
+- Keep the existing single-window Studio architecture.
+- Keep the public, no-login shared workspace model. Do not add accounts, invitations, roles, or owner-only gates.
+- Keep server credentials server-side and object-storage buckets private.
+- Preserve local-first editing and optional cloud sync.
+- Do not touch the user's local working copy unless explicitly asked.
+- Protect existing projects/assets. Destructive tests must use disposable test fixtures and clean them up.
+- Never claim native MP4/MOV, PSD, Moho, or Cartoon Animator compatibility unless the actual output is generated and validated in the target application.
+
+## Status legend
+- [ ] NOT STARTED
+- [~] IN PROGRESS
+- [x] VERIFIED — only after all required acceptance checks pass
+- [!] BLOCKED — limitation and dependency must be documented
+
+## Execution ledger
+
+| Task | Status | Evidence |
+|---|---|---|
+| M0. Persist and maintain this mission checklist | [~] IN PROGRESS | This document |
+| T1. Establish automated test foundation and baseline | [ ] NOT STARTED | Pending |
+| T2. Verify cloud project lifecycle across clean browser/device contexts | [ ] NOT STARTED | Pending |
+| T3. Verify cloud asset upload, download, hydration, and deletion | [ ] NOT STARTED | Pending |
+| T4. Verify offline/local-first behavior and conflict/retry safety | [ ] NOT STARTED | Pending |
+| T5. Audit and test core drawing/vector editing | [ ] NOT STARTED | Pending |
+| T6. Audit and test timeline/keyframe/curve editing; implement true Bézier tangents | [ ] NOT STARTED | Pending |
+| T7. Audit and test character rigging, IK/FK, weights, smart bones, turnarounds | [ ] NOT STARTED | Pending |
+| T8. Audit and test scene composition, hierarchy, behaviors, cascade deletion | [ ] NOT STARTED | Pending |
+| T9. Implement independent multi-character scene rigs and animation | [ ] NOT STARTED | Pending |
+| T10. Audit audio import, waveform, lip-sync, visemes, and playback/export sync | [ ] NOT STARTED | Pending |
+| T11. Audit export formats and package integrity | [ ] NOT STARTED | Pending |
+| T12. Implement and validate genuine MP4 export | [ ] NOT STARTED | Pending |
+| T13. Implement and validate genuine MOV export | [ ] NOT STARTED | Pending |
+| T14. Implement and validate layered PSD export | [ ] NOT STARTED | Pending |
+| T15. Audit Moho/Cartoon Animator interchange packages and document boundaries | [ ] NOT STARTED | Pending |
+| T16. Implement/validate native Moho bridge, if technically and legally feasible | [ ] NOT STARTED | Pending |
+| T17. Implement/validate native Cartoon Animator bridge, if technically and legally feasible | [ ] NOT STARTED | Pending |
+| T18. Improve raster-to-vector reconstruction: color regions, layers, contour cleanup | [ ] NOT STARTED | Pending |
+| T19. Implement curve fitting and editable Bézier reconstruction for vectorization | [ ] NOT STARTED | Pending |
+| T20. Full integration, regression, deployment, and source-package verification | [ ] NOT STARTED | Pending |
+
+## Task definitions and acceptance gates
+
+### M0 — Persistent mission record
+- Keep this checklist in the repository and update it after every verified task.
+- Record task status, commit/PR, files changed, commands/checks, actual interaction tests, regression results, deployment evidence, and known limitations.
+- Do not mark work VERIFIED based on static code review or CI alone.
+
+### T1 — Automated test foundation and baseline
+**Scope:** Add a suitable unit/component test runner and browser E2E framework without changing Studio behavior.
+- Inspect existing TypeScript/Vite setup, CI workflows, and testable pure services first.
+- Add unit tests for vector node operations, rig math/keyframe evaluation, library behavior transforms, cascade deletion, and storage serialization/sync logic.
+- Add browser smoke coverage for app startup, workspace navigation, project create/open/save, core drawing interaction, timeline interaction, and export entry points.
+- Run tests locally in CI/automation and on the deployed preview where supported.
+**Acceptance:** deterministic tests pass in CI; E2E tests perform real browser interactions; baseline failures are documented rather than hidden; no feature behavior changes.
+
+### T2 — Cloud project lifecycle
+- Use a disposable test project only.
+- Verify status endpoint, create/save, list, refresh, open, edit/save, version snapshot/list, cross-browser retrieval, and delete.
+- Confirm cloud state persists after browser storage is cleared in the test browser.
+- Verify delete result and absence from the project list; confirm no unrelated project is affected.
+**Acceptance:** a project created in Browser A can be opened in a clean Browser B using the shared public workspace; all content survives; delete is correctly scoped.
+
+### T3 — Cloud asset lifecycle
+- Verify small JSON/library asset uploads and signed audio/video/media uploads.
+- Verify object bytes, metadata, MIME type, size limits, signed download, browser hydration, and deletion.
+- Test upload failure, expired signed URL, CORS behavior, and orphan metadata cleanup.
+- Confirm private storage credentials never appear in browser responses.
+**Acceptance:** asset round-trip works across clean browsers; failures leave no misleading metadata/orphaned objects; unauthorized bucket names and invalid sizes are rejected.
+
+### T4 — Offline, local-first, and sync safety
+- Verify editing and local save with network disabled.
+- Verify visible cloud-sync warning and retry on reconnect.
+- Test simultaneous/stale edits in separate browsers and define safe last-write/conflict behavior before enabling risky overwrite paths.
+- Verify no local draft is silently lost and no cloud failure is reported as a successful cloud save.
+**Acceptance:** local work remains available offline; sync status is truthful; reconnect behavior is deterministic and documented.
+
+### T5 — Drawing and vector editing
+- Exercise every drawing tool and selection operation documented in the blueprint.
+- Verify points/handles remain editable; Add/Delete point, Close Shape, Auto-Merge, Lazy Draw, smoothing, grouping, ordering, duplicate, align, undo/redo (where exposed), and SVG import sanitization.
+- Verify no accidental raster flattening of native vector strokes.
+**Acceptance:** representative drawings remain editable after save/reload and export; pointer/keyboard interactions work at supported viewport sizes.
+
+### T6 — Timeline, keyframes, and true Bézier tangents
+- Verify track creation/rename/visibility/lock/delete; keyframe add, drag-retime, copy/paste, duplicate, nudge, edit, easing, and playback evaluation.
+- Upgrade the curve editor from preset-only graph manipulation to draggable cubic Bézier tangent handles (cp1/cp2), with stable interpolation and clear handle semantics.
+- Verify runtime preview and baked frame output use the same evaluation.
+**Acceptance:** tangent edits alter interpolation predictably; saved/reopened animation preserves curves; preview and exported frames match.
+
+### T7 — Character rigging
+- Verify base/custom bones, hierarchy, FK/IK switching, 2-bone IK, skin weights, normalization/smoothing/mirroring, protected face region, smart bone drivers, and five turnaround views.
+- Test rig save/reopen and editable rig package output.
+**Acceptance:** rig edits persist, solve correctly, and do not corrupt vector artwork or animation.
+
+### T8 — Scene composition and integrity
+- Verify scene props, parenting/follow links, ground/unglue behavior, smart components, library auto-behaviors, VFX, layers, and cascade deletion.
+- Test deletion of each animated entity type and confirm associated tracks/keyframes and dangling links are removed.
+**Acceptance:** no orphaned tracks, props, media, or references remain after deletion; undo/reload behavior is consistent.
+
+### T9 — Multi-character scenes
+- Extend scene model only after single-character rig/animation contracts are tested.
+- Give each scene character independent rig identity, transforms, timeline tracks, IK controls, lip-sync/audio mapping, and export participation.
+- Test two or more characters animating independently in the same scene.
+**Acceptance:** editing one character never changes another character's rig, tracks, pose, or lip-sync; save/reopen and baked export preserve all characters.
+
+### T10 — Audio and lip-sync
+- Verify audio import, waveform, playback, markers, viseme mapping, timeline alignment, audio asset persistence, and media restoration across browsers.
+- Test missing/unsupported audio, large files, network interruption, and export timing.
+**Acceptance:** imported audio and lip-sync data survive save/reopen and remain synchronized with animation.
+
+### T11 — Export audit
+- Inventory every visible export control and map it to an actual generated artifact.
+- Verify SVG, PNG, sprite sheet, JSON manifests, editable rig packages, ZIP packages, frame rendering, file naming, and archive contents.
+- Ensure no decorative/nonfunctional export controls remain.
+**Acceptance:** every visible export action generates a valid, inspectable artifact with honest format labels and no secrets or unwanted build/cache files in source ZIP.
+
+### T12/T13 — Genuine MP4 and MOV
+- Select a supported encoding route (server FFmpeg pipeline or browser WebCodecs/WASM) after deployment/runtime constraints are inspected.
+- Implement actual video container encoding, codec/container compatibility checks, progress, cancellation, errors, and audio muxing where supported.
+- Validate files with media probes and playback in independent players.
+**Acceptance:** valid MP4/MOV files open and play in independent players; frame rate, dimensions, duration, and audio sync are verified. PNG sequences or ZIPs do not count.
+
+### T14 — Layered PSD
+- Implement real layered Photoshop-compatible output with named layers/groups and preserved dimensions/transparency.
+- Validate opening in Photoshop or a compatible PSD parser/viewer and confirm layers are independently editable.
+**Acceptance:** output is a genuine layered PSD, not a flattened PNG renamed to .psd.
+
+### T15–T17 — Native interchange
+- Preserve explicit truth flags for unsupported native rigs.
+- Research documented formats/APIs and available validation environments before implementation.
+- Build native Moho and Cartoon Animator bridges separately; never claim native skeleton/rig inclusion based only on SVG/JSON or separated artwork.
+**Acceptance:** files open in the target application with the claimed native hierarchy/rig controls intact. If proprietary format access or target-app validation is unavailable, record BLOCKED and provide an honest interchange alternative.
+
+### T18/T19 — Raster reconstruction
+- Audit current contour vectorizer and existing modal workflow.
+- Add color-region quantization, region/layer segmentation, contour cleanup, and editable vector output.
+- Add Bézier fitting with controllable tolerance and point reduction.
+- Preserve source reference and allow preview/undo before replacing artwork.
+**Acceptance:** a multi-color raster reference becomes multiple editable vector regions/layers with measurable fidelity; source image remains unchanged until user confirms.
+
+### T20 — Final integration
+- Run all unit, component, browser E2E, cloud lifecycle, media, export, and regression suites.
+- Verify deployment commit and live application behavior.
+- Verify source ZIP exclusions and contents.
+- Re-run critical project open/save and asset round-trip checks after the final deployment.
+**Acceptance:** all non-blocked tasks are green with evidence; blocked items are explicitly listed; no unresolved critical regression; no unsupported compatibility claims.
+
+## Initial repository inspection (2026-12-25)
+- Stack: React 19, TypeScript, Vite 8, Express 4, Neon serverless PostgreSQL, S3-compatible object storage, JSZip, Zod.
+- `package.json` currently exposes `dev`, `start`, `build`, `postbuild`, `zip`, `preview`, `clean`, and `lint`; no test script or test-runner dependency is declared.
+- Existing test coverage was not found in the inspected repository root; test directory discovery remains part of T1.
+- Existing documented roadmap already identifies automated tests, true curve tangents, MP4/MOV, layered PSD/native rig bridges, expanded vectorization, and multi-character rigs as gaps.
+- Cloud backend and local-first storage code exist, but implementation presence is not proof of end-to-end operation.
+- The cloud code currently attempts project deletion and associated object deletion; actual referential cleanup and failure behavior must be exercised before any deletion changes are proposed.
+- No live destructive tests have been run as part of this initial inspection.
+
+## Current task
+**T1 — Automated test foundation and baseline** is the first engineering task. M0 is complete only when this file is merged into the default branch and remains maintained.
