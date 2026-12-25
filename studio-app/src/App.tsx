@@ -37,6 +37,8 @@ import {
   deleteProjectFromDb,
   estimateStorageUsage,
   getActiveProjectId,
+  getPendingProjectSyncCount,
+  syncPendingProjects,
   listCustomAssetsFromDb,
   listProjectsFromDb,
   loadPanelLayout,
@@ -187,7 +189,7 @@ export default function App() {
   const [vectorizerPayload, setVectorizerPayload] = useState<{ imageUrl?: string; name?: string } | null>(null);
 
   // Save state & toast
-  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'dirty'>('saved');
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'dirty' | 'local'>('saved');
   const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'warning' | 'error' } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -207,6 +209,7 @@ export default function App() {
   useEffect(() => {
     let mounted = true;
     (async () => {
+      await syncPendingProjects();
       const assets = await listCustomAssetsFromDb();
       if (mounted) setCustomAssets(assets);
 
@@ -220,7 +223,8 @@ export default function App() {
           if (sanitized.changed) {
             await saveProjectToDb(sanitized.project);
           }
-          setSaveStatus('saved');
+          const pendingSyncCount = await getPendingProjectSyncCount();
+          setSaveStatus(pendingSyncCount > 0 ? 'local' : 'saved');
         }
       }
     })();
@@ -228,6 +232,26 @@ export default function App() {
       mounted = false;
     };
   }, []);
+
+
+  // Retry durable local-first project saves whenever connectivity returns.
+  useEffect(() => {
+    const retryPendingCloudSync = async () => {
+      setSaveStatus((current) => current === 'local' ? 'saving' : current);
+      const result = await syncPendingProjects();
+      if (result.pending === 0 && result.synced > 0) {
+        setSaveStatus((current) => current === 'dirty' ? current : 'saved');
+        notify('Cloud sync restored. Your local changes are now backed up.', 'info');
+      } else if (result.pending > 0) {
+        setSaveStatus((current) => current === 'dirty' ? current : 'local');
+        if (result.failed > 0) {
+          notify('Connection returned, but cloud sync is still pending. Your local changes remain saved on this device.', 'warning');
+        }
+      }
+    };
+    window.addEventListener('online', retryPendingCloudSync);
+    return () => window.removeEventListener('online', retryPendingCloudSync);
+  }, [notify]);
 
   // Persist panel layout preferences
   useEffect(() => {
@@ -241,7 +265,7 @@ export default function App() {
       setSaveStatus('saving');
       const res = await saveProjectToDb(project);
       if (res.ok) {
-        setSaveStatus('saved');
+        setSaveStatus(res.warning ? 'local' : 'saved');
       } else {
         setSaveStatus('dirty');
         notify(res.error || 'Autosave failed — check browser storage quota.', 'error');
@@ -571,7 +595,7 @@ export default function App() {
     setSaveStatus('saving');
     const res = await saveProjectToDb(project);
     if (res.ok) {
-      setSaveStatus('saved');
+      setSaveStatus(res.warning ? 'local' : 'saved');
       if (!res.warning) {
         try {
           await createCloudProjectVersion(project, 'Manual save');
@@ -1740,10 +1764,10 @@ export default function App() {
             type="button"
             onClick={handleManualSave}
             className="flex items-center gap-1 bg-[#D6B64C] px-2.5 py-1 text-[10.5px] font-semibold text-[#181A1D] hover:bg-[#E5C965]"
-            title="Save to this device and the shared cloud workspace"
+            title={saveStatus === 'local' ? 'Saved on this device; cloud sync pending' : 'Save to this device and the shared cloud workspace'}
           >
             <Save className="h-3 w-3" />
-            <span>{saveStatus === 'saving' ? 'Saving' : saveStatus === 'dirty' ? 'Save*' : 'Saved'}</span>
+            <span>{saveStatus === 'saving' ? 'Saving' : saveStatus === 'dirty' ? 'Save*' : saveStatus === 'local' ? 'Local' : 'Saved'}</span>
           </button>
           <button
             type="button"
