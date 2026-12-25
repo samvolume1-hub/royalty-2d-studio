@@ -100,6 +100,9 @@ export async function uploadCloudFile(
     headers: prepared.headers,
     body: file,
   });
-  if (!uploaded.ok) throw new Error(`Cloud upload failed (HTTP ${uploaded.status}).`);
+  if (!uploaded.ok) {
+    await cloudRequest(`/assets/${encodeURIComponent(prepared.asset.id)}`, { method: 'DELETE' }).catch(() => undefined);
+    throw new Error(`Cloud upload failed (HTTP ${uploaded.status}).`);
+  }
   return { id: prepared.asset.id };
 }
