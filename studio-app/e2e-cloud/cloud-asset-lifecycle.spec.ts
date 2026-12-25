@@ -16,7 +16,8 @@ type CloudAsset = {
   bucket_name: string;
   file_name: string;
   mime_type: string;
-  byte_size: number;
+  // PostgreSQL BIGINT values are serialized as decimal strings by the API.
+  byte_size: number | string;
   metadata?: Record<string, unknown>;
 };
 
@@ -230,8 +231,10 @@ test('JSON library assets upload, stay private, hydrate in a clean browser, and 
     expect(row!.bucket_name).toBe('imported-assets');
     expect(row!.file_name).toMatch(/\.json$/);
     expect(row!.mime_type).toBe('application/json');
-    expect(row!.byte_size).toBeGreaterThan(0);
-    expect(row!.byte_size).toBeLessThanOrEqual(8 * 1024 * 1024);
+    const libraryByteSize = Number(row!.byte_size);
+    expect(Number.isSafeInteger(libraryByteSize), 'library byte_size must be a safe integer').toBe(true);
+    expect(libraryByteSize).toBeGreaterThan(0);
+    expect(libraryByteSize).toBeLessThanOrEqual(8 * 1024 * 1024);
 
     const download = await getDownloadUrl(api, cloudRowId);
     signedDownloadUrl = download.url;
@@ -366,7 +369,9 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     expect(mediaRow!.bucket_name).toBe('audio-assets');
     expect(mediaRow!.file_name).toBe(audioFileName);
     expect(mediaRow!.mime_type).toBe('audio/wav');
-    expect(mediaRow!.byte_size).toBe(wav.length);
+    const mediaByteSize = Number(mediaRow!.byte_size);
+    expect(Number.isSafeInteger(mediaByteSize), 'media byte_size must be a safe integer').toBe(true);
+    expect(mediaByteSize).toBe(wav.length);
     expect(mediaRow!.project_id).toBeTruthy();
 
     const download = await getDownloadUrl(api, mediaAssetId!);
@@ -400,7 +405,7 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     await openProjectInFreshBrowser(pageB, projectName);
     await pageB.locator('header nav').getByRole('button', { name: 'Audio', exact: true }).click();
     await expect(pageB.getByText(audioFileName, { exact: true })).toBeVisible();
-    const hydratedAudioSrc = await pageB.locator('audio').evaluate((element) => (element as HTMLAudioElement).src);
+    const hydratedAudioSrc = await pageB.locator('audio[controls]:visible').evaluate((element) => (element as HTMLAudioElement).src);
     expect(hydratedAudioSrc.startsWith('blob:')).toBe(true);
 
     // Delete the disposable project; the server must remove its media object and metadata.

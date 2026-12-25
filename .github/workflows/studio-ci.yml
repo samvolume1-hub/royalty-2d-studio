@@ -45,5 +45,10 @@ jobs:
         run: npm run test:e2e:cloud:project
         env:
           STUDIO_BASE_URL: https://royalty-2d-studio.onrender.com
+      - name: Live shared-cloud asset lifecycle
+        if: github.event_name == 'pull_request'
+        run: npm run test:e2e:cloud:assets
+        env:
+          STUDIO_BASE_URL: https://royalty-2d-studio.onrender.com
       - name: Production build
         run: npm run build
