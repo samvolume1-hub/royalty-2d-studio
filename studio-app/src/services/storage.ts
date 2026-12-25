@@ -551,7 +551,7 @@ export async function loadProjectFromDb(id: string): Promise<StudioProject | nul
     if (!item) return null;
     // Capture this tab's base revision when the project is opened. Never refresh
     // it from shared IndexedDB on every save: another tab may have newer work.
-    await getExpectedCloudProjectRevision(id);
+    tabCloudProjectRevisions.set(id, await readCloudProjectRevision(id));
     const mediaItems = await restoreLocalMediaUrls(item.mediaItems || []);
     const localAudio = mediaItems.find((media) => media.kind === 'audio');
     const restored = {
@@ -590,12 +590,12 @@ export async function deleteProjectFromDb(id: string): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       const tx = cleanupDb.transaction(STORE_META, 'readwrite');
       tx.objectStore(STORE_META).delete(cloudProjectRevisionKey(id));
-      tabCloudProjectRevisions.delete(id);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error || new Error('Unable to clear deleted project revision.'));
       tx.onabort = () => reject(tx.error || new Error('Unable to clear deleted project revision.'));
     });
     cleanupDb.close();
+    tabCloudProjectRevisions.delete(id);
   } catch {
     // The tombstone remains durable and will retry on startup or reconnect.
   }
