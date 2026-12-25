@@ -267,7 +267,7 @@ export async function listCustomAssetsFromDb(): Promise<AssetRecord[]> {
         const response = await fetch(downloadUrl);
         if (!response.ok) continue;
         const asset = await response.json() as AssetRecord;
-        if (!asset.id) continue;
+        if (!asset.id || asset.id !== libraryAssetId) continue;
         seenLibraryAssetIds.add(libraryAssetId);
         const localAsset = local.find((item) => item.id === asset.id);
         if (!localAsset || new Date(asset.createdAt).getTime() >= new Date(localAsset.createdAt).getTime()) {
