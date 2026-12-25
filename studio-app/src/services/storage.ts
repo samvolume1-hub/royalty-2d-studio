@@ -1,4 +1,5 @@
 import { AssetRecord, PanelLayout, StudioProject } from '../types/studio';
+import { deleteCloudProject, listCloudProjects, saveCloudProject } from './cloud';
 
 const DB_NAME = 'Royalty2DStudioDB';
 const DB_VERSION = 1;
@@ -45,35 +46,54 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boolean; error?: string }> {
+async function writeProjectLocally(project: StudioProject): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction([STORE_PROJECTS, STORE_META], 'readwrite');
+    const payload: StudioProject = {
+      ...project,
+      audio: project.audio.audioUrl?.startsWith('blob:')
+        ? { ...project.audio, audioUrl: undefined }
+        : project.audio,
+      mediaItems: project.mediaItems?.map((m) =>
+        m.objectUrl?.startsWith('blob:') ? { ...m, objectUrl: undefined } : m
+      ),
+      schemaVersion: 1,
+    };
+    tx.objectStore(STORE_PROJECTS).put(payload);
+    tx.objectStore(STORE_META).put({ key: 'lastSavedProjectId', value: project.id, updatedAt: payload.updatedAt });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('IndexedDB write failed'));
+    tx.onabort = () => reject(tx.error || new Error('Storage quota may be exceeded'));
+  });
+  db.close();
+}
+
+export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boolean; error?: string; warning?: string }> {
   try {
-    const db = await openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction([STORE_PROJECTS, STORE_META], 'readwrite');
-      const payload: StudioProject = {
-        ...project,
-        audio: project.audio.audioUrl?.startsWith('blob:')
-          ? { ...project.audio, audioUrl: undefined }
-          : project.audio,
-        mediaItems: project.mediaItems?.map((m) =>
-          m.objectUrl?.startsWith('blob:') ? { ...m, objectUrl: undefined } : m
-        ),
-        updatedAt: new Date().toISOString(),
-        schemaVersion: 1,
-      };
-      tx.objectStore(STORE_PROJECTS).put(payload);
-      tx.objectStore(STORE_META).put({ key: 'lastSavedProjectId', value: project.id, updatedAt: payload.updatedAt });
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error || new Error('IndexedDB write failed'));
-      tx.onabort = () => reject(tx.error || new Error('Storage quota may be exceeded'));
-    });
-    db.close();
+    const payload: StudioProject = {
+      ...project,
+      audio: project.audio.audioUrl?.startsWith('blob:')
+        ? { ...project.audio, audioUrl: undefined }
+        : project.audio,
+      mediaItems: project.mediaItems?.map((m) =>
+        m.objectUrl?.startsWith('blob:') ? { ...m, objectUrl: undefined } : m
+      ),
+      updatedAt: new Date().toISOString(),
+      schemaVersion: 1,
+    };
+    await writeProjectLocally(payload);
     try {
       localStorage.setItem(ACTIVE_PROJECT_KEY, project.id);
     } catch {
       // ignore localStorage fallback errors
     }
-    return { ok: true };
+    try {
+      await saveCloudProject(payload);
+      return { ok: true };
+    } catch (err: unknown) {
+      return { ok: true, warning: err instanceof Error ? err.message : 'Cloud sync is currently unavailable.' };
+    }
   } catch (err: unknown) {
     return { ok: false, error: err instanceof Error ? err.message : 'Unable to save project.' };
   }
@@ -82,14 +102,37 @@ export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boo
 export async function listProjectsFromDb(): Promise<StudioProject[]> {
   try {
     const db = await openDb();
-    const list = await new Promise<StudioProject[]>((resolve, reject) => {
+    const localList = await new Promise<StudioProject[]>((resolve, reject) => {
       const tx = db.transaction(STORE_PROJECTS, 'readonly');
       const req = tx.objectStore(STORE_PROJECTS).getAll();
       req.onsuccess = () => resolve((req.result as StudioProject[]) || []);
       req.onerror = () => reject(req.error);
     });
     db.close();
-    return list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+
+    try {
+      const remoteList = await listCloudProjects();
+      for (const remote of remoteList) {
+        const local = localList.find((item) => item.id === remote.id);
+        if (!local || new Date(remote.updatedAt).getTime() > new Date(local.updatedAt).getTime()) {
+          await writeProjectLocally(remote);
+        } else if (new Date(local.updatedAt).getTime() > new Date(remote.updatedAt).getTime()) {
+          await saveCloudProject(local);
+        }
+      }
+    } catch {
+      // Local projects remain available when the cloud is offline.
+    }
+
+    const refreshedDb = await openDb();
+    const refreshed = await new Promise<StudioProject[]>((resolve, reject) => {
+      const tx = refreshedDb.transaction(STORE_PROJECTS, 'readonly');
+      const req = tx.objectStore(STORE_PROJECTS).getAll();
+      req.onsuccess = () => resolve((req.result as StudioProject[]) || []);
+      req.onerror = () => reject(req.error);
+    });
+    refreshedDb.close();
+    return refreshed.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   } catch {
     return [];
   }
@@ -120,6 +163,11 @@ export async function deleteProjectFromDb(id: string): Promise<void> {
     tx.onerror = () => reject(tx.error);
   });
   db.close();
+  try {
+    await deleteCloudProject(id);
+  } catch {
+    // Keep local deletion available if the cloud is offline.
+  }
 }
 
 export async function saveCustomAssetToDb(asset: AssetRecord): Promise<{ ok: boolean; error?: string }> {
