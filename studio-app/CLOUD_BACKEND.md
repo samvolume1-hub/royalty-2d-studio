@@ -45,7 +45,7 @@ Private Neon Object Storage buckets:
 - Reusable imported library assets are serialized as small JSON objects and uploaded through the same short-lived signed PUT flow; `kind` and `assetId` metadata allow clean cross-browser library hydration.
 - Signed upload URLs default to 300 seconds and may be shortened (1–300 seconds); `imported-assets` uploads are capped at 8 MiB and media uploads at 100 MiB.
 - Library asset updates keep the previous object until the replacement PUT succeeds, then remove older versions; hydration chooses the newest version if cleanup is interrupted.
-- Failed or interrupted PUTs remove their presign metadata; deletion also tolerates an object that is already absent, so an incomplete upload cannot block project cleanup.
+- The client removes presign metadata when a PUT fails; deletion also tolerates an object that is already absent, so a handled upload failure cannot block project cleanup.
 - If the network is unavailable, local editing and local saves continue. Cloud sync retries on later saves/opening the project list.
 
 ## API
