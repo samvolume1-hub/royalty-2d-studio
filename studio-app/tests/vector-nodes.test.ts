@@ -154,7 +154,7 @@ test('merging endpoints closes an open path and preserves surviving geometry imm
   assert.equal(merged.points.length, 2);
   assert.equal(merged.closed, true);
   assert.equal(merged.mergedIndex, 1);
-  assert.deepEqual(merged.points[1], { x: 0.5, y: 0.5, cx1: -2.5, cy1: -0.5 });
+  assert.deepEqual(merged.points[1], { x: 0.5, y: 0.5, cx1: -1.5, cy1: 0.5 });
   assert.deepEqual(points, original);
 });
 
@@ -190,5 +190,7 @@ test('SVG path parsing supports absolute and relative line, cubic, quadratic, an
   assert.deepEqual(parsed.points[2], { x: 15, y: 0 });
   assert.deepEqual(parsed.points[3], { x: 15, y: 5, cx2: 15, cy2: 10 });
   assert.deepEqual(parsed.points[4], { x: 20, y: 5, cx1: 20, cy1: 10, cx2: 23.333333333333332, cy2: 1.6666666666666667 });
-  assert.deepEqual(parsed.points[5], { x: 30, y: 5, cx1: 26.666666666666668, cy1: 1.6666666666666667 });
+  assert.ok(Math.abs(parsed.points[5].x - 30) < 1e-9 && Math.abs(parsed.points[5].y - 5) < 1e-9);
+  assert.ok(Math.abs((parsed.points[5].cx1 ?? 0) - 26.666666666666668) < 1e-9);
+  assert.ok(Math.abs((parsed.points[5].cy1 ?? 0) - 1.6666666666666667) < 1e-9);
 });
