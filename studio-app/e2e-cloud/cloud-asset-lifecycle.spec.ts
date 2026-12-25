@@ -344,7 +344,7 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     expect(mediaRow!.byte_size).toBe(wav.length);
     expect(mediaRow!.project_id).toBeTruthy();
 
-    const download = await getDownloadUrl(api, mediaAssetId);
+    const download = await getDownloadUrl(api, mediaAssetId!);
     mediaDownloadUrl = download.url;
     const downloaded = await fetchSignedBytes(pageA, download.url);
     expect(downloaded.status).toBe(200);
@@ -425,7 +425,7 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     }, { url: expiry.url as string, mimeType: 'application/octet-stream' });
     expect(expiredStatus).toBe(403);
 
-    await api.delete(`${baseURL}/api/cloud/assets/${encodeURIComponent(expiryAssetId)}`);
+    await api.delete(`${baseURL}/api/cloud/assets/${encodeURIComponent(expiryAssetId!)}`);
     await expect.poll(async () => (await listAssets(api)).some((asset) => asset.id === expiryAssetId)).toBe(false);
   } finally {
     if (projectId) {
