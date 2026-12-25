@@ -23,8 +23,8 @@
 |---|---|---|
 | M0. Persist and maintain this mission checklist | [x] VERIFIED | Merged into `main` in commit `d2127cb0`; checklist is maintained here |
 | T1. Establish automated test foundation and baseline | [x] VERIFIED | PR #19 merged as `11d899dc`; 9/9 unit tests, 3/3 Chromium E2E tests, TypeScript, production build, and existing root regression suite passed |
-| T2. Verify cloud project lifecycle across clean browser/device contexts | [~] IN PROGRESS | PR #21 live test passed; a duplicate push/PR workflow race was found on a subsequent rerun and is being isolated before final verification |
-| T3. Verify cloud asset upload, download, hydration, and deletion | [ ] NOT STARTED | Pending |
+| T2. Verify cloud project lifecycle across clean browser/device contexts | [x] VERIFIED | PR #22 merged; live project lifecycle passed again in PR #23, #24, and #25 CI with PR-only execution |
+| T3. Verify cloud asset upload, download, hydration, and deletion | [!] BLOCKED | Implementation merged in PR #23; live suite blocked by Render S3 `InvalidAccessKeyId` (403) until storage credentials are corrected |
 | T4. Verify offline/local-first behavior and conflict/retry safety | [ ] NOT STARTED | Pending |
 | T5. Audit and test core drawing/vector editing | [ ] NOT STARTED | Pending |
 | T6. Audit and test timeline/keyframe/curve editing; implement true Bézier tangents | [ ] NOT STARTED | Pending |
@@ -129,6 +129,16 @@
 - Live tests cover JSON library upload/download/private access/cross-browser hydration/deletion, real browser media upload and byte verification, audio hydration, upload-failure cleanup, expired URL rejection, and project/object deletion.
 
 **Verification boundary:** PR CI runs the existing T2 live project lifecycle and all local tests. T3 live tests are deliberately run in a follow-up verification PR after PR #23 is merged and the new server/client code is confirmed deployed to Render. The exact disposable fixture left by the first failed test run is cleaned at the start of that post-deploy suite. T3 must remain IN PROGRESS until that live suite passes and the Neon/storage counts return to baseline.
+### T3 external blocker — 2026-12-25
+
+<badge>BLOCKED</badge> The deployed live asset suite returns `InvalidAccessKeyId` (HTTP 403) at the `delete-object` stage when it tries to clean the exact disposable metadata-only fixture. This is an S3 credential mismatch in the Render service configuration, not a database permission issue.
+
+- Neon confirms the four storage buckets exist and are private.
+- Correct S3 endpoint: `https://br-polished-heart-bgpnwdba.storage.c-9.eu-central-1.aws.neon.tech`.
+- Correct region: `eu-central-1`.
+- Render service has the environment variable names `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, and `AWS_REGION`.
+- A fresh Neon credential scoped to branch `br-polished-heart-bgpnwdba` with `storage:read` and `storage:write` must be applied to Render's `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. Keep the endpoint and region aligned with the values above. Enter secret values directly in Render; do not paste them into chat.
+- PR #24 retains the live T3 suite and will be rerun after the credential fix. Do not mark T3 VERIFIED or begin T4 until it passes and test-created database/storage records return to baseline.
 ### T3 — Cloud asset lifecycle
 - Verify small JSON/library asset uploads and signed audio/video/media uploads.
 - Verify object bytes, metadata, MIME type, size limits, signed download, browser hydration, and deletion.
@@ -223,4 +233,4 @@
 - No live destructive tests have been run as part of this initial inspection.
 
 ## Current task
-**T3 — Cloud asset lifecycle** is in progress. Use disposable, small test assets only; verify object bytes and metadata without touching existing library or project assets.
+**T3 — Cloud asset lifecycle** is BLOCKED pending a valid Neon Object Storage credential in Render. Use disposable, small test assets only; verify object bytes and metadata without touching existing library or project assets. Do not begin T4 until the live T3 suite passes.
