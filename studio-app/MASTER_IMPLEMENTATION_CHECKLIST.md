@@ -204,4 +204,4 @@
 - No live destructive tests have been run as part of this initial inspection.
 
 ## Current task
-**T3 — Cloud asset lifecycle** is next. Use disposable, small test assets only; verify object bytes and metadata without touching existing library or project assets.
+**T3 — Cloud asset lifecycle** is in progress. Use disposable, small test assets only; verify object bytes and metadata without touching existing library or project assets.
