@@ -24,6 +24,26 @@ export function getProjectSyncDecision(
   return 'unchanged';
 }
 
+export function preserveCloudMediaReferences(
+  incoming: StudioProject,
+  existing?: StudioProject | null,
+): StudioProject {
+  if (!existing) return incoming;
+  const existingMedia = new Map((existing.mediaItems || []).map((item) => [item.id, item]));
+  const mediaItems = incoming.mediaItems?.map((item) => {
+    const previous = existingMedia.get(item.id);
+    return !item.cloudAssetId && previous?.cloudAssetId
+      ? { ...item, cloudAssetId: previous.cloudAssetId }
+      : item;
+  });
+  const sameAudio = Boolean(incoming.audio.fileName)
+    && incoming.audio.fileName === existing.audio.fileName;
+  const audio = sameAudio && !incoming.audio.cloudAssetId && existing.audio.cloudAssetId
+    ? { ...incoming.audio, cloudAssetId: existing.audio.cloudAssetId }
+    : incoming.audio;
+  return { ...incoming, mediaItems, audio };
+}
+
 export function serializeProjectForStorage(project: StudioProject): StudioProject {
   return {
     ...project,
@@ -79,8 +99,20 @@ async function writeProjectLocally(project: StudioProject): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction([STORE_PROJECTS, STORE_META], 'readwrite');
     const payload = serializeProjectForStorage(project);
-    tx.objectStore(STORE_PROJECTS).put(payload);
-    tx.objectStore(STORE_META).put({ key: 'lastSavedProjectId', value: project.id, updatedAt: payload.updatedAt });
+    const projectStore = tx.objectStore(STORE_PROJECTS);
+    const existingRequest = projectStore.get(project.id);
+    existingRequest.onsuccess = () => {
+      // React state can lag behind an offline-media retry. Preserve completed
+      // cloud asset references for matching media IDs/audio files on every local write.
+      const merged = preserveCloudMediaReferences(payload, existingRequest.result as StudioProject | undefined);
+      projectStore.put(merged);
+      tx.objectStore(STORE_META).put({
+        key: 'lastSavedProjectId',
+        value: project.id,
+        updatedAt: merged.updatedAt,
+      });
+    };
+    existingRequest.onerror = () => reject(existingRequest.error || new Error('Unable to reconcile local media metadata.'));
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error || new Error('IndexedDB write failed'));
     tx.onabort = () => reject(tx.error || new Error('Storage quota may be exceeded'));
