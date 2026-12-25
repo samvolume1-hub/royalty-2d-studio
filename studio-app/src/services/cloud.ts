@@ -78,16 +78,16 @@ export async function uploadCloudAsset(input: {
   const libraryAssetId = input.bucket === 'imported-assets' && input.metadata?.kind === 'studio-library' && typeof input.metadata.assetId === 'string'
     ? input.metadata.assetId
     : null;
-  const previousAssetIds = libraryAssetId
-    ? [...new Set((await listCloudAssets())
-      .filter((row) => {
-        const metadata = row.metadata as Record<string, unknown> | undefined;
-        return metadata?.kind === 'studio-library'
-          && metadata.assetId === libraryAssetId
-          && typeof row.id === 'string';
-      })
-      .map((row) => String(row.id)))]
-    : [];
+  // Keep local-first uploads moving if the listing endpoint is temporarily unavailable.
+  const previousAssets = libraryAssetId ? await listCloudAssets().catch(() => []) : [];
+  const previousAssetIds = [...new Set(previousAssets
+    .filter((row) => {
+      const metadata = row.metadata as Record<string, unknown> | undefined;
+      return metadata?.kind === 'studio-library'
+        && metadata.assetId === libraryAssetId
+        && typeof row.id === 'string';
+    })
+    .map((row) => String(row.id)))];
 
   const base64 = input.data.replace(/^data:[^;]+;base64,/, '');
   let binary: string;
