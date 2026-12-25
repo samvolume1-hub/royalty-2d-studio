@@ -110,7 +110,7 @@
 
 **Known boundary:** this verifies project persistence and deletion for the current public shared-workspace design. It does not verify media/object-storage round trips (T3), offline/conflict behavior (T4), or simultaneous editing. The API remains intentionally unauthenticated, so the public URL is internet-accessible rather than building-network-only.
 
-### T3 implementation record — IN PROGRESS
+### T3 implementation record — BLOCKED
 
 **Preflight:** Neon Object Storage confirms the four configured buckets (`project-files`, `imported-assets`, `audio-assets`, `exports`) exist and are private. The Render service has the required storage environment-variable names; the live cloud status reported storage configured without returning credential fields. The Neon Render credential is scoped for storage read/write on the production branch.
 
@@ -128,10 +128,10 @@
 - Unit tests cover presigned library upload, network failure cleanup, and HTTP failure cleanup.
 - Live tests cover JSON library upload/download/private access/cross-browser hydration/deletion, real browser media upload and byte verification, audio hydration, upload-failure cleanup, expired URL rejection, and project/object deletion.
 
-**Verification boundary:** PR CI runs the existing T2 live project lifecycle and all local tests. T3 live tests are deliberately run in a follow-up verification PR after PR #23 is merged and the new server/client code is confirmed deployed to Render. The exact disposable fixture left by the first failed test run is cleaned at the start of that post-deploy suite. T3 must remain IN PROGRESS until that live suite passes and the Neon/storage counts return to baseline.
+**Verification boundary:** PR CI runs the existing T2 live project lifecycle and all local tests. T3 live tests are deliberately run in a follow-up verification PR after PR #23 is merged and the new server/client code is confirmed deployed to Render. The exact disposable fixture left by the first failed test run is cleaned at the start of that post-deploy suite. T3 remains BLOCKED until the storage credential is corrected, the live suite passes, and the Neon/storage counts return to baseline.
 ### T3 external blocker — 2026-12-25
 
-<badge>BLOCKED</badge> The deployed live asset suite returns `InvalidAccessKeyId` (HTTP 403) at the `delete-object` stage when it tries to clean the exact disposable metadata-only fixture. This is an S3 credential mismatch in the Render service configuration, not a database permission issue.
+**BLOCKED:** The deployed live asset suite returns `InvalidAccessKeyId` (HTTP 403) at the `delete-object` stage when it tries to clean the exact disposable metadata-only fixture. This is an S3 credential mismatch in the Render service configuration, not a database permission issue.
 
 - Neon confirms the four storage buckets exist and are private.
 - Correct S3 endpoint: `https://br-polished-heart-bgpnwdba.storage.c-9.eu-central-1.aws.neon.tech`.
