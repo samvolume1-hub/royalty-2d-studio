@@ -138,7 +138,10 @@ router.put('/projects', async (req, res) => {
     res.status(400).json({ ok: false, error: 'Project data is incomplete.' });
     return;
   }
-  if (expectedUpdatedAt !== null && typeof expectedUpdatedAt !== 'string') {
+  if (
+    expectedUpdatedAt !== null
+    && (typeof expectedUpdatedAt !== 'string' || !Number.isFinite(Date.parse(expectedUpdatedAt)))
+  ) {
     res.status(400).json({ ok: false, error: 'A valid cloud revision is required.' });
     return;
   }
