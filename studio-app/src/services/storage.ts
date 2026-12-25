@@ -1,6 +1,6 @@
 import { AssetRecord, PanelLayout, StudioProject } from '../types/studio';
 import { deleteCloudAsset, deleteCloudProject, getCloudAssetDownloadUrl, listCloudAssets, listCloudProjects, saveCloudProject, uploadCloudAsset } from './cloud';
-import { deleteLocalMediaBlob, deleteLocalMediaForProject, readPendingLocalMedia, restoreLocalMediaUrls, uploadPendingLocalMedia } from './offlineMedia';
+import { deleteLocalMediaBlob, deleteLocalMediaForProject, markLocalMediaMetadataSaved, readPendingLocalMedia, restoreLocalMediaUrls, uploadPendingLocalMedia } from './offlineMedia';
 
 const DB_NAME = 'Royalty2DStudioDB';
 const DB_VERSION = 2;
@@ -270,9 +270,13 @@ export async function syncPendingProjects(): Promise<{ synced: number; pending: 
           continue;
         }
         const project = await readProjectLocally(media.projectId);
-        const itemExists = project?.mediaItems?.some((item) => item.id === media.id);
-        if (!project || !itemExists) {
-          await deleteLocalMediaBlob(media.id);
+        const mediaItem = project?.mediaItems?.find((item) => item.id === media.id);
+        if (!project || !mediaItem) {
+          if (!media.cloudAssetId) await deleteLocalMediaBlob(media.id);
+          continue;
+        }
+        if (mediaItem.cloudAssetId) {
+          await markLocalMediaMetadataSaved(media.id);
           continue;
         }
         const cloudAssetId = await uploadPendingLocalMedia(media);
@@ -331,6 +335,11 @@ export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boo
   try {
     const payload = serializeProjectForStorage({ ...project, updatedAt: new Date().toISOString() });
     await writeProjectLocally(payload);
+    // The local project metadata is durable now. If cloud sync is still pending,
+    // the project retry queue will carry the cloudAssetId forward after reconnect.
+    for (const media of payload.mediaItems || []) {
+      if (media.cloudAssetId) await markLocalMediaMetadataSaved(media.id).catch(() => undefined);
+    }
     try {
       localStorage.setItem(ACTIVE_PROJECT_KEY, project.id);
     } catch {
