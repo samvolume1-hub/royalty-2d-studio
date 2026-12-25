@@ -75,7 +75,7 @@ export async function uploadCloudAsset(input: {
   projectId?: string;
   metadata?: Record<string, unknown>;
 }): Promise<{ ok: boolean; asset: { id: string; file_name: string; bucket_name: string } }> {
-  const libraryAssetId = input.metadata?.kind === 'studio-library' && typeof input.metadata.assetId === 'string'
+  const libraryAssetId = input.bucket === 'imported-assets' && input.metadata?.kind === 'studio-library' && typeof input.metadata.assetId === 'string'
     ? input.metadata.assetId
     : null;
   const previousAssetIds = libraryAssetId
