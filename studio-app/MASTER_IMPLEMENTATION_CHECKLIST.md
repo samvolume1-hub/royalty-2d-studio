@@ -21,8 +21,8 @@
 
 | Task | Status | Evidence |
 |---|---|---|
-| M0. Persist and maintain this mission checklist | [~] IN PROGRESS | This document |
-| T1. Establish automated test foundation and baseline | [ ] NOT STARTED | Pending |
+| M0. Persist and maintain this mission checklist | [x] VERIFIED | Merged into `main` in commit `d2127cb0`; checklist is maintained here |
+| T1. Establish automated test foundation and baseline | [x] VERIFIED | PR #19 merged as `11d899dc`; 9/9 unit tests, 3/3 Chromium E2E tests, TypeScript, production build, and existing root regression suite passed |
 | T2. Verify cloud project lifecycle across clean browser/device contexts | [ ] NOT STARTED | Pending |
 | T3. Verify cloud asset upload, download, hydration, and deletion | [ ] NOT STARTED | Pending |
 | T4. Verify offline/local-first behavior and conflict/retry safety | [ ] NOT STARTED | Pending |
@@ -57,6 +57,29 @@
 - Add browser smoke coverage for app startup, workspace navigation, project create/open/save, core drawing interaction, timeline interaction, and export entry points.
 - Run tests locally in CI/automation and on the deployed preview where supported.
 **Acceptance:** deterministic tests pass in CI; E2E tests perform real browser interactions; baseline failures are documented rather than hidden; no feature behavior changes.
+
+### T1 verification record — 2026-12-25 (PR #19)
+
+**Result:** VERIFIED. The new tests exercise the `studio-app/` application rather than relying on the separate root-level legacy suite. The change preserves the existing user-facing workflows; cascade deletion and storage behavior were extracted into pure, testable functions without changing the existing policy.
+
+**Files changed:**
+- `studio-app/package.json` — `test` and `test:e2e` scripts.
+- `.github/workflows/studio-ci.yml` — TypeScript, unit, Chromium browser E2E, and production-build gates; Playwright runner pinned to 1.56.1 and Ubuntu 24.04.
+- `studio-app/src/App.tsx` and `studio-app/src/services/projectMutations.ts` — isolate cascade deletion as a pure project transformation.
+- `studio-app/src/services/storage.ts` — isolate IndexedDB-safe serialization and timestamp-based cloud/local sync decision.
+- `studio-app/tests/core-services.test.ts` — nine deterministic service tests.
+- `studio-app/e2e/studio-smoke.spec.ts` and `studio-app/playwright.config.ts` — real-browser startup/navigation, project create/save/project manager, JSON export, timeline visibility, and pointer-driven drawing tests.
+
+**Verification performed:**
+- `npm run lint` — PASS.
+- `npm test` — PASS, 9 tests.
+- `npm run test:e2e` — PASS, 3 Chromium browser tests; real UI clicks, project save/manager, JSON download, and pointer drawing were exercised.
+- `npm run build` — PASS; postbuild source ZIP generation completed (61 files, approximately 5.4 MB).
+- Existing root-level regression workflow — PASS, 83 tests; this is additional coverage for the separate legacy root app, not a substitute for the `studio-app/` tests.
+- GitHub Actions checks and Cloudflare Pages PR check — PASS.
+- PR #19 merged into `main` as `11d899dc1d7a52ab7a5ab5b3db2423cfa0360a15`.
+
+**Known baseline note:** the Studio production build reports a non-blocking large-chunk warning (main JS bundle approximately 909 kB, above the 500 kB advisory threshold). No performance optimization was included in T1. Cloud lifecycle, clean-browser round-trip, offline sync, and conflict tests remain in T2–T4; no destructive live cloud tests were run in T1.
 
 ### T2 — Cloud project lifecycle
 - Use a disposable test project only.
@@ -159,4 +182,4 @@
 - No live destructive tests have been run as part of this initial inspection.
 
 ## Current task
-**T1 — Automated test foundation and baseline** is the first engineering task. M0 is complete only when this file is merged into the default branch and remains maintained.
+**T2 — Cloud project lifecycle** is next. Use disposable test projects and clean browser contexts only; do not delete or overwrite existing user projects.
