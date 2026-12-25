@@ -191,7 +191,7 @@ export async function getPendingProjectSyncCount(): Promise<number> {
 }
 
 /** Retry only projects durably queued after a successful local IndexedDB save. */
-export async function syncPendingProjects(): Promise<{ synced: number; pending: number; failed: number }> {
+export async function syncPendingProjects(): Promise<{ synced: number; pending: number; failed: number; conflicts: number }> {
   let synced = 0;
   let failed = 0;
   let conflicts = 0;
