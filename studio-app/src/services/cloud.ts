@@ -72,3 +72,10 @@ export async function getCloudAssetDownloadUrl(id: string): Promise<string> {
 export function deleteCloudAsset(id: string): Promise<{ ok: boolean; deleted: boolean }> {
   return cloudRequest(`/assets/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
+
+export function createCloudProjectVersion(project: StudioProject, note = 'Manual save'): Promise<{ ok: boolean; version: { id: string; version_number: number; created_at: string } }> {
+  return cloudRequest(`/projects/${encodeURIComponent(project.id)}/versions`, {
+    method: 'POST',
+    body: JSON.stringify({ project, note }),
+  });
+}
