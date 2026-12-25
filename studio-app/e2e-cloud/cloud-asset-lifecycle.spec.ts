@@ -390,8 +390,10 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     const savePromise = pageA.waitForResponse(isProjectSave, { timeout: 60_000 });
     const versionPromise = pageA.waitForResponse(isVersionCreate, { timeout: 60_000 });
     await pageA.getByTitle('Save to this device and the shared cloud workspace').click();
-    const [saveResponse, versionResponse] = await Promise.all([savePromise, versionPromise]);
-    expect(saveResponse.ok()).toBe(true);
+    const saveResponse = await savePromise;
+    const savePayload = await saveResponse.json().catch(() => null);
+    expect(saveResponse.ok(), `Cloud project save failed: HTTP ${saveResponse.status()} ${JSON.stringify(savePayload)}`).toBe(true);
+    const versionResponse = await versionPromise;
     expect(versionResponse.ok()).toBe(true);
 
     const savedProject = (await listProjects(api)).find((project) => project.id === projectId);
