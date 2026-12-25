@@ -123,6 +123,7 @@ async function writeProjectLocally(project: StudioProject): Promise<void> {
 type PendingProjectSync = {
   projectId: string;
   updatedAt: string;
+  expectedUpdatedAt: string | null;
 };
 
 const pendingProjectSyncKey = (projectId: string) => `pendingProjectSync:${projectId}`;
@@ -212,13 +213,13 @@ async function getExpectedCloudProjectRevision(projectId: string): Promise<strin
 }
 
 
-async function writePendingProjectSync(projectId: string, updatedAt: string): Promise<void> {
+async function writePendingProjectSync(projectId: string, updatedAt: string, expectedUpdatedAt: string | null): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_META, 'readwrite');
     tx.objectStore(STORE_META).put({
       key: pendingProjectSyncKey(projectId),
-      value: { projectId, updatedAt } satisfies PendingProjectSync,
+      value: { projectId, updatedAt, expectedUpdatedAt } satisfies PendingProjectSync,
     });
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error || new Error('Unable to queue cloud sync.'));
@@ -252,7 +253,7 @@ async function readPendingProjectSyncEntries(): Promise<PendingProjectSync[]> {
     request.onsuccess = () => {
       const pending = (request.result as Array<{ key: string; value?: PendingProjectSync }>)
         .filter((entry) => entry.key.startsWith('pendingProjectSync:') && entry.value?.projectId && entry.value.updatedAt)
-        .map((entry) => entry.value!);
+        .map((entry) => ({ ...entry.value!, expectedUpdatedAt: typeof entry.value?.expectedUpdatedAt === 'string' ? entry.value.expectedUpdatedAt : null }));
       resolve(pending);
     };
     request.onerror = () => reject(request.error || new Error('Unable to read cloud sync queue.'));
@@ -344,6 +345,20 @@ export async function syncPendingProjects(): Promise<{ synced: number; pending: 
     }
   }
 
+  // Restore each pending project's original per-tab CAS baseline before retrying.
+  // This prevents a different tab from adopting a newer shared revision and overwriting
+  // work that was queued offline in the original tab.
+  try {
+    const queuedProjects = await readPendingProjectSyncEntries();
+    for (const entry of queuedProjects) {
+      if (!tabCloudProjectRevisions.has(entry.projectId)) {
+        tabCloudProjectRevisions.set(entry.projectId, entry.expectedUpdatedAt);
+      }
+    }
+  } catch {
+    failed += 1;
+  }
+
   // Upload locally preserved media before project sync so cloud metadata can reference
   // the completed object upload. The source Blob remains local for offline playback.
   try {
@@ -431,7 +446,8 @@ export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boo
 
     let queueWarning: string | undefined;
     try {
-      await writePendingProjectSync(payload.id, payload.updatedAt);
+      const expectedUpdatedAt = await getExpectedCloudProjectRevision(payload.id);
+      await writePendingProjectSync(payload.id, payload.updatedAt, expectedUpdatedAt);
     } catch (err: unknown) {
       queueWarning = err instanceof Error ? err.message : 'Cloud retry could not be queued.';
     }
@@ -483,7 +499,8 @@ export async function listProjectsFromDb(): Promise<StudioProject[]> {
           await writeProjectLocally(remote);
           await writeCloudProjectRevision(remote.id, remote.updatedAt, false);
         } else if (decision === 'upload') {
-          await writePendingProjectSync(local.id, local.updatedAt);
+          const expectedUpdatedAt = await getExpectedCloudProjectRevision(local.id);
+          await writePendingProjectSync(local.id, local.updatedAt, expectedUpdatedAt);
           try {
             await saveLatestProjectToCloud(local.id, local);
           } catch {
