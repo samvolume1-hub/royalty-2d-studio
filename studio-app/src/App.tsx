@@ -1250,6 +1250,7 @@ export default function App() {
           const dur = Number.isFinite(probe.duration) ? Number(probe.duration.toFixed(2)) : undefined;
           let cloudAssetId: string | undefined;
           try {
+            await saveProjectToDb(project);
             cloudAssetId = (await uploadCloudFile(file, 'project-files', project.id)).id;
           } catch (err) {
             notify(`Video imported locally; cloud copy could not be uploaded: ${err instanceof Error ? err.message : 'upload failed'}`, 'warning');
@@ -1309,6 +1310,7 @@ export default function App() {
           const dur = Number(decoded.duration.toFixed(2));
           let cloudAssetId: string | undefined;
           try {
+            await saveProjectToDb(project);
             cloudAssetId = (await uploadCloudFile(file, 'audio-assets', project.id)).id;
           } catch (err) {
             notify(`Audio imported locally; cloud copy could not be uploaded: ${err instanceof Error ? err.message : 'upload failed'}`, 'warning');
