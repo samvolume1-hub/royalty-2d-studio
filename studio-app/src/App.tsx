@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createCloudProjectVersion } from './services/cloud';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   AccessoryId,
@@ -649,6 +650,13 @@ export default function App() {
     const res = await saveProjectToDb(project);
     if (res.ok) {
       setSaveStatus('saved');
+      if (!res.warning) {
+        try {
+          await createCloudProjectVersion(project, 'Manual save');
+        } catch {
+          // The project itself is safely saved; version history can retry on the next manual save.
+        }
+      }
       notify(res.warning ? `Saved locally. Cloud sync pending: ${res.warning}` : `Saved "${project.name}" to this device and the shared cloud workspace.`, res.warning ? 'warning' : 'info');
     } else {
       setSaveStatus('dirty');
