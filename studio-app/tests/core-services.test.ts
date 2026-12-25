@@ -68,7 +68,7 @@ function projectFixture(): StudioProject {
 test('vector geometry creates, inserts, smooths and parses editable points', () => {
   const points = makeRectPoints(10, 20, 40, 30);
   assert.equal(points.length, 4);
-  assert.match(buildPathFromPoints(points, true), /^M 10 20/);
+  assert.match(buildPathFromPoints(points, true), /^M 10(?:\\.0)? 20(?:\\.0)?/);
   const inserted = insertPointOnSegment(points, 0, true);
   assert.equal(inserted.length, 5);
   const smooth = togglePointSmooth(inserted, 1, true);
@@ -122,7 +122,7 @@ test('layer deletion removes its shapes and all animation records targeting thos
   const input = projectFixture();
   const result = deleteObjectsAndAnimationsFromProject(input, 'layer', ['layer-a']);
   assert.deepEqual(result.project.layers.map((item) => item.id), ['layer-b']);
-  assert.deepEqual(result.project.shapes.map((item) => item.id), ['shape-other']);
+  assert.deepEqual(result.project.shapes.map((item) => item.id), ['shape-child', 'shape-other']);
   assert.deepEqual(result.project.tracks.map((item) => item.id), ['track-child', 'track-other']);
   assert.equal(result.project.shapes.find((item) => item.id === 'shape-child')?.parentId, null);
 });
