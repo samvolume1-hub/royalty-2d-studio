@@ -55,5 +55,10 @@ jobs:
         run: npm run test:e2e:cloud:assets
         env:
           STUDIO_BASE_URL: https://royalty-2d-studio.onrender.com
+      - name: Live isolated-preview compare-and-swap verification
+        if: github.event_name == 'pull_request'
+        run: node scripts/verify-preview-cas.mjs
+        env:
+          T4_PREVIEW_URL: https://royalty-2d-studio-t4-preview.onrender.com
       - name: Production build
         run: npm run build
