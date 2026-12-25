@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-studio-bg: #202226;
+  --color-studio-panel: #282B30;
+  --color-studio-elevated: #30343A;
+  --color-studio-hover: #383D44;
+  --color-studio-border: #3E434B;
+  --color-studio-divider: #181A1D;
+  --color-studio-accent: #D6B64C;
+  --color-studio-accent-hover: #E5C965;
+  --color-studio-accent-muted: #C9A93E;
+  --color-studio-text: #F4F5F6;
+  --color-studio-text-secondary: #B8BDC4;
+  --color-studio-text-muted: #7D8590;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #202226;
+    color: #F4F5F6;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.4;
+    overflow: hidden;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  *:focus-visible {
+    outline: 1px solid #D6B64C;
+    outline-offset: -1px;
+  }
+
+  input[type="range"] {
+    accent-color: #D6B64C;
+    height: 4px;
+    background: #181A1D;
+    border-radius: 2px;
+    cursor: pointer;
+  }
+
+  input[type="checkbox"] {
+    accent-color: #D6B64C;
+    cursor: pointer;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom flat graphite scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #202226;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #3E434B;
+  border: 2px solid #202226;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #525864;
+}
+
+::-webkit-scrollbar-corner {
+  background: #202226;
+}
+
+.checker-bg {
+  background-color: #24272C;
+  background-image:
+    linear-gradient(45deg, #2B2F36 25%, transparent 25%),
+    linear-gradient(-45deg, #2B2F36 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #2B2F36 75%),
+    linear-gradient(-45deg, transparent 75%, #2B2F36 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
