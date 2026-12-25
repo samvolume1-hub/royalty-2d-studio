@@ -394,14 +394,14 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     await pageA.getByTitle('Save to this device and the shared cloud workspace').click();
 
     const saveNotice = pageA.locator('div.fixed.bottom-3.right-3').filter({
-      hasText: /^(Saved locally\\. Cloud sync pending:|Saved ".+" to this device and the shared cloud workspace\\.)/,
+      hasText: /^(Saved locally\. Cloud sync pending:|Saved ".+" to this device and the shared cloud workspace\.)/,
     });
     await expect(saveNotice, 'manual-save outcome should be visible').toBeVisible({ timeout: 30_000 });
     const saveNoticeText = (await saveNotice.innerText()).trim();
     expect(
       saveNoticeText,
       'manual save must confirm cloud sync; a local-only fallback is not a successful cloud save',
-    ).toMatch(/^Saved ".+" to this device and the shared cloud workspace\\.$/);
+    ).toMatch(/^Saved ".+" to this device and the shared cloud workspace\.$/);
 
     const versionResponse = await versionPromise;
     expect(versionResponse.ok(), 'manual cloud save should create a project version').toBe(true);
