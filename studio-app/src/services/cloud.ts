@@ -79,3 +79,27 @@ export function createCloudProjectVersion(project: StudioProject, note = 'Manual
     body: JSON.stringify({ project, note }),
   });
 }
+
+export async function uploadCloudFile(
+  file: File,
+  bucket: 'project-files' | 'imported-assets' | 'audio-assets' | 'exports',
+  projectId?: string,
+): Promise<{ id: string }> {
+  const prepared = await cloudRequest<{ asset: { id: string }; url: string; headers: Record<string, string> }>('/assets/presign', {
+    method: 'POST',
+    body: JSON.stringify({
+      bucket,
+      fileName: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      byteSize: file.size,
+      projectId,
+    }),
+  });
+  const uploaded = await fetch(prepared.url, {
+    method: 'PUT',
+    headers: prepared.headers,
+    body: file,
+  });
+  if (!uploaded.ok) throw new Error(`Cloud upload failed (HTTP ${uploaded.status}).`);
+  return { id: prepared.asset.id };
+}
