@@ -92,6 +92,9 @@ test('library JSON assets use the signed PUT flow and preserve library metadata'
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     calls.push(url);
+    if (url === '/api/cloud/assets') {
+      return jsonResponse({ ok: true, assets: [] });
+    }
     if (url === '/api/cloud/assets/presign') {
       const body = JSON.parse(String(init?.body)) as {
         bucket: string;
@@ -132,9 +135,115 @@ test('library JSON assets use the signed PUT flow and preserve library metadata'
     assert.equal(result.ok, true);
     assert.equal(result.asset.id, 'cloud-library-asset');
     assert.deepEqual(calls, [
+      '/api/cloud/assets',
       '/api/cloud/assets/presign',
       'https://storage.example.test/library-put',
     ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('library asset updates replace old cloud versions only after the new PUT succeeds', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: string[] = [];
+  const json = JSON.stringify({ id: 'custom-test', name: 'Updated library fixture' });
+  const base64 = Buffer.from(json, 'utf8').toString('base64');
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push(url);
+    if (url === '/api/cloud/assets') {
+      return jsonResponse({
+        ok: true,
+        assets: [{ id: 'old-library-asset', metadata: { kind: 'studio-library', assetId: 'custom-test' } }],
+      });
+    }
+    if (url === '/api/cloud/assets/presign') {
+      return jsonResponse({
+        ok: true,
+        asset: { id: 'new-library-asset', file_name: 'custom-test.json', bucket_name: 'imported-assets' },
+        url: 'https://storage.example.test/library-update',
+        headers: { 'Content-Type': 'application/json' },
+      }, 201);
+    }
+    if (url === 'https://storage.example.test/library-update') {
+      const body = init?.body;
+      assert.ok(body instanceof Blob);
+      assert.equal(await body.text(), json);
+      return new Response(null, { status: 200 });
+    }
+    if (url === '/api/cloud/assets/old-library-asset') {
+      return jsonResponse({ ok: true, deleted: true });
+    }
+    throw new Error(`Unexpected mocked request: ${url}`);
+  }) as typeof fetch;
+
+  try {
+    const result = await uploadCloudAsset({
+      bucket: 'imported-assets',
+      fileName: 'custom-test.json',
+      mimeType: 'application/json',
+      data: base64,
+      metadata: { kind: 'studio-library', assetId: 'custom-test' },
+    });
+    assert.equal(result.asset.id, 'new-library-asset');
+    assert.deepEqual(calls, [
+      '/api/cloud/assets',
+      '/api/cloud/assets/presign',
+      'https://storage.example.test/library-update',
+      '/api/cloud/assets/old-library-asset',
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('a failed library asset replacement preserves the previous cloud version', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: string[] = [];
+  const json = JSON.stringify({ id: 'custom-test', name: 'Failed replacement' });
+  const base64 = Buffer.from(json, 'utf8').toString('base64');
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    calls.push(url);
+    if (url === '/api/cloud/assets') {
+      return jsonResponse({
+        ok: true,
+        assets: [{ id: 'old-library-asset', metadata: { kind: 'studio-library', assetId: 'custom-test' } }],
+      });
+    }
+    if (url === '/api/cloud/assets/presign') {
+      return jsonResponse({
+        ok: true,
+        asset: { id: 'new-library-asset', file_name: 'custom-test.json', bucket_name: 'imported-assets' },
+        url: 'https://storage.example.test/library-update',
+        headers: { 'Content-Type': 'application/json' },
+      }, 201);
+    }
+    if (url === 'https://storage.example.test/library-update') {
+      throw new TypeError('Failed to fetch');
+    }
+    if (url === '/api/cloud/assets/new-library-asset') {
+      return jsonResponse({ ok: true, deleted: true });
+    }
+    throw new Error(`Unexpected mocked request: ${url}`);
+  }) as typeof fetch;
+
+  try {
+    await assert.rejects(uploadCloudAsset({
+      bucket: 'imported-assets',
+      fileName: 'custom-test.json',
+      mimeType: 'application/json',
+      data: base64,
+      metadata: { kind: 'studio-library', assetId: 'custom-test' },
+    }), /Failed to fetch/);
+    assert.deepEqual(calls, [
+      '/api/cloud/assets',
+      '/api/cloud/assets/presign',
+      'https://storage.example.test/library-update',
+      '/api/cloud/assets/new-library-asset',
+    ]);
+    assert.equal(calls.includes('/api/cloud/assets/old-library-asset'), false);
   } finally {
     globalThis.fetch = originalFetch;
   }
