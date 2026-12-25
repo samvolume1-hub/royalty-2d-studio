@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createCloudProjectVersion } from './services/cloud';
+import { createCloudProjectVersion, uploadCloudFile } from './services/cloud';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   AccessoryId,
@@ -1248,8 +1248,15 @@ export default function App() {
           });
 
           const dur = Number.isFinite(probe.duration) ? Number(probe.duration.toFixed(2)) : undefined;
+          let cloudAssetId: string | undefined;
+          try {
+            cloudAssetId = (await uploadCloudFile(file, 'project-files', project.id)).id;
+          } catch (err) {
+            notify(`Video imported locally; cloud copy could not be uploaded: ${err instanceof Error ? err.message : 'upload failed'}`, 'warning');
+          }
           const newItem: ImportedMediaItem = {
             id: itemId,
+            cloudAssetId,
             name: file.name,
             kind: 'video',
             mimeType: file.type || `video/${ext}`,
@@ -1300,8 +1307,15 @@ export default function App() {
           }
           await ctx.close();
           const dur = Number(decoded.duration.toFixed(2));
+          let cloudAssetId: string | undefined;
+          try {
+            cloudAssetId = (await uploadCloudFile(file, 'audio-assets', project.id)).id;
+          } catch (err) {
+            notify(`Audio imported locally; cloud copy could not be uploaded: ${err instanceof Error ? err.message : 'upload failed'}`, 'warning');
+          }
           const audioItem: ImportedMediaItem = {
             id: `med_aud_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+            cloudAssetId,
             name: file.name,
             kind: 'audio',
             mimeType: file.type || `audio/${ext}`,
@@ -1323,6 +1337,7 @@ export default function App() {
               durationSec: dur,
               samplePeaks: peaks,
               audioUrl,
+              cloudAssetId,
               muted: false,
             },
             mediaItems: [...(p.mediaItems || []), audioItem],
@@ -2506,8 +2521,9 @@ export default function App() {
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => {
-                          const sanitized = stripDeletedBaseCharacters(sp);
+                        onClick={async () => {
+                          const loaded = await loadProjectFromDb(sp.id);
+                          const sanitized = stripDeletedBaseCharacters(loaded || sp);
                           setProject(sanitized.project);
                           if (sanitized.changed) {
                             void saveProjectToDb(sanitized.project);
