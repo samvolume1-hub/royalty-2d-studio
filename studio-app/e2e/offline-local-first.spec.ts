@@ -147,7 +147,7 @@ test('a stale browser cannot overwrite a newer cloud project and keeps its local
     await nameB.fill('T4 Conflict Fixture — Browser B');
     await pageB.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').click();
     await expect(pageB.getByRole('button', { name: 'Local', exact: true })).toBeVisible();
-    await expect(pageB.getByText(/newer cloud version exists/i)).toBeVisible();
+    await expect(pageB.getByText(/Cloud project changed in another session/i)).toBeVisible();
     expect(cloudProjects.get(projectId)?.name).toBe('T4 Conflict Fixture — Browser A');
     expect(cloudProjects.get(projectId)?.updatedAt).toBe(acceptedCloudRevision);
 
