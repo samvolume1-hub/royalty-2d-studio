@@ -96,6 +96,51 @@ const pendingProjectSyncKey = (projectId: string) => `pendingProjectSync:${proje
 
 const cloudProjectRevisionKey = (projectId: string) => `cloudProjectRevision:${projectId}`;
 
+type PendingProjectDeletion = { projectId: string };
+const pendingProjectDeletionKey = (projectId: string) => `pendingProjectDelete:${projectId}`;
+
+async function writePendingProjectDeletion(projectId: string): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_META, 'readwrite');
+    tx.objectStore(STORE_META).put({
+      key: pendingProjectDeletionKey(projectId),
+      value: { projectId } satisfies PendingProjectDeletion,
+    });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('Unable to queue project deletion.'));
+    tx.onabort = () => reject(tx.error || new Error('Unable to queue project deletion.'));
+  });
+  db.close();
+}
+
+async function clearPendingProjectDeletion(projectId: string): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_META, 'readwrite');
+    tx.objectStore(STORE_META).delete(pendingProjectDeletionKey(projectId));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('Unable to clear project deletion queue.'));
+    tx.onabort = () => reject(tx.error || new Error('Unable to clear project deletion queue.'));
+  });
+  db.close();
+}
+
+async function readPendingProjectDeletions(): Promise<PendingProjectDeletion[]> {
+  const db = await openDb();
+  const entries = await new Promise<PendingProjectDeletion[]>((resolve, reject) => {
+    const tx = db.transaction(STORE_META, 'readonly');
+    const request = tx.objectStore(STORE_META).getAll();
+    request.onsuccess = () => resolve((request.result as Array<{ key: string; value?: PendingProjectDeletion }>)
+      .filter((entry) => entry.key.startsWith('pendingProjectDelete:') && entry.value?.projectId)
+      .map((entry) => entry.value!));
+    request.onerror = () => reject(request.error || new Error('Unable to read project deletion queue.'));
+  });
+  db.close();
+  return entries;
+}
+
+
 async function readCloudProjectRevision(projectId: string): Promise<string | null> {
   const db = await openDb();
   const revision = await new Promise<string | null>((resolve, reject) => {
@@ -184,7 +229,8 @@ async function readProjectLocally(projectId: string): Promise<StudioProject | nu
 
 export async function getPendingProjectSyncCount(): Promise<number> {
   try {
-    return (await readPendingProjectSyncEntries()).length;
+    const [projects, deletions] = await Promise.all([readPendingProjectSyncEntries(), readPendingProjectDeletions()]);
+    return projects.length + deletions.length;
   } catch {
     return 0;
   }
@@ -195,14 +241,33 @@ export async function syncPendingProjects(): Promise<{ synced: number; pending: 
   let synced = 0;
   let failed = 0;
   let conflicts = 0;
+  // Process deletion tombstones before project uploads so a removed project cannot be resurrected.
+  let deletions: PendingProjectDeletion[] = [];
+  try {
+    deletions = await readPendingProjectDeletions();
+  } catch {
+    failed += 1;
+  }
+  for (const deletion of deletions) {
+    try {
+      await deleteCloudProject(deletion.projectId);
+      await clearPendingProjectDeletion(deletion.projectId);
+      await clearPendingProjectSync(deletion.projectId, (await readPendingProjectSyncEntries()).find((entry) => entry.projectId === deletion.projectId)?.updatedAt || '');
+    } catch {
+      failed += 1;
+    }
+  }
+
   let entries: PendingProjectSync[];
   try {
     entries = await readPendingProjectSyncEntries();
   } catch {
-    return { synced, pending: 0, failed: 1, conflicts };
+    return { synced, pending: await getPendingProjectSyncCount(), failed: failed + 1, conflicts };
   }
 
+  const deletedIds = new Set(deletions.map((entry) => entry.projectId));
   for (const entry of entries) {
+    if (deletedIds.has(entry.projectId)) continue;
     try {
       const project = await readProjectLocally(entry.projectId);
       if (!project) {
@@ -274,7 +339,9 @@ export async function listProjectsFromDb(): Promise<StudioProject[]> {
     try {
       const remoteList = await listCloudProjects();
       const pendingIds = new Set((await readPendingProjectSyncEntries()).map((entry) => entry.projectId));
+      const deletedIds = new Set((await readPendingProjectDeletions()).map((entry) => entry.projectId));
       for (const remote of remoteList) {
+        if (deletedIds.has(remote.id)) continue;
         const local = localList.find((item) => item.id === remote.id);
         if (!local) {
           await writeProjectLocally(remote);
@@ -314,7 +381,9 @@ export async function listProjectsFromDb(): Promise<StudioProject[]> {
       req.onerror = () => reject(req.error);
     });
     refreshedDb.close();
-    return refreshed.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+    const deletedIds = new Set((await readPendingProjectDeletions()).map((entry) => entry.projectId));
+    return refreshed.filter((project) => !deletedIds.has(project.id))
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   } catch {
     return [];
   }
@@ -362,18 +431,33 @@ export async function loadProjectFromDb(id: string): Promise<StudioProject | nul
 }
 
 export async function deleteProjectFromDb(id: string): Promise<void> {
+  // Persist the tombstone first. If the browser closes or the network is down,
+  // project listing and reconnect sync will still know not to restore this project.
+  await writePendingProjectDeletion(id);
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_PROJECTS, 'readwrite');
+    const tx = db.transaction([STORE_PROJECTS, STORE_META], 'readwrite');
     tx.objectStore(STORE_PROJECTS).delete(id);
+    tx.objectStore(STORE_META).delete(pendingProjectSyncKey(id));
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    tx.onerror = () => reject(tx.error || new Error('Unable to delete local project.'));
+    tx.onabort = () => reject(tx.error || new Error('Unable to delete local project.'));
   });
   db.close();
   try {
     await deleteCloudProject(id);
+    await clearPendingProjectDeletion(id);
+    const cleanupDb = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = cleanupDb.transaction(STORE_META, 'readwrite');
+      tx.objectStore(STORE_META).delete(cloudProjectRevisionKey(id));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('Unable to clear deleted project revision.'));
+      tx.onabort = () => reject(tx.error || new Error('Unable to clear deleted project revision.'));
+    });
+    cleanupDb.close();
   } catch {
-    // Keep local deletion available if the cloud is offline.
+    // The tombstone remains durable and will retry on startup or reconnect.
   }
 }
 
