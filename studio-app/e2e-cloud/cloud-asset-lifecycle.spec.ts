@@ -405,7 +405,7 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     await openProjectInFreshBrowser(pageB, projectName);
     await pageB.locator('header nav').getByRole('button', { name: 'Audio', exact: true }).click();
     await expect(pageB.getByText(audioFileName, { exact: true })).toBeVisible();
-    const hydratedAudioSrc = await pageB.locator('audio').evaluate((element) => (element as HTMLAudioElement).src);
+    const hydratedAudioSrc = await pageB.locator('audio[controls]:visible').evaluate((element) => (element as HTMLAudioElement).src);
     expect(hydratedAudioSrc.startsWith('blob:')).toBe(true);
 
     // Delete the disposable project; the server must remove its media object and metadata.
