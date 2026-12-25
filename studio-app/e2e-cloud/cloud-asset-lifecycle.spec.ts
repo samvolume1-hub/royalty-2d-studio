@@ -73,6 +73,22 @@ async function listProjects(api: APIRequestContext): Promise<CloudProject[]> {
   return Array.isArray(payload.projects) ? payload.projects as CloudProject[] : [];
 }
 
+async function cleanupKnownFailedFixture(api: APIRequestContext): Promise<void> {
+  // Exact names from the first failed T3 run; never sweep arbitrary user projects or assets.
+  const staleFileName = 'T3-Failed-1798192565664-5awtkp.wav';
+  const staleProjectName = 'T3-Project-1798192565664-5awtkp';
+  const staleAsset = (await listAssets(api)).find((asset) => asset.file_name === staleFileName);
+  if (staleAsset) {
+    const cleanup = await api.delete(`${baseURL}/api/cloud/assets/${encodeURIComponent(staleAsset.id)}`);
+    expect(cleanup.ok(), 'the stale disposable upload metadata should be removable').toBe(true);
+  }
+  const staleProject = (await listProjects(api)).find((project) => project.name === staleProjectName);
+  if (staleProject) {
+    const cleanup = await api.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(staleProject.id)}`);
+    expect(cleanup.ok(), 'the stale disposable project should be removable').toBe(true);
+  }
+}
+
 async function getDownloadUrl(api: APIRequestContext, assetId: string): Promise<{ url: string; expiresIn: number }> {
   const response = await api.get(`${baseURL}/api/cloud/assets/${encodeURIComponent(assetId)}/download`);
   expect(response.ok(), 'signed asset download URL should be issued').toBe(true);
@@ -159,6 +175,7 @@ test('JSON library assets upload, stay private, hydrate in a clean browser, and 
   test.setTimeout(180_000);
   const api = request;
   await waitForStorageReady(api);
+  await cleanupKnownFailedFixture(api);
 
   const beforeIds = new Set((await listAssets(api)).map((asset) => asset.id));
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -269,19 +286,7 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
   const api = request;
   await waitForStorageReady(api);
 
-  // Remove only the exact disposable fixture left by the first failing T3 test run.
-  const staleFileName = 'T3-Failed-1798192565664-5awtkp.wav';
-  const staleProjectName = 'T3-Project-1798192565664-5awtkp';
-  const staleAsset = (await listAssets(api)).find((asset) => asset.file_name === staleFileName);
-  if (staleAsset) {
-    const cleanup = await api.delete(`${baseURL}/api/cloud/assets/${encodeURIComponent(staleAsset.id)}`);
-    expect(cleanup.ok(), 'the stale disposable upload metadata should be removable').toBe(true);
-  }
-  const staleProject = (await listProjects(api)).find((project) => project.name === staleProjectName);
-  if (staleProject) {
-    const cleanup = await api.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(staleProject.id)}`);
-    expect(cleanup.ok(), 'the stale disposable project should be removable').toBe(true);
-  }
+  await cleanupKnownFailedFixture(api);
 
   const beforeProjects = await listProjects(api);
   const beforeProjectIds = new Set(beforeProjects.map((project) => project.id));
