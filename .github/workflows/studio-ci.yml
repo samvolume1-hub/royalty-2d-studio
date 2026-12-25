@@ -1,5 +1,10 @@
 name: Royalty 2D Studio CI
 
+# Serialize live-cloud regression runs so disposable fixtures from separate runs cannot overlap.
+concurrency:
+  group: royalty-2d-studio-live-cloud-regression
+  cancel-in-progress: false
+
 # Cloud backend branch verification: type-check and production build.
 # Re-run after fixing the Neon query client nullability.
 # Re-run after final media-upload ownership checks.
