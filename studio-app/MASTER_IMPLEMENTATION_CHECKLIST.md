@@ -123,6 +123,7 @@
 **Implementation in PR #23:**
 - Library JSON and media uploads use `POST /assets/presign` and a browser PUT; the server stores whitelisted library metadata (`kind`, `assetId`) before returning the signed URL.
 - Imported library JSON is capped at 8 MiB; other media uploads at 100 MiB. Signed upload expiry defaults to 300 seconds and can be shortened to 1–300 seconds.
+- Library re-uploads retain the previous cloud object until the new PUT succeeds, then remove older rows; hydration chooses the newest row per `assetId` if cleanup is interrupted.
 - Missing-object deletion is idempotent for the exact asset/project being removed.
 - Unit tests cover presigned library upload, network failure cleanup, and HTTP failure cleanup.
 - Live tests cover JSON library upload/download/private access/cross-browser hydration/deletion, real browser media upload and byte verification, audio hydration, upload-failure cleanup, expired URL rejection, and project/object deletion.
