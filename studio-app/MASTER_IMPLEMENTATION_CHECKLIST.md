@@ -173,7 +173,7 @@
 
 ### T4 initial code audit — 2026-12-25
 
-**Status:** IN PROGRESS. Inspection only; no T4 application code has been changed yet.
+**Status:** IN PROGRESS. This records the initial inspection before the first implementation slice; subsequent work is recorded below.
 
 **Files inspected:** `studio-app/src/services/storage.ts`, `studio-app/src/services/cloud.ts`, `studio-app/server/cloud.ts`, `studio-app/src/App.tsx`, `studio-app/tests/cloud-upload.test.ts`, `studio-app/tests/core-services.test.ts`, `studio-app/e2e-cloud/cloud-project-lifecycle.spec.ts`, and `studio-app/playwright.cloud.config.ts`.
 
@@ -192,6 +192,29 @@
 4. Add deterministic service tests and Playwright tests using network interruption and two independent browser contexts; verify data survives reload and reconnect.
 
 **Safety boundary:** Use uniquely named disposable projects only. Do not clear IndexedDB, delete cloud projects, or overwrite existing user data as part of these tests.
+
+### T4 project-save reliability slice — 2026-12-25 (PR #28, OPEN)
+
+**Implementation status:** First project-save slice implemented on `feat/t4-offline-sync-safety`; not merged and not deployed to the Render production service.
+
+**Changes in this slice:**
+- `studio-app/src/services/storage.ts` — durable IndexedDB pending-project queue, retry on startup/reconnect, server revision metadata, and preservation of queued local drafts.
+- `studio-app/src/services/cloud.ts` — sends the expected cloud revision on writes and rejects invalid/non-JSON API responses.
+- `studio-app/server/cloud.ts` — compare-and-swap project updates; stale writes return HTTP 409 instead of overwriting a newer cloud revision.
+- `studio-app/src/App.tsx` — truthful `Local` versus `Saved` status, retry feedback, and consistent status handling for autosave/manual save/import/new project flows.
+- `studio-app/e2e/offline-local-first.spec.ts` — real-browser cloud-outage/reload/reconnect test and two-browser stale-write protection test.
+- `studio-app/tests/cloud-upload.test.ts` — regression test for HTML fallback responses being rejected as cloud-save success.
+
+**CI verification:**
+- GitHub Actions run #103 (`Royalty 2D Studio CI`, run ID `51796223831`) — PASS: TypeScript, 15 service tests, 5 real-browser E2E tests (including offline retry and stale-write protection), live shared-cloud project lifecycle, live shared-cloud asset lifecycle, and production build.
+- GitHub Actions run #569 (`Royalty 2D Studio checks`, run ID `51796223836`) — PASS: source/workspace tests and Vite build.
+- The two-browser test confirmed that Browser B's stale save is rejected, Browser A's newer cloud copy remains unchanged, and Browser B's local draft survives reload.
+
+**Verification boundary:** The live cloud lifecycle steps in this CI run target the currently deployed Render service, which does not yet contain the PR #28 server route. The compare-and-swap server behavior was exercised through the isolated Playwright mock, not yet against a deployed preview server. PR #28 remains OPEN and UNMERGED; do not deploy or merge it until server-side behavior has a safe live verification path.
+
+**Additional T4 gap discovered:** Imported audio/video media use transient `blob:` object URLs. `serializeProjectForStorage` strips those URLs, and the import flow does not persist the source Blob in IndexedDB. If cloud upload fails while offline, the media item can remain in the project but its actual media bytes are unavailable after reload. This needs a separate local-media persistence and retry slice before T4 can be called complete.
+
+**Other remaining T4 checks:** offline deletion/tombstone behavior, media upload retry, and live verification of the server compare-and-swap route. T4 remains IN PROGRESS.
 
 ### T5 — Drawing and vector editing
 - Exercise every drawing tool and selection operation documented in the blueprint.
