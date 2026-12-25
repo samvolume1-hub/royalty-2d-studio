@@ -168,3 +168,75 @@ test('a stale browser cannot overwrite a newer cloud project and keeps its local
     await contextB.close();
   }
 });
+
+
+test('offline project deletion is tombstoned and cannot be resurrected on reload', async ({ browser }) => {
+  const context = await browser.newContext();
+  const cloudProjects = new Map<string, Record<string, unknown>>();
+  let simulatedOffline = false;
+  let cloudDeleteCount = 0;
+
+  await context.route('**/api/cloud/assets', async (route) => {
+    if (simulatedOffline) return route.abort('internetdisconnected');
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, assets: [] }) });
+  });
+  await context.route('**/api/cloud/projects', async (route) => {
+    if (simulatedOffline) return route.abort('internetdisconnected');
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON() as { project?: Record<string, unknown>; expectedUpdatedAt?: string | null };
+      const project = body.project;
+      const projectId = project && typeof project.id === 'string' ? project.id : '';
+      const current = projectId ? cloudProjects.get(projectId) : undefined;
+      if ((current && body.expectedUpdatedAt !== current.updatedAt) || (!current && body.expectedUpdatedAt !== null)) {
+        return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'Cloud project changed in another session.' }) });
+      }
+      const updatedAt = new Date().toISOString();
+      if (projectId) cloudProjects.set(projectId, { ...project, updatedAt });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, updatedAt }) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, projects: [...cloudProjects.values()] }) });
+  });
+  await context.route('**/api/cloud/projects/*', async (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback();
+    if (simulatedOffline) return route.abort('internetdisconnected');
+    cloudDeleteCount += 1;
+    const projectId = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop() || '');
+    const deleted = cloudProjects.delete(projectId);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, deleted }) });
+  });
+
+  try {
+    const page = await context.newPage();
+    await page.goto('/');
+    await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'file', exact: true }).click();
+    await page.getByRole('button', { name: 'New Project', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Project name' }).fill('T4 Offline Delete Fixture');
+    await page.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').click();
+    await expect.poll(() => cloudProjects.size).toBe(1);
+
+    await page.getByTitle('Projects Manager').click();
+    const row = page.getByText('T4 Offline Delete Fixture', { exact: true }).locator('xpath=../..');
+    await expect(row).toBeVisible();
+    simulatedOffline = true;
+    await row.getByTitle('Delete project').click();
+    await expect(page.getByText('T4 Offline Delete Fixture', { exact: true })).toHaveCount(0);
+    expect(cloudProjects.size).toBe(1);
+
+    await page.reload();
+    await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+    await page.getByTitle('Projects Manager').click();
+    await expect(page.getByText('T4 Offline Delete Fixture', { exact: true })).toHaveCount(0);
+    expect(cloudProjects.size).toBe(1);
+
+    simulatedOffline = false;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(() => cloudProjects.size).toBe(0, { timeout: 15_000 });
+    expect(cloudDeleteCount).toBe(1);
+    await page.reload();
+    await page.getByTitle('Projects Manager').click();
+    await expect(page.getByText('T4 Offline Delete Fixture', { exact: true })).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
