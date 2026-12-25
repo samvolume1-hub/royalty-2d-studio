@@ -84,7 +84,7 @@ test('rig math solves reachable two-bone targets and clamps easing deterministic
   assert.ok(Number.isFinite(solved.lowerDeg));
   assert.equal(applyEasing(0.5, 'easeIn'), 0.125);
   assert.equal(applyEasing(2, 'linear'), 1);
-  assert.deepEqual(normalizeSkinWeights({ root: 2, arm: 2 }), { root: 0.5, arm: 0.5 });
+  assert.deepEqual(normalizeSkinWeights({ root: 2, arm: -1, forearm: 0.4 }), { root: 1, arm: 0, forearm: 0.4 });
 });
 
 test('library behavior inference and evaluation are deterministic', () => {
@@ -96,13 +96,14 @@ test('library behavior inference and evaluation are deterministic', () => {
   assert.notEqual(first.dRot, 0);
 });
 
-test('smart component conversion classifies assets and retains editable metadata', () => {
+test('smart component conversion classifies assets and retains conversion metadata', () => {
   assert.equal(detectAssetCategory('Red sports car'), 'vehicles');
-  const converted = convertAssetToSmartComponent(asset({ name: 'Oak tree', svgContent: '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 L10 0 L10 10 Z"/></svg>' }));
+  const converted = convertAssetToSmartComponent(asset({ name: 'Oak tree' }));
   assert.equal(converted.smartAsset.category, 'environments');
   assert.equal(converted.smartAsset.kind, 'smart_component');
   assert.equal(converted.meta.converted, true);
-  assert.ok(converted.meta.nodeCount > 0);
+  assert.equal(converted.meta.detectedBehavior, 'grass_wave');
+  assert.ok(converted.meta.autoScaleFactor > 0);
 });
 
 test('cascade deletion removes linked tracks and keyframes and clears surviving references', () => {
