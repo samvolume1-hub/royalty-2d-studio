@@ -261,7 +261,7 @@ router.post('/assets', async (req, res) => {
   const assetId = cleanName(req.body?.metadata?.assetId, 180);
   const safeFileName = fileName.replace(/[^\w.-]/g, '_');
   const key = assetId
-    ? `${ownerId}/library/${createHash('sha256').update(assetId).digest('hex').slice(0, 32)}-${safeFileName}`
+    ? `${ownerId}/library/${createHash('sha256').update(assetId).digest('hex').slice(0, 32)}.json`
     : `${ownerId}/${projectId ? stableProjectUuid(projectId) : 'library'}/${randomUUID()}-${safeFileName}`;
   try {
     await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: mimeType }));
