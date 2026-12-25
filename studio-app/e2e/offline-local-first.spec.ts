@@ -231,7 +231,7 @@ test('offline project deletion is tombstoned and cannot be resurrected on reload
 
     simulatedOffline = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await expect.poll(() => cloudProjects.size).toBe(0, { timeout: 15_000 });
+    await expect.poll(() => cloudProjects.size, { timeout: 15_000 }).toBe(0);
     expect(cloudDeleteCount).toBe(1);
     await page.reload();
     await page.getByTitle('Projects Manager').click();
