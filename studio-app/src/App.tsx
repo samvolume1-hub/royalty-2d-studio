@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createCloudProjectVersion, uploadCloudFile } from './services/cloud';
+import { deleteObjectsAndAnimationsFromProject } from './services/projectMutations';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   AccessoryId,
@@ -305,7 +306,7 @@ export default function App() {
     }
   }, []);
 
-  // Cascade delete: removes animated object(s) AND all linked keyframes/tracks & parent/goal links
+  // Cascade delete is implemented as a pure project transformation so it can be regression-tested.
   const deleteObjectsAndAnimations = useCallback(
     (kind: 'shape' | 'prop' | 'layer' | 'media', ids: string[]) => {
       if (ids.length === 0) return;
@@ -314,89 +315,10 @@ export default function App() {
       let removedKeyframes = 0;
 
       mutateProject((prev) => {
-        const matchesTrack = (t: AnimationTrack) => {
-          if (t.ownerId && idSet.has(t.ownerId)) return true;
-          if (idSet.has(t.targetKey)) return true;
-          for (const id of idSet) {
-            if (t.targetKey.startsWith(`${id}:`)) return true;
-          }
-          return false;
-        };
-
-        const removedShapeIds = new Set<string>(kind === 'shape' ? ids : []);
-        if (kind === 'layer') {
-          for (const s of prev.shapes) {
-            if (idSet.has(s.layerId)) removedShapeIds.add(s.id);
-          }
-        }
-        const cascadeSet = new Set<string>([...idSet, ...removedShapeIds]);
-
-        const nextTracks = prev.tracks.filter((t) => {
-          const hit =
-            matchesTrack(t) ||
-            (t.ownerId ? cascadeSet.has(t.ownerId) : false) ||
-            cascadeSet.has(t.targetKey) ||
-            Array.from(cascadeSet).some((cid) => t.targetKey.startsWith(`${cid}:`));
-          if (hit) {
-            removedTracks += 1;
-            removedKeyframes += t.keyframes.length;
-          }
-          return !hit;
-        });
-
-        const nextShapes =
-          kind === 'shape'
-            ? prev.shapes.filter((s) => !idSet.has(s.id))
-            : kind === 'layer'
-            ? prev.shapes.filter((s) => !idSet.has(s.layerId))
-            : prev.shapes;
-
-        const cleanedShapes = nextShapes.map((s) => ({
-          ...s,
-          parentId: s.parentId && cascadeSet.has(s.parentId) ? null : s.parentId,
-          followGoalId: s.followGoalId && cascadeSet.has(s.followGoalId) ? null : s.followGoalId,
-        }));
-
-        const nextProps =
-          kind === 'prop'
-            ? prev.scene.props.filter((sp) => !idSet.has(sp.id))
-            : prev.scene.props;
-
-        const cleanedProps = nextProps.map((sp) => ({
-          ...sp,
-          parentId: sp.parentId && cascadeSet.has(sp.parentId) ? null : sp.parentId,
-          followGoalId: sp.followGoalId && cascadeSet.has(sp.followGoalId) ? null : sp.followGoalId,
-        }));
-
-        const nextLayers =
-          kind === 'layer'
-            ? prev.layers.filter((l) => !idSet.has(l.id))
-            : prev.layers;
-
-        let nextMedia = prev.mediaItems;
-        let nextAudio = prev.audio;
-        if (kind === 'media') {
-          const removedAudioNames = new Set(
-            (prev.mediaItems || []).filter((m) => idSet.has(m.id) && m.kind === 'audio').map((m) => m.name)
-          );
-          nextMedia = (prev.mediaItems || []).filter((m) => !idSet.has(m.id));
-          if (prev.audio.fileName && removedAudioNames.has(prev.audio.fileName)) {
-            nextAudio = { ...prev.audio, fileName: null, samplePeaks: [], audioUrl: undefined, durationSec: 0 };
-          }
-        }
-
-        return {
-          ...prev,
-          tracks: nextTracks,
-          shapes: cleanedShapes,
-          layers: nextLayers,
-          mediaItems: nextMedia,
-          audio: nextAudio,
-          scene: {
-            ...prev.scene,
-            props: cleanedProps,
-          },
-        };
+        const result = deleteObjectsAndAnimationsFromProject(prev, kind, ids);
+        removedTracks = result.removedTracks;
+        removedKeyframes = result.removedKeyframes;
+        return result.project;
       }, true);
 
       if (kind === 'shape') {
