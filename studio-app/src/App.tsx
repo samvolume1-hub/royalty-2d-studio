@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createCloudProjectVersion, uploadCloudFile } from './services/cloud';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   AccessoryId,
@@ -208,7 +209,8 @@ export default function App() {
       const assets = await listCustomAssetsFromDb();
       if (mounted) setCustomAssets(assets);
 
-      const lastId = getActiveProjectId();
+      const cloudProjects = await listProjectsFromDb();
+      const lastId = getActiveProjectId() || cloudProjects[0]?.id || null;
       if (lastId) {
         const loaded = await loadProjectFromDb(lastId);
         if (mounted && loaded) {
@@ -648,7 +650,14 @@ export default function App() {
     const res = await saveProjectToDb(project);
     if (res.ok) {
       setSaveStatus('saved');
-      notify(`Saved "${project.name}" locally.`, 'info');
+      if (!res.warning) {
+        try {
+          await createCloudProjectVersion(project, 'Manual save');
+        } catch {
+          // The project itself is safely saved; version history can retry on the next manual save.
+        }
+      }
+      notify(res.warning ? `Saved locally. Cloud sync pending: ${res.warning}` : `Saved "${project.name}" to this device and the shared cloud workspace.`, res.warning ? 'warning' : 'info');
     } else {
       setSaveStatus('dirty');
       notify(res.error || 'Save failed.', 'error');
@@ -1239,8 +1248,16 @@ export default function App() {
           });
 
           const dur = Number.isFinite(probe.duration) ? Number(probe.duration.toFixed(2)) : undefined;
+          let cloudAssetId: string | undefined;
+          try {
+            await saveProjectToDb(project);
+            cloudAssetId = (await uploadCloudFile(file, 'project-files', project.id)).id;
+          } catch (err) {
+            notify(`Video imported locally; cloud copy could not be uploaded: ${err instanceof Error ? err.message : 'upload failed'}`, 'warning');
+          }
           const newItem: ImportedMediaItem = {
             id: itemId,
+            cloudAssetId,
             name: file.name,
             kind: 'video',
             mimeType: file.type || `video/${ext}`,
@@ -1291,8 +1308,16 @@ export default function App() {
           }
           await ctx.close();
           const dur = Number(decoded.duration.toFixed(2));
+          let cloudAssetId: string | undefined;
+          try {
+            await saveProjectToDb(project);
+            cloudAssetId = (await uploadCloudFile(file, 'audio-assets', project.id)).id;
+          } catch (err) {
+            notify(`Audio imported locally; cloud copy could not be uploaded: ${err instanceof Error ? err.message : 'upload failed'}`, 'warning');
+          }
           const audioItem: ImportedMediaItem = {
             id: `med_aud_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+            cloudAssetId,
             name: file.name,
             kind: 'audio',
             mimeType: file.type || `audio/${ext}`,
@@ -1314,6 +1339,7 @@ export default function App() {
               durationSec: dur,
               samplePeaks: peaks,
               audioUrl,
+              cloudAssetId,
               muted: false,
             },
             mediaItems: [...(p.mediaItems || []), audioItem],
@@ -1792,7 +1818,7 @@ export default function App() {
             type="button"
             onClick={handleManualSave}
             className="flex items-center gap-1 bg-[#D6B64C] px-2.5 py-1 text-[10.5px] font-semibold text-[#181A1D] hover:bg-[#E5C965]"
-            title="Save to IndexedDB"
+            title="Save to this device and the shared cloud workspace"
           >
             <Save className="h-3 w-3" />
             <span>{saveStatus === 'saving' ? 'Saving' : saveStatus === 'dirty' ? 'Save*' : 'Saved'}</span>
@@ -2450,7 +2476,7 @@ export default function App() {
           <div onClick={(e) => e.stopPropagation()} className="flex max-h-[85vh] w-full max-w-2xl flex-col border border-[#3E434B] bg-[#282B30]">
             <div className="flex items-center justify-between border-b border-[#3E434B] bg-[#202226] px-4 py-2.5">
               <div>
-                <h3 className="text-[13px] font-semibold text-[#F4F5F6]">Local Projects Manager (IndexedDB)</h3>
+                <h3 className="text-[13px] font-semibold text-[#F4F5F6]">Shared Cloud Projects</h3>
                 {storageInfo && (
                   <p className="text-[10px] font-mono text-[#9AA2AE] tabular-nums">
                     Used {(storageInfo.usageBytes / 1024 / 1024).toFixed(2)} MB / {(storageInfo.quotaBytes / 1024 / 1024).toFixed(0)} MB browser quota
@@ -2483,7 +2509,7 @@ export default function App() {
             <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
               {savedProjects.length === 0 ? (
                 <div className="border border-dashed border-[#3E434B] p-6 text-center text-[11.5px] text-[#7D8590]">
-                  No saved projects yet. Click "Save" or "New Project" to persist to IndexedDB.
+                  No saved projects yet. Click "Save" or "New Project" to save to the shared workspace.
                 </div>
               ) : (
                 savedProjects.map((sp) => (
@@ -2497,8 +2523,9 @@ export default function App() {
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => {
-                          const sanitized = stripDeletedBaseCharacters(sp);
+                        onClick={async () => {
+                          const loaded = await loadProjectFromDb(sp.id);
+                          const sanitized = stripDeletedBaseCharacters(loaded || sp);
                           setProject(sanitized.project);
                           if (sanitized.changed) {
                             void saveProjectToDb(sanitized.project);

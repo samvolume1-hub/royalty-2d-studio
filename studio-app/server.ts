@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { buildSourceZip } from './scripts/update-source-zip.mjs';
+import cloudRouter from './server/cloud';
 
 dotenv.config();
 
@@ -143,7 +144,8 @@ const characterSpecOutputSchema = {
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '10mb' }));
+  app.use(express.json({ limit: '12mb' }));
+  app.use('/api/cloud', cloudRouter);
 
   app.get('/api/health', (_req, res) => {
     const hasKey = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY');

@@ -1,4 +1,5 @@
 import { AssetRecord, PanelLayout, StudioProject } from '../types/studio';
+import { deleteCloudAsset, deleteCloudProject, getCloudAssetDownloadUrl, listCloudAssets, listCloudProjects, saveCloudProject, uploadCloudAsset } from './cloud';
 
 const DB_NAME = 'Royalty2DStudioDB';
 const DB_VERSION = 1;
@@ -45,35 +46,54 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boolean; error?: string }> {
+async function writeProjectLocally(project: StudioProject): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction([STORE_PROJECTS, STORE_META], 'readwrite');
+    const payload: StudioProject = {
+      ...project,
+      audio: project.audio.audioUrl?.startsWith('blob:')
+        ? { ...project.audio, audioUrl: undefined }
+        : project.audio,
+      mediaItems: project.mediaItems?.map((m) =>
+        m.objectUrl?.startsWith('blob:') ? { ...m, objectUrl: undefined } : m
+      ),
+      schemaVersion: 1,
+    };
+    tx.objectStore(STORE_PROJECTS).put(payload);
+    tx.objectStore(STORE_META).put({ key: 'lastSavedProjectId', value: project.id, updatedAt: payload.updatedAt });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('IndexedDB write failed'));
+    tx.onabort = () => reject(tx.error || new Error('Storage quota may be exceeded'));
+  });
+  db.close();
+}
+
+export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boolean; error?: string; warning?: string }> {
   try {
-    const db = await openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction([STORE_PROJECTS, STORE_META], 'readwrite');
-      const payload: StudioProject = {
-        ...project,
-        audio: project.audio.audioUrl?.startsWith('blob:')
-          ? { ...project.audio, audioUrl: undefined }
-          : project.audio,
-        mediaItems: project.mediaItems?.map((m) =>
-          m.objectUrl?.startsWith('blob:') ? { ...m, objectUrl: undefined } : m
-        ),
-        updatedAt: new Date().toISOString(),
-        schemaVersion: 1,
-      };
-      tx.objectStore(STORE_PROJECTS).put(payload);
-      tx.objectStore(STORE_META).put({ key: 'lastSavedProjectId', value: project.id, updatedAt: payload.updatedAt });
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error || new Error('IndexedDB write failed'));
-      tx.onabort = () => reject(tx.error || new Error('Storage quota may be exceeded'));
-    });
-    db.close();
+    const payload: StudioProject = {
+      ...project,
+      audio: project.audio.audioUrl?.startsWith('blob:')
+        ? { ...project.audio, audioUrl: undefined }
+        : project.audio,
+      mediaItems: project.mediaItems?.map((m) =>
+        m.objectUrl?.startsWith('blob:') ? { ...m, objectUrl: undefined } : m
+      ),
+      updatedAt: new Date().toISOString(),
+      schemaVersion: 1,
+    };
+    await writeProjectLocally(payload);
     try {
       localStorage.setItem(ACTIVE_PROJECT_KEY, project.id);
     } catch {
       // ignore localStorage fallback errors
     }
-    return { ok: true };
+    try {
+      await saveCloudProject(payload);
+      return { ok: true };
+    } catch (err: unknown) {
+      return { ok: true, warning: err instanceof Error ? err.message : 'Cloud sync is currently unavailable.' };
+    }
   } catch (err: unknown) {
     return { ok: false, error: err instanceof Error ? err.message : 'Unable to save project.' };
   }
@@ -82,17 +102,65 @@ export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boo
 export async function listProjectsFromDb(): Promise<StudioProject[]> {
   try {
     const db = await openDb();
-    const list = await new Promise<StudioProject[]>((resolve, reject) => {
+    const localList = await new Promise<StudioProject[]>((resolve, reject) => {
       const tx = db.transaction(STORE_PROJECTS, 'readonly');
       const req = tx.objectStore(STORE_PROJECTS).getAll();
       req.onsuccess = () => resolve((req.result as StudioProject[]) || []);
       req.onerror = () => reject(req.error);
     });
     db.close();
-    return list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+
+    try {
+      const remoteList = await listCloudProjects();
+      for (const remote of remoteList) {
+        const local = localList.find((item) => item.id === remote.id);
+        if (!local || new Date(remote.updatedAt).getTime() > new Date(local.updatedAt).getTime()) {
+          await writeProjectLocally(remote);
+        } else if (new Date(local.updatedAt).getTime() > new Date(remote.updatedAt).getTime()) {
+          await saveCloudProject(local);
+        }
+      }
+    } catch {
+      // Local projects remain available when the cloud is offline.
+    }
+
+    const refreshedDb = await openDb();
+    const refreshed = await new Promise<StudioProject[]>((resolve, reject) => {
+      const tx = refreshedDb.transaction(STORE_PROJECTS, 'readonly');
+      const req = tx.objectStore(STORE_PROJECTS).getAll();
+      req.onsuccess = () => resolve((req.result as StudioProject[]) || []);
+      req.onerror = () => reject(req.error);
+    });
+    refreshedDb.close();
+    return refreshed.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   } catch {
     return [];
   }
+}
+
+async function hydrateProjectCloudMedia(project: StudioProject): Promise<StudioProject> {
+  if (!project.mediaItems?.some((item) => item.cloudAssetId)) return project;
+  const mediaItems = await Promise.all((project.mediaItems || []).map(async (item) => {
+    if (!item.cloudAssetId) return item;
+    try {
+      const url = await getCloudAssetDownloadUrl(item.cloudAssetId);
+      const response = await fetch(url);
+      if (!response.ok) return item;
+      const blob = await response.blob();
+      return { ...item, objectUrl: URL.createObjectURL(blob) };
+    } catch {
+      return item;
+    }
+  }));
+  const audioItem = mediaItems.find((item) => item.kind === 'audio' && item.cloudAssetId === project.audio.cloudAssetId);
+  return {
+    ...project,
+    mediaItems,
+    audio: {
+      ...project.audio,
+      audioUrl: audioItem?.objectUrl || project.audio.audioUrl,
+    },
+  };
 }
 
 export async function loadProjectFromDb(id: string): Promise<StudioProject | null> {
@@ -105,7 +173,7 @@ export async function loadProjectFromDb(id: string): Promise<StudioProject | nul
       req.onerror = () => reject(req.error);
     });
     db.close();
-    return item;
+    return item ? await hydrateProjectCloudMedia(item) : null;
   } catch {
     return null;
   }
@@ -120,19 +188,48 @@ export async function deleteProjectFromDb(id: string): Promise<void> {
     tx.onerror = () => reject(tx.error);
   });
   db.close();
+  try {
+    await deleteCloudProject(id);
+  } catch {
+    // Keep local deletion available if the cloud is offline.
+  }
 }
 
-export async function saveCustomAssetToDb(asset: AssetRecord): Promise<{ ok: boolean; error?: string }> {
+async function writeAssetLocally(asset: AssetRecord): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_ASSETS, 'readwrite');
+    tx.objectStore(STORE_ASSETS).put(asset);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+function encodeBase64(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+export async function saveCustomAssetToDb(asset: AssetRecord): Promise<{ ok: boolean; error?: string; warning?: string }> {
   try {
-    const db = await openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_ASSETS, 'readwrite');
-      tx.objectStore(STORE_ASSETS).put(asset);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-    return { ok: true };
+    await writeAssetLocally(asset);
+    try {
+      await uploadCloudAsset({
+        bucket: 'imported-assets',
+        fileName: `${asset.id}.json`,
+        mimeType: 'application/json',
+        data: encodeBase64(JSON.stringify(asset)),
+        metadata: { kind: 'studio-library', assetId: asset.id },
+      });
+      return { ok: true };
+    } catch (err: unknown) {
+      return { ok: true, warning: err instanceof Error ? err.message : 'Cloud asset sync is currently unavailable.' };
+    }
   } catch (err: unknown) {
     return { ok: false, error: err instanceof Error ? err.message : 'Unable to save asset.' };
   }
@@ -141,14 +238,42 @@ export async function saveCustomAssetToDb(asset: AssetRecord): Promise<{ ok: boo
 export async function listCustomAssetsFromDb(): Promise<AssetRecord[]> {
   try {
     const db = await openDb();
-    const list = await new Promise<AssetRecord[]>((resolve, reject) => {
+    const local = await new Promise<AssetRecord[]>((resolve, reject) => {
       const tx = db.transaction(STORE_ASSETS, 'readonly');
       const req = tx.objectStore(STORE_ASSETS).getAll();
       req.onsuccess = () => resolve((req.result as AssetRecord[]) || []);
       req.onerror = () => reject(req.error);
     });
     db.close();
-    return list;
+
+    try {
+      const remote = await listCloudAssets();
+      for (const row of remote) {
+        const metadata = row.metadata as Record<string, unknown> | undefined;
+        if (metadata?.kind !== 'studio-library' || !row.id) continue;
+        const downloadUrl = await getCloudAssetDownloadUrl(String(row.id));
+        const response = await fetch(downloadUrl);
+        if (!response.ok) continue;
+        const asset = await response.json() as AssetRecord;
+        if (!asset.id) continue;
+        const localAsset = local.find((item) => item.id === asset.id);
+        if (!localAsset || new Date(asset.createdAt).getTime() >= new Date(localAsset.createdAt).getTime()) {
+          await writeAssetLocally(asset);
+        }
+      }
+    } catch {
+      // Local assets remain available if the cloud is offline.
+    }
+
+    const refreshedDb = await openDb();
+    const refreshed = await new Promise<AssetRecord[]>((resolve, reject) => {
+      const tx = refreshedDb.transaction(STORE_ASSETS, 'readonly');
+      const req = tx.objectStore(STORE_ASSETS).getAll();
+      req.onsuccess = () => resolve((req.result as AssetRecord[]) || []);
+      req.onerror = () => reject(req.error);
+    });
+    refreshedDb.close();
+    return refreshed;
   } catch {
     return [];
   }
@@ -163,6 +288,13 @@ export async function deleteCustomAssetFromDb(id: string): Promise<void> {
     tx.onerror = () => reject(tx.error);
   });
   db.close();
+  try {
+    const remote = await listCloudAssets();
+    const match = remote.find((row) => (row.metadata as Record<string, unknown> | undefined)?.assetId === id);
+    if (match?.id) await deleteCloudAsset(String(match.id));
+  } catch {
+    // Keep local deletion available when the cloud is offline.
+  }
 }
 
 export async function estimateStorageUsage(): Promise<{ usageBytes: number; quotaBytes: number } | null> {

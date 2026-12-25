@@ -1,0 +1,36 @@
+name: Royalty 2D Studio CI
+
+# Cloud backend branch verification: type-check and production build.
+# Re-run after fixing the Neon query client nullability.
+# Re-run after final media-upload ownership checks.
+
+on:
+  push:
+    branches:
+      - main
+      - feat/cloud-backend-connection
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: studio-app
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: studio-app/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: TypeScript check
+        run: npm run lint
+      - name: Production build
+        run: npm run build
