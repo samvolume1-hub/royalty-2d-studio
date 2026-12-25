@@ -37,7 +37,7 @@ test('offline project save survives reload and retries cloud sync after reconnec
     const projectName = page.getByRole('textbox', { name: 'Project name' });
     await expect(projectName).toBeVisible();
     await projectName.fill('T4 Offline Retry Fixture');
-    await page.getByTitle('Save to this device and the shared cloud workspace').click();
+    await page.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').click();
     await expect(page.getByRole('button', { name: 'Local', exact: true })).toBeVisible();
 
     // A full reload while offline must hydrate the just-saved local project.
