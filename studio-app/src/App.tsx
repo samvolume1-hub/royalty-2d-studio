@@ -215,7 +215,10 @@ export default function App() {
   useEffect(() => {
     let mounted = true;
     (async () => {
-      await syncPendingProjects();
+      const startupSync = await syncPendingProjects();
+      if (startupSync.conflicts > 0) {
+        notify('A newer cloud version exists. Your local copy is preserved on this device; the cloud copy was not overwritten.', 'warning');
+      }
       const assets = await listCustomAssetsFromDb();
       if (mounted) setCustomAssets(assets);
 
@@ -250,7 +253,9 @@ export default function App() {
         notify('Cloud sync restored. Your local changes are now backed up.', 'info');
       } else if (result.pending > 0) {
         setSaveStatus((current) => current === 'dirty' ? current : 'local');
-        if (result.failed > 0) {
+        if (result.conflicts > 0) {
+          notify('A newer cloud version exists. Your local copy is preserved on this device; the cloud copy was not overwritten.', 'warning');
+        } else if (result.failed > 0) {
           notify('Connection returned, but cloud sync is still pending. Your local changes remain saved on this device.', 'warning');
         }
       }
