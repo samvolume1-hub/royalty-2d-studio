@@ -209,11 +209,11 @@ router.post('/assets/presign', async (req, res) => {
   const mimeType = cleanName(req.body?.mimeType, 120);
   const byteSize = Number(req.body?.byteSize);
   const projectId = cleanName(req.body?.projectId, 180);
-  if (!allowedBuckets.has(bucket) || !fileName || !/^[\\w.+-]+\\/[\\w.+-]+$/.test(mimeType) || !Number.isFinite(byteSize) || byteSize < 1 || byteSize > 100 * 1024 * 1024) {
+  if (!allowedBuckets.has(bucket) || !fileName || !/^[\w.+-]+\/[\w.+-]+$/.test(mimeType) || !Number.isFinite(byteSize) || byteSize < 1 || byteSize > 100 * 1024 * 1024) {
     res.status(400).json({ ok: false, error: 'Choose a valid file no larger than 100 MiB.' });
     return;
   }
-  const key = `${ownerId}/${projectId ? stableProjectUuid(projectId) : 'library'}/${randomUUID()}-${fileName.replace(/[^\\w.-]/g, '_')}`;
+  const key = `${ownerId}/${projectId ? stableProjectUuid(projectId) : 'library'}/${randomUUID()}-${fileName.replace(/[^\w.-]/g, '_')}`;
   try {
     const rows = await sql`
       INSERT INTO public.studio_assets
