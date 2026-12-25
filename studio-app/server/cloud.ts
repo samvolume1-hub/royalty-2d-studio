@@ -246,7 +246,7 @@ router.post('/assets/presign', async (req, res) => {
   if (
     !allowedBuckets.has(bucket)
     || !fileName
-    || !/^[\\w.+-]+\\/[\\w.+-]+$/.test(mimeType)
+    || !/^[\w.+-]+\/[\w.+-]+$/.test(mimeType)
     || !Number.isInteger(byteSize)
     || byteSize < 1
     || byteSize > maxUploadBytes
@@ -257,7 +257,7 @@ router.post('/assets/presign', async (req, res) => {
     res.status(400).json({ ok: false, error: 'Choose a valid file size, type, bucket, and expiry (1–300 seconds).' });
     return;
   }
-  const safeFileName = fileName.replace(/[^\\w.-]/g, '_');
+  const safeFileName = fileName.replace(/[^\w.-]/g, '_');
   const key = `${ownerId}/${projectId ? stableProjectUuid(projectId) : 'library'}/${randomUUID()}-${safeFileName}`;
   let insertedAssetId: string | undefined;
   try {
