@@ -9,6 +9,20 @@ const STORE_META = 'meta';
 const LAYOUT_KEY = 'royalty2d_panel_layout_v1';
 const ACTIVE_PROJECT_KEY = 'royalty2d_active_project_id_v1';
 
+/** Returns the IndexedDB-safe project payload without transient object URLs. */
+export function serializeProjectForStorage(project: StudioProject): StudioProject {
+  return {
+    ...project,
+    audio: project.audio.audioUrl?.startsWith('blob:')
+      ? { ...project.audio, audioUrl: undefined }
+      : project.audio,
+    mediaItems: project.mediaItems?.map((media) =>
+      media.objectUrl?.startsWith('blob:') ? { ...media, objectUrl: undefined } : media
+    ),
+    schemaVersion: 1,
+  };
+}
+
 export const DEFAULT_LAYOUT: PanelLayout = {
   inspectorWidth: 310,
   inspectorCollapsed: false,
@@ -50,16 +64,7 @@ async function writeProjectLocally(project: StudioProject): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction([STORE_PROJECTS, STORE_META], 'readwrite');
-    const payload: StudioProject = {
-      ...project,
-      audio: project.audio.audioUrl?.startsWith('blob:')
-        ? { ...project.audio, audioUrl: undefined }
-        : project.audio,
-      mediaItems: project.mediaItems?.map((m) =>
-        m.objectUrl?.startsWith('blob:') ? { ...m, objectUrl: undefined } : m
-      ),
-      schemaVersion: 1,
-    };
+    const payload = serializeProjectForStorage(project);
     tx.objectStore(STORE_PROJECTS).put(payload);
     tx.objectStore(STORE_META).put({ key: 'lastSavedProjectId', value: project.id, updatedAt: payload.updatedAt });
     tx.oncomplete = () => resolve();
@@ -71,17 +76,7 @@ async function writeProjectLocally(project: StudioProject): Promise<void> {
 
 export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boolean; error?: string; warning?: string }> {
   try {
-    const payload: StudioProject = {
-      ...project,
-      audio: project.audio.audioUrl?.startsWith('blob:')
-        ? { ...project.audio, audioUrl: undefined }
-        : project.audio,
-      mediaItems: project.mediaItems?.map((m) =>
-        m.objectUrl?.startsWith('blob:') ? { ...m, objectUrl: undefined } : m
-      ),
-      updatedAt: new Date().toISOString(),
-      schemaVersion: 1,
-    };
+    const payload = serializeProjectForStorage({ ...project, updatedAt: new Date().toISOString() });
     await writeProjectLocally(payload);
     try {
       localStorage.setItem(ACTIVE_PROJECT_KEY, project.id);
