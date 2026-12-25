@@ -24,7 +24,7 @@
 | M0. Persist and maintain this mission checklist | [x] VERIFIED | Merged into `main` in commit `d2127cb0`; checklist is maintained here |
 | T1. Establish automated test foundation and baseline | [x] VERIFIED | PR #19 merged as `11d899dc`; 9/9 unit tests, 3/3 Chromium E2E tests, TypeScript, production build, and existing root regression suite passed |
 | T2. Verify cloud project lifecycle across clean browser/device contexts | [x] VERIFIED | PR #22 merged; live project lifecycle passed again in PR #23, #24, and #25 CI with PR-only execution |
-| T3. Verify cloud asset upload, download, hydration, and deletion | [!] BLOCKED | Implementation merged in PR #23; live suite blocked by Render S3 `InvalidAccessKeyId` (403) until storage credentials are corrected |
+| T3. Verify cloud asset upload, download, hydration, and deletion | [x] VERIFIED | PR #26 merged as `606a5787`; live asset lifecycle passed (2/2); database contains no T3 fixtures; all four private storage buckets are empty |
 | T4. Verify offline/local-first behavior and conflict/retry safety | [ ] NOT STARTED | Pending |
 | T5. Audit and test core drawing/vector editing | [ ] NOT STARTED | Pending |
 | T6. Audit and test timeline/keyframe/curve editing; implement true Bézier tangents | [ ] NOT STARTED | Pending |
@@ -129,9 +129,9 @@
 - Live tests cover JSON library upload/download/private access/cross-browser hydration/deletion, real browser media upload and byte verification, audio hydration, upload-failure cleanup, expired URL rejection, and project/object deletion.
 
 **Verification boundary:** PR CI runs the existing T2 live project lifecycle and all local tests. T3 live tests are deliberately run in a follow-up verification PR after PR #23 is merged and the new server/client code is confirmed deployed to Render. The exact disposable fixture left by the first failed test run is cleaned at the start of that post-deploy suite. T3 remains BLOCKED until the storage credential is corrected, the live suite passes, and the Neon/storage counts return to baseline.
-### T3 external blocker — 2026-12-25
+### T3 external blocker — resolved 2026-12-25
 
-**BLOCKED:** The deployed live asset suite returns `InvalidAccessKeyId` (HTTP 403) at the `delete-object` stage when it tries to clean the exact disposable metadata-only fixture. This is an S3 credential mismatch in the Render service configuration, not a database permission issue.
+**RESOLVED:** The Render S3 credential mapping was corrected. The live asset lifecycle suite subsequently passed against the deployed Render service, including object deletion and cleanup.
 
 - Neon confirms the four storage buckets exist and are private.
 - Correct S3 endpoint: `https://br-polished-heart-bgpnwdba.storage.c-9.eu-central-1.aws.neon.tech`.
@@ -145,6 +145,24 @@
 - Test upload failure, expired signed URL, CORS behavior, and orphan metadata cleanup.
 - Confirm private storage credentials never appear in browser responses.
 **Acceptance:** asset round-trip works across clean browsers; failures leave no misleading metadata/orphaned objects; unauthorized bucket names and invalid sizes are rejected.
+
+### T3 verification record — 2026-12-25 (PR #26)
+
+**Result:** VERIFIED. The live shared-cloud asset lifecycle suite passed against the deployed Render service. The previous S3 `InvalidAccessKeyId` blocker was resolved by correcting the Render storage credential mapping. No application feature behavior or infrastructure was changed in PR #26; it adds a repeatable live verification gate and hardens BIGINT/audio-player assertions.
+
+**Files changed in PR #26:**
+- `.github/workflows/studio-ci.yml` — run the live cloud asset lifecycle suite on pull requests against the deployed Render service.
+- `studio-app/e2e-cloud/cloud-asset-lifecycle.spec.ts` — handle PostgreSQL BIGINT values serialized as strings and target the visible hydrated audio player precisely.
+
+**Verification performed:**
+- GitHub Actions run #533 (`Royalty 2D Studio checks`) — PASS.
+- GitHub Actions run #92 (`Royalty 2D Studio CI`) — PASS; TypeScript, unit/service regression, real-browser interactions, live shared-cloud project lifecycle, live shared-cloud asset lifecycle, and production build all succeeded.
+- Live Playwright asset tests — PASS, 2/2: JSON library asset upload/private access/clean-browser hydration/deletion; signed media upload/byte verification/CORS/failure cleanup/clean-browser hydration/expiry/deletion.
+- Post-test Neon audit on production branch `br-polished-heart-bgpnwdba`, database `royalty_2d_studio` — zero `T3-%` project or asset rows; aggregate `studio_projects=0`, `studio_assets=0`.
+- Object-storage audit — `project-files`, `imported-assets`, `audio-assets`, and `exports` are all private and contain zero objects after the test run.
+- PR #26 merged into `main` as `606a5787308c4b37eab25a429c0cd6c58bb61bcc`.
+
+**Known boundary:** The live suite verifies the tested JSON/library and audio-media lifecycle paths. It does not establish offline/retry/conflict behavior (T4), which remains the next task. No production project or asset was deleted during this audit.
 
 ### T4 — Offline, local-first, and sync safety
 - Verify editing and local save with network disabled.
