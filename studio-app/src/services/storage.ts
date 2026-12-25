@@ -212,8 +212,8 @@ export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boo
 
     try {
       await saveCloudProject(payload);
-      if (!queueWarning) await clearPendingProjectSync(payload.id, payload.updatedAt);
-      return { ok: true, warning: queueWarning };
+      if (!queueWarning) await clearPendingProjectSync(payload.id, payload.updatedAt).catch(() => undefined);
+      return { ok: true };
     } catch (err: unknown) {
       return {
         ok: true,
