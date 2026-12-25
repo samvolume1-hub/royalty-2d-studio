@@ -1,5 +1,7 @@
 name: Royalty 2D Studio CI
 
+# Cloud backend branch verification: type-check and production build.
+
 on:
   push:
     branches:
