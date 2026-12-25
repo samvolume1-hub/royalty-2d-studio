@@ -80,12 +80,15 @@ async function cleanupKnownFailedFixture(api: APIRequestContext): Promise<void> 
   const staleAsset = (await listAssets(api)).find((asset) => asset.file_name === staleFileName);
   if (staleAsset) {
     const cleanup = await api.delete(`${baseURL}/api/cloud/assets/${encodeURIComponent(staleAsset.id)}`);
-    expect(cleanup.ok(), 'the stale disposable upload metadata should be removable').toBe(true);
+    // The API exposes only safe stage/code diagnostics when cleanup fails.
+    const cleanupBody = await cleanup.text();
+    expect(cleanup.ok(), `stale asset cleanup failed with HTTP ${cleanup.status()}: ${cleanupBody}`).toBe(true);
   }
   const staleProject = (await listProjects(api)).find((project) => project.name === staleProjectName);
   if (staleProject) {
     const cleanup = await api.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(staleProject.id)}`);
-    expect(cleanup.ok(), 'the stale disposable project should be removable').toBe(true);
+    const cleanupBody = await cleanup.text();
+    expect(cleanup.ok(), `stale project cleanup failed with HTTP ${cleanup.status()}: ${cleanupBody}`).toBe(true);
   }
 }
 
