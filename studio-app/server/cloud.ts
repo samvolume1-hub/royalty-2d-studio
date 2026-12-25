@@ -18,6 +18,7 @@ const storageAccessKey = process.env.AWS_ACCESS_KEY_ID || '';
 const storageSecret = process.env.AWS_SECRET_ACCESS_KEY || '';
 const allowedBuckets = new Set(['project-files', 'imported-assets', 'audio-assets', 'exports']);
 const maxAssetBytes = 8 * 1024 * 1024;
+const maxMediaUploadBytes = 100 * 1024 * 1024;
 
 const sql = databaseUrl ? neon(databaseUrl) : null;
 const s3 = storageEndpoint && storageRegion && storageAccessKey && storageSecret
@@ -48,6 +49,27 @@ function ready(res: Response): boolean {
 
 function cleanName(value: unknown, max = 255): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+async function deleteObjectIfPresent(bucket: string, key: string): Promise<void> {
+  if (!s3) return;
+  try {
+    await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+  } catch (error) {
+    const details = error as {
+      name?: string;
+      Code?: string;
+      $metadata?: { httpStatusCode?: number };
+    };
+    if (
+      details.$metadata?.httpStatusCode === 404
+      || details.name === 'NoSuchKey'
+      || details.name === 'NotFound'
+      || details.Code === 'NoSuchKey'
+      || details.Code === 'NotFound'
+    ) return;
+    throw error;
+  }
 }
 
 router.get('/status', async (_req, res) => {
@@ -139,7 +161,7 @@ router.delete('/projects/:id', async (req, res) => {
         WHERE owner_id = ${ownerId}::uuid AND project_id = ${projectUuid}::uuid
       `;
       for (const asset of assets) {
-        await s3.send(new DeleteObjectCommand({ Bucket: asset.bucket_name, Key: asset.object_key }));
+        await deleteObjectIfPresent(asset.bucket_name, asset.object_key);
       }
     }
     const result = await sql!`
@@ -209,11 +231,35 @@ router.post('/assets/presign', async (req, res) => {
   const mimeType = cleanName(req.body?.mimeType, 120);
   const byteSize = Number(req.body?.byteSize);
   const projectId = cleanName(req.body?.projectId, 180);
-  if (!allowedBuckets.has(bucket) || !fileName || !/^[\w.+-]+\/[\w.+-]+$/.test(mimeType) || !Number.isFinite(byteSize) || byteSize < 1 || byteSize > 100 * 1024 * 1024) {
-    res.status(400).json({ ok: false, error: 'Choose a valid file no larger than 100 MiB.' });
+  const expiresInSeconds = req.body?.expiresInSeconds === undefined ? 300 : Number(req.body.expiresInSeconds);
+  const maxUploadBytes = bucket === 'imported-assets' ? maxAssetBytes : maxMediaUploadBytes;
+  const requestedMetadata = req.body?.metadata && typeof req.body.metadata === 'object' && !Array.isArray(req.body.metadata)
+    ? req.body.metadata as Record<string, unknown>
+    : {};
+  const kind = cleanName(requestedMetadata.kind, 40);
+  const assetId = cleanName(requestedMetadata.assetId, 180);
+  const metadata = {
+    source: 'browser-upload',
+    ...(kind ? { kind } : {}),
+    ...(assetId ? { assetId } : {}),
+  };
+  if (
+    !allowedBuckets.has(bucket)
+    || !fileName
+    || !/^[\\w.+-]+\\/[\\w.+-]+$/.test(mimeType)
+    || !Number.isInteger(byteSize)
+    || byteSize < 1
+    || byteSize > maxUploadBytes
+    || !Number.isInteger(expiresInSeconds)
+    || expiresInSeconds < 1
+    || expiresInSeconds > 300
+  ) {
+    res.status(400).json({ ok: false, error: 'Choose a valid file size, type, bucket, and expiry (1–300 seconds).' });
     return;
   }
-  const key = `${ownerId}/${projectId ? stableProjectUuid(projectId) : 'library'}/${randomUUID()}-${fileName.replace(/[^\w.-]/g, '_')}`;
+  const safeFileName = fileName.replace(/[^\\w.-]/g, '_');
+  const key = `${ownerId}/${projectId ? stableProjectUuid(projectId) : 'library'}/${randomUUID()}-${safeFileName}`;
+  let insertedAssetId: string | undefined;
   try {
     const rows = await sql!`
       INSERT INTO public.studio_assets
@@ -221,71 +267,34 @@ router.post('/assets/presign', async (req, res) => {
       VALUES
         (${ownerId}::uuid, ${projectId ? stableProjectUuid(projectId) : null}::uuid,
          ${bucket}, ${key}, ${fileName}, ${mimeType}, ${byteSize},
-         ${JSON.stringify({ source: 'browser-upload' })}::jsonb)
-      RETURNING id, bucket_name, file_name, mime_type, byte_size
+         ${JSON.stringify(metadata)}::jsonb)
+      RETURNING id, bucket_name, file_name, mime_type, byte_size, metadata
     `;
+    insertedAssetId = String(rows[0].id);
     const url = await getSignedUrl(s3, new PutObjectCommand({
       Bucket: bucket, Key: key, ContentType: mimeType,
-    }), { expiresIn: 300 });
-    res.status(201).json({ ok: true, asset: rows[0], url, headers: { 'Content-Type': mimeType }, expiresIn: 300 });
+    }), { expiresIn: expiresInSeconds });
+    res.status(201).json({
+      ok: true,
+      asset: rows[0],
+      url,
+      headers: { 'Content-Type': mimeType },
+      expiresIn: expiresInSeconds,
+    });
   } catch {
+    if (insertedAssetId) {
+      try {
+        await sql!`
+          DELETE FROM public.studio_assets
+          WHERE id = ${insertedAssetId}::uuid AND owner_id = ${ownerId}::uuid
+        `;
+      } catch {
+        // Keep the original upload-preparation error as the response.
+      }
+    }
     res.status(500).json({ ok: false, error: 'Unable to prepare cloud upload.' });
   }
 });
-
-router.post('/assets', async (req, res) => {
-  if (!ready(res)) return;
-  if (!s3) {
-    res.status(503).json({ ok: false, error: 'Cloud asset storage is not configured.' });
-    return;
-  }
-  const bucket = cleanName(req.body?.bucket, 40);
-  const fileName = cleanName(req.body?.fileName, 255);
-  const mimeType = cleanName(req.body?.mimeType, 120);
-  const data = req.body?.data;
-  if (!allowedBuckets.has(bucket) || !fileName || !/^[\w.+-]+\/[\w.+-]+$/.test(mimeType) || typeof data !== 'string') {
-    res.status(400).json({ ok: false, error: 'Invalid asset upload details.' });
-    return;
-  }
-  const base64 = data.replace(/^data:[^;]+;base64,/, '');
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(base64)) {
-    res.status(400).json({ ok: false, error: 'Asset data must be base64 encoded.' });
-    return;
-  }
-  const body = Buffer.from(base64, 'base64');
-  if (!body.length || body.length > maxAssetBytes) {
-    res.status(413).json({ ok: false, error: 'Assets must be between 1 byte and 8 MiB.' });
-    return;
-  }
-  const projectId = cleanName(req.body?.projectId, 180);
-  const assetId = cleanName(req.body?.metadata?.assetId, 180);
-  const safeFileName = fileName.replace(/[^\w.-]/g, '_');
-  const key = assetId
-    ? `${ownerId}/library/${createHash('sha256').update(assetId).digest('hex').slice(0, 32)}.json`
-    : `${ownerId}/${projectId ? stableProjectUuid(projectId) : 'library'}/${randomUUID()}-${safeFileName}`;
-  try {
-    await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: mimeType }));
-    const rows = await sql!`
-      INSERT INTO public.studio_assets
-        (owner_id, project_id, bucket_name, object_key, file_name, mime_type, byte_size, metadata)
-      VALUES
-        (${ownerId}::uuid, ${projectId ? stableProjectUuid(projectId) : null}::uuid,
-         ${bucket}, ${key}, ${fileName}, ${mimeType}, ${body.length},
-         ${JSON.stringify(req.body?.metadata || {})}::jsonb)
-      ON CONFLICT (bucket_name, object_key) DO UPDATE SET
-        file_name = EXCLUDED.file_name,
-        mime_type = EXCLUDED.mime_type,
-        byte_size = EXCLUDED.byte_size,
-        metadata = EXCLUDED.metadata,
-        updated_at = now()
-      RETURNING id, bucket_name, file_name, mime_type, byte_size, created_at
-    `;
-    res.status(201).json({ ok: true, asset: rows[0] });
-  } catch {
-    res.status(500).json({ ok: false, error: 'Unable to store cloud asset.' });
-  }
-});
-
 router.get('/assets', async (_req, res) => {
   if (!ready(res)) return;
   try {
@@ -344,7 +353,7 @@ router.delete('/assets/:id', async (req, res) => {
       res.json({ ok: true, deleted: false });
       return;
     }
-    await s3.send(new DeleteObjectCommand({ Bucket: rows[0].bucket_name, Key: rows[0].object_key }));
+    await deleteObjectIfPresent(rows[0].bucket_name, rows[0].object_key);
     await sql!`DELETE FROM public.studio_assets WHERE id = ${cleanName(req.params.id, 64)}::uuid AND owner_id = ${ownerId}::uuid`;
     res.json({ ok: true, deleted: true });
   } catch {
