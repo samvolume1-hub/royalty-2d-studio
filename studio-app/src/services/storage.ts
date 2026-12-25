@@ -129,6 +129,11 @@ const pendingProjectSyncKey = (projectId: string) => `pendingProjectSync:${proje
 
 const cloudProjectRevisionKey = (projectId: string) => `cloudProjectRevision:${projectId}`;
 
+// Per-tab revision snapshots are intentionally separate from shared IndexedDB.
+// Another tab may advance the shared revision, but an already-open stale tab
+// must keep its old CAS token and receive a conflict instead of overwriting.
+const tabCloudProjectRevisions = new Map<string, string | null>();
+
 type PendingProjectDeletion = { projectId: string };
 const pendingProjectDeletionKey = (projectId: string) => `pendingProjectDelete:${projectId}`;
 
@@ -196,6 +201,14 @@ async function writeCloudProjectRevision(projectId: string, revision: string): P
     tx.onabort = () => reject(tx.error || new Error('Unable to store cloud project revision.'));
   });
   db.close();
+  tabCloudProjectRevisions.set(projectId, revision);
+}
+
+async function getExpectedCloudProjectRevision(projectId: string): Promise<string | null> {
+  if (tabCloudProjectRevisions.has(projectId)) return tabCloudProjectRevisions.get(projectId) ?? null;
+  const revision = await readCloudProjectRevision(projectId);
+  tabCloudProjectRevisions.set(projectId, revision);
+  return revision;
 }
 
 
@@ -292,7 +305,7 @@ async function saveLatestProjectToCloud(
     // durable local snapshot, not the stale object captured by its caller.
     const project = await readProjectLocally(projectId) || fallbackProject;
     if (!project) throw new Error('Local project is unavailable for cloud sync.');
-    const expectedUpdatedAt = await readCloudProjectRevision(projectId);
+    const expectedUpdatedAt = await getExpectedCloudProjectRevision(projectId);
     const result = await saveCloudProject(project, expectedUpdatedAt);
     await writeCloudProjectRevision(projectId, result.updatedAt);
     await clearPendingProjectSync(projectId, project.updatedAt);
@@ -536,6 +549,9 @@ export async function loadProjectFromDb(id: string): Promise<StudioProject | nul
     });
     db.close();
     if (!item) return null;
+    // Capture this tab's base revision when the project is opened. Never refresh
+    // it from shared IndexedDB on every save: another tab may have newer work.
+    await getExpectedCloudProjectRevision(id);
     const mediaItems = await restoreLocalMediaUrls(item.mediaItems || []);
     const localAudio = mediaItems.find((media) => media.kind === 'audio');
     const restored = {
