@@ -10,6 +10,19 @@ const LAYOUT_KEY = 'royalty2d_panel_layout_v1';
 const ACTIVE_PROJECT_KEY = 'royalty2d_active_project_id_v1';
 
 /** Returns the IndexedDB-safe project payload without transient object URLs. */
+/** Resolves the existing timestamp-based cloud/local sync policy deterministically. */
+export function getProjectSyncDecision(
+  local: StudioProject | undefined,
+  remote: StudioProject
+): 'download' | 'upload' | 'unchanged' {
+  if (!local) return 'download';
+  const localTime = new Date(local.updatedAt).getTime();
+  const remoteTime = new Date(remote.updatedAt).getTime();
+  if (remoteTime > localTime) return 'download';
+  if (localTime > remoteTime) return 'upload';
+  return 'unchanged';
+}
+
 export function serializeProjectForStorage(project: StudioProject): StudioProject {
   return {
     ...project,
@@ -109,9 +122,10 @@ export async function listProjectsFromDb(): Promise<StudioProject[]> {
       const remoteList = await listCloudProjects();
       for (const remote of remoteList) {
         const local = localList.find((item) => item.id === remote.id);
-        if (!local || new Date(remote.updatedAt).getTime() > new Date(local.updatedAt).getTime()) {
+        const decision = getProjectSyncDecision(local, remote);
+        if (decision === 'download') {
           await writeProjectLocally(remote);
-        } else if (new Date(local.updatedAt).getTime() > new Date(remote.updatedAt).getTime()) {
+        } else if (decision === 'upload' && local) {
           await saveCloudProject(local);
         }
       }
