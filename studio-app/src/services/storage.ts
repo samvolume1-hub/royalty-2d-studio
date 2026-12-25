@@ -228,6 +228,46 @@ async function readProjectLocally(projectId: string): Promise<StudioProject | nu
   return project;
 }
 
+// Serialize every cloud write for a project across tabs, then fall back to a
+// per-runtime promise queue in browsers without the Web Locks API.
+const projectSaveQueues = new Map<string, Promise<void>>();
+
+async function withProjectCloudSaveLock<T>(projectId: string, operation: () => Promise<T>): Promise<T> {
+  const lockName = `royalty-2d-cloud-project:${projectId}`;
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    return navigator.locks.request(lockName, { mode: 'exclusive' }, operation);
+  }
+
+  const previous = projectSaveQueues.get(projectId) || Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => { release = resolve; });
+  projectSaveQueues.set(projectId, current);
+  await previous.catch(() => undefined);
+  try {
+    return await operation();
+  } finally {
+    release();
+    if (projectSaveQueues.get(projectId) === current) projectSaveQueues.delete(projectId);
+  }
+}
+
+async function saveLatestProjectToCloud(
+  projectId: string,
+  fallbackProject?: StudioProject,
+): Promise<void> {
+  await withProjectCloudSaveLock(projectId, async () => {
+    // Read after acquiring the lock: a queued save must publish the newest
+    // durable local snapshot, not the stale object captured by its caller.
+    const project = await readProjectLocally(projectId) || fallbackProject;
+    if (!project) throw new Error('Local project is unavailable for cloud sync.');
+    const expectedUpdatedAt = await readCloudProjectRevision(projectId);
+    const result = await saveCloudProject(project, expectedUpdatedAt);
+    await writeCloudProjectRevision(projectId, result.updatedAt);
+    await clearPendingProjectSync(projectId, project.updatedAt);
+  });
+}
+
+
 export async function getPendingProjectSyncCount(): Promise<number> {
   try {
     const [projects, deletions] = await Promise.all([readPendingProjectSyncEntries(), readPendingProjectDeletions()]);
@@ -318,11 +358,7 @@ export async function syncPendingProjects(): Promise<{ synced: number; pending: 
         await clearPendingProjectSync(entry.projectId, entry.updatedAt);
         continue;
       }
-      const expectedUpdatedAt = await readCloudProjectRevision(entry.projectId);
-      const result = await saveCloudProject(project, expectedUpdatedAt);
-      await writeCloudProjectRevision(entry.projectId, result.updatedAt);
-      // Do not clear a newer queue entry created while this upload was in flight.
-      await clearPendingProjectSync(entry.projectId, entry.updatedAt);
+      await saveLatestProjectToCloud(entry.projectId, project);
       synced += 1;
     } catch (error) {
       failed += 1;
@@ -356,10 +392,7 @@ export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boo
     }
 
     try {
-      const expectedUpdatedAt = await readCloudProjectRevision(payload.id);
-      const result = await saveCloudProject(payload, expectedUpdatedAt);
-      await writeCloudProjectRevision(payload.id, result.updatedAt);
-      if (!queueWarning) await clearPendingProjectSync(payload.id, payload.updatedAt).catch(() => undefined);
+      await saveLatestProjectToCloud(payload.id, payload);
       return { ok: true };
     } catch (err: unknown) {
       return {
@@ -407,10 +440,7 @@ export async function listProjectsFromDb(): Promise<StudioProject[]> {
         } else if (decision === 'upload') {
           await writePendingProjectSync(local.id, local.updatedAt);
           try {
-            const expectedUpdatedAt = await readCloudProjectRevision(local.id);
-            const result = await saveCloudProject(local, expectedUpdatedAt);
-            await writeCloudProjectRevision(local.id, result.updatedAt);
-            await clearPendingProjectSync(local.id, local.updatedAt);
+            await saveLatestProjectToCloud(local.id, local);
           } catch {
             // Preserve the local draft and its queue marker when the remote revision changed.
           }
