@@ -13,7 +13,8 @@
     "clean": "node -e \"const fs=require('node:fs'); for (const p of ['dist','server.js']) fs.rmSync(p,{recursive:true,force:true});\"",
     "lint": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:cloud": "playwright test --config=playwright.cloud.config.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

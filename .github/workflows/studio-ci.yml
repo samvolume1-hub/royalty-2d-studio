@@ -40,5 +40,9 @@ jobs:
         run: npm test
       - name: Real-browser interaction tests
         run: npm run test:e2e
+      - name: Live shared-cloud project lifecycle
+        run: npm run test:e2e:cloud
+        env:
+          STUDIO_BASE_URL: https://royalty-2d-studio.onrender.com
       - name: Production build
         run: npm run build
