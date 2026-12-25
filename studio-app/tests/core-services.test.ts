@@ -12,7 +12,7 @@ import { applyEasing, normalizeSkinWeights, solveTwoBoneIK } from '../src/servic
 import { evaluateBehaviorTransform, inferBehaviorForAsset } from '../src/services/libraryBehaviors';
 import { detectAssetCategory, convertAssetToSmartComponent } from '../src/services/smartComponent';
 import { deleteObjectsAndAnimationsFromProject } from '../src/services/projectMutations';
-import { serializeProjectForStorage, validateProjectImport } from '../src/services/storage';
+import { getProjectSyncDecision, serializeProjectForStorage, validateProjectImport } from '../src/services/storage';
 
 function asset(overrides: Partial<AssetRecord> = {}): AssetRecord {
   return {
@@ -126,6 +126,17 @@ test('layer deletion removes its shapes and all animation records targeting thos
   assert.equal(result.project.shapes.find((item) => item.id === 'shape-child')?.parentId, null);
 });
 
+
+
+test('cloud/local project reconciliation selects the newest timestamp without ambiguous ties', () => {
+  const local = { ...projectFixture(), updatedAt: '2026-02-02T00:00:00.000Z' };
+  const remoteNewer = { ...local, updatedAt: '2026-02-03T00:00:00.000Z' };
+  const remoteOlder = { ...local, updatedAt: '2026-02-01T00:00:00.000Z' };
+  assert.equal(getProjectSyncDecision(undefined, remoteNewer), 'download');
+  assert.equal(getProjectSyncDecision(local, remoteNewer), 'download');
+  assert.equal(getProjectSyncDecision(local, remoteOlder), 'upload');
+  assert.equal(getProjectSyncDecision(local, local), 'unchanged');
+});
 
 test('storage serialization strips transient blob URLs without mutating the live project', () => {
   const input = projectFixture();
