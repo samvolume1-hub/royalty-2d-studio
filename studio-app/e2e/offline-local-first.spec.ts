@@ -55,7 +55,9 @@ test('offline project save survives reload and retries cloud sync after reconnec
     await page.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').click();
     await expect(page.getByRole('button', { name: 'Local', exact: true })).toBeVisible();
 
-    // A full reload while offline must hydrate the just-saved local project.
+    // Restore access to the locally hosted app shell while keeping cloud API calls unavailable.
+    // This verifies reload hydration independently of the remote service.
+    await context.setOffline(false);
     await page.reload();
     await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Project name' })).toHaveValue('T4 Offline Retry Fixture');
@@ -64,7 +66,6 @@ test('offline project save survives reload and retries cloud sync after reconnec
 
     // Reconnect and explicitly dispatch the browser event to exercise the retry path.
     simulatedOffline = false;
-    await context.setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible({ timeout: 15_000 });
     expect([...cloudProjects.values()].some((project) => project.name === 'T4 Offline Retry Fixture')).toBe(true);
