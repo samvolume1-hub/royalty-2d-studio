@@ -75,6 +75,20 @@ export async function uploadCloudAsset(input: {
   projectId?: string;
   metadata?: Record<string, unknown>;
 }): Promise<{ ok: boolean; asset: { id: string; file_name: string; bucket_name: string } }> {
+  const libraryAssetId = input.metadata?.kind === 'studio-library' && typeof input.metadata.assetId === 'string'
+    ? input.metadata.assetId
+    : null;
+  const previousAssetIds = libraryAssetId
+    ? [...new Set((await listCloudAssets())
+      .filter((row) => {
+        const metadata = row.metadata as Record<string, unknown> | undefined;
+        return metadata?.kind === 'studio-library'
+          && metadata.assetId === libraryAssetId
+          && typeof row.id === 'string';
+      })
+      .map((row) => String(row.id)))]
+    : [];
+
   const base64 = input.data.replace(/^data:[^;]+;base64,/, '');
   let binary: string;
   try {
@@ -100,6 +114,8 @@ export async function uploadCloudAsset(input: {
     }),
   });
   await uploadPresignedAsset(prepared.asset.id, prepared.url, prepared.headers, body);
+  // Replace old library versions only after the new object is safely uploaded.
+  await Promise.all(previousAssetIds.map((id) => deleteCloudAsset(id).catch(() => undefined)));
   return { ok: true, asset: prepared.asset };
 }
 export async function listCloudAssets(): Promise<Array<Record<string, unknown>>> {
