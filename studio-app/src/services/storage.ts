@@ -1,5 +1,5 @@
 import { AssetRecord, PanelLayout, StudioProject } from '../types/studio';
-import { deleteCloudAsset, deleteCloudProject, listCloudAssets, listCloudProjects, saveCloudProject, uploadCloudAsset } from './cloud';
+import { deleteCloudAsset, deleteCloudProject, getCloudAssetDownloadUrl, listCloudAssets, listCloudProjects, saveCloudProject, uploadCloudAsset } from './cloud';
 
 const DB_NAME = 'Royalty2DStudioDB';
 const DB_VERSION = 1;
@@ -225,8 +225,11 @@ export async function listCustomAssetsFromDb(): Promise<AssetRecord[]> {
       const remote = await listCloudAssets();
       for (const row of remote) {
         const metadata = row.metadata as Record<string, unknown> | undefined;
-        if (metadata?.kind !== 'studio-library' || !metadata.asset || typeof metadata.asset !== 'object') continue;
-        const asset = metadata.asset as AssetRecord;
+        if (metadata?.kind !== 'studio-library' || !row.id) continue;
+        const downloadUrl = await getCloudAssetDownloadUrl(String(row.id));
+        const response = await fetch(downloadUrl);
+        if (!response.ok) continue;
+        const asset = await response.json() as AssetRecord;
         if (!asset.id) continue;
         const localAsset = local.find((item) => item.id === asset.id);
         if (!localAsset || new Date(asset.createdAt).getTime() >= new Date(localAsset.createdAt).getTime()) {
