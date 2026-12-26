@@ -472,7 +472,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   };
 
   return (
-    <div data-testid="right-inspector" data-project-id={project.id} data-scene-props-count={project.scene.props.length} data-media-items-count={project.mediaItems?.length ?? 0} data-active-vfx={project.scene.activeVfx} className="flex h-full w-full flex-col bg-[#282B30] border-l border-[#3E434B] overflow-hidden">
+    <div data-testid="right-inspector" data-project-id={project.id} data-active-character-id={char.id} data-scene-props-count={project.scene.props.length} data-media-items-count={project.mediaItems?.length ?? 0} data-active-vfx={project.scene.activeVfx} className="flex h-full w-full flex-col bg-[#282B30] border-l border-[#3E434B] overflow-hidden">
       {/* Compact Tab Bar + Reset Active Panel (R) */}
       <div className="flex shrink-0 border-b border-[#3E434B] bg-[#24272C] items-center">
         {TABS.map((t) => (
