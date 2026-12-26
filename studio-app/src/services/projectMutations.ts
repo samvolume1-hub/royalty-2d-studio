@@ -24,6 +24,7 @@ export function collectRetainedMediaReferences(projects: StudioProject[], projec
       if (media.cloudAssetId) cloudAssetIds.add(media.cloudAssetId);
     }
     if (snapshot.audio?.cloudAssetId) cloudAssetIds.add(snapshot.audio.cloudAssetId);
+    if (snapshot.audio?.mediaItemId) mediaIds.add(snapshot.audio.mediaItemId);
   }
   return { mediaIds, cloudAssetIds };
 }
