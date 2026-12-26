@@ -1,7 +1,23 @@
 import { expect, test } from '@playwright/test';
 
-async function pause(ms: number): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, ms));
+async function readLocalProjectName(page: import('@playwright/test').Page, projectId: string): Promise<string | null> {
+  return page.evaluate(async (id) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioDB', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Unable to open local Studio database.'));
+    });
+    try {
+      return await new Promise<string | null>((resolve, reject) => {
+        const transaction = db.transaction('projects', 'readonly');
+        const request = transaction.objectStore('projects').get(id);
+        request.onsuccess = () => resolve(typeof request.result?.name === 'string' ? request.result.name : null);
+        request.onerror = () => reject(request.error || new Error('Unable to read local Studio project.'));
+      });
+    } finally {
+      db.close();
+    }
+  }, projectId);
 }
 
 test('offline project save survives reload and retries cloud sync after reconnect', async ({ browser }) => {
@@ -348,8 +364,9 @@ test('manual save waits for in-flight autosave and publishes the newest local sn
     // Change the editor after autosave has entered the network, then invoke Manual Save.
     await nameInput.fill('T4 Manual Save Snapshot');
     await page.getByTitle('Save to this device and the shared cloud workspace').click();
-    await pause(150);
-    expect(saveAttempts, 'manual save must wait behind the in-flight autosave lock').toHaveLength(2);
+    await expect.poll(() => readLocalProjectName(page, projectId), { timeout: 15_000 })
+      .toBe('T4 Manual Save Snapshot');
+    expect(saveAttempts, 'manual save must wait behind the in-flight autosave lock after its local write').toHaveLength(2);
 
     releaseFirstUpdate();
     await expect.poll(() => saveAttempts.length, { timeout: 15_000 }).toBe(3);
