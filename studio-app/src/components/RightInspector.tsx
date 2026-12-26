@@ -469,6 +469,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           <button
             key={t.id}
             type="button"
+            data-testid={`inspector-tab-${t.id}`}
+            data-active={tab === t.id ? 'true' : 'false'}
             onClick={() => setTab(t.id)}
             className={`flex-1 py-1.5 text-[10px] font-medium whitespace-nowrap border-b-2 transition-colors ${
               tab === t.id
