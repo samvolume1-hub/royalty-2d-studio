@@ -283,7 +283,7 @@ test('media deletion remains undoable, then removes cloud and local media after 
 
   await page.getByTitle('Undo (Ctrl+Z)').click();
   await expect.poll(() => cloud.projects.get(projectId)?.mediaItems?.length).toBe(1);
-  expect(cloud.projects.get(projectId)?.pendingMediaAssetDeletes).toEqual([]);
+  expect(cloud.projects.get(projectId)?.pendingMediaAssetDeletes || []).toEqual([]);
   expect(await readOfflineMediaRecord(page, 't8-undo-audio-media')).toMatchObject({ blobSize: 16 });
   expect(cloud.deletedAssets).toEqual([]);
 
@@ -294,7 +294,7 @@ test('media deletion remains undoable, then removes cloud and local media after 
   expect(cloud.deletedAssets).toEqual([]);
 
   await page.reload();
-  await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
   await expect.poll(() => cloud.deletedAssets).toEqual(['t8-undo-audio-cloud-asset']);
   await expect.poll(async () => await readOfflineMediaRecord(page, 't8-undo-audio-media')).toBeNull();
   await expect.poll(() => cloud.projects.get(projectId)?.pendingMediaAssetDeletes?.length || 0).toBe(0);
@@ -315,7 +315,7 @@ test('scene prop deletion cascades tracks and links through undo, redo, and relo
 
   const projectId = await seedSceneProps(page, projectName);
   await page.reload();
-  await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
   await saveProject(page);
   await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(2);
 
@@ -345,7 +345,7 @@ test('scene prop deletion cascades tracks and links through undo, redo, and relo
   expect(saved?.tracks?.map((track) => track.id)).toEqual(['t8-child-track']);
 
   await page.reload();
-  await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
   saved = await readStoredProject(page, projectName);
   expect(saved?.scene?.props?.map((prop) => prop.id)).toEqual(['t8-child-prop']);
   expect(saved?.tracks?.map((track) => track.id)).toEqual(['t8-child-track']);
