@@ -634,13 +634,37 @@ export function mirrorPoseLR(pose: CharacterRigPose, direction: 'LtoR' | 'RtoL' 
   return next;
 }
 
-export function smoothSkinWeights(weights: Record<string, number>): Record<string, number> {
-  const vals = Object.values(weights);
-  if (!vals.length) return weights;
-  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+const SKIN_WEIGHT_NEIGHBORS: Record<string, readonly string[]> = {
+  head: ['torso'],
+  torso: ['head', 'arm_l', 'arm_r', 'leg_l', 'leg_r'],
+  arm_l: ['torso'],
+  arm_r: ['torso'],
+  leg_l: ['torso'],
+  leg_r: ['torso'],
+};
+
+/**
+ * Smooth component influences only across anatomical neighbors. This avoids
+ * bleeding a weight from one limb into the opposite limb or unrelated parts.
+ * When face protection is active, the head weight is immutable.
+ */
+export function smoothSkinWeights(weights: Record<string, number>, protectFace = false): Record<string, number> {
+  const normalized = normalizeSkinWeights(weights);
   const out: Record<string, number> = {};
-  for (const [k, v] of Object.entries(weights)) {
-    out[k] = Number(clamp(v * 0.65 + avg * 0.35, 0, 1).toFixed(2));
+  for (const [key, value] of Object.entries(normalized)) {
+    if (protectFace && key === 'head') {
+      out[key] = value;
+      continue;
+    }
+    const neighbors = (SKIN_WEIGHT_NEIGHBORS[key] ?? []).filter((neighbor) =>
+      Object.prototype.hasOwnProperty.call(normalized, neighbor)
+    );
+    if (!neighbors.length) {
+      out[key] = value;
+      continue;
+    }
+    const neighborAverage = neighbors.reduce((sum, neighbor) => sum + normalized[neighbor], 0) / neighbors.length;
+    out[key] = Number(clamp(value * 0.65 + neighborAverage * 0.35, 0, 1).toFixed(2));
   }
   return out;
 }
