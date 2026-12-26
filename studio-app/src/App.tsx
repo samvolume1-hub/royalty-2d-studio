@@ -1510,7 +1510,7 @@ export default function App() {
     mutateProject((prev) => ({
       ...prev,
       tracks: prev.tracks.map((t) => {
-        if (t.id !== targetId) return t;
+        if (t.id !== targetId || t.locked) return t;
         let val: number | string = 0;
         if (t.targetType === 'bone') {
           val = prev.character.pose[t.targetKey as keyof typeof prev.character.pose] ?? 0;
