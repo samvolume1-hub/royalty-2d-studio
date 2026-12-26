@@ -169,17 +169,31 @@ router.put('/projects', async (req, res) => {
         RETURNING updated_at
       `;
     } else {
+      // Advance the CAS token in the database, not with a millisecond JS timestamp.
+      // The +1µs floor guarantees every accepted update changes the revision even
+      // when two requests arrive within the same clock millisecond (or the DB clock stalls).
       rows = await sql!`
+        WITH next_revision AS (
+          SELECT GREATEST(
+            clock_timestamp(),
+            ${expectedUpdatedAt}::timestamptz + INTERVAL '1 microsecond'
+          ) AS value
+        )
         UPDATE public.studio_projects
         SET name = ${values.projectName},
             schema_version = ${values.schemaVersion},
-            project_data = ${values.projectData}::jsonb,
-            updated_at = ${values.updatedAt}::timestamptz,
+            project_data = jsonb_set(
+              ${values.projectData}::jsonb,
+              '{updatedAt}',
+              to_jsonb(next_revision.value::text)
+            ),
+            updated_at = next_revision.value,
             last_synced_at = now()
+        FROM next_revision
         WHERE owner_id = ${ownerId}::uuid
           AND id = ${values.projectUuid}::uuid
           AND updated_at = ${expectedUpdatedAt}::timestamptz
-        RETURNING updated_at
+        RETURNING public.studio_projects.updated_at
       `;
     }
 
