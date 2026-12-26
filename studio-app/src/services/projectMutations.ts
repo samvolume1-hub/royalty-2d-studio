@@ -13,6 +13,34 @@ export interface RetainedMediaReferences {
   cloudAssetIds: Set<string>;
 }
 
+/**
+ * Returns false when linking an object to a target would create a self-link,
+ * a parent/follow cycle, or point into an already cyclic scene graph.
+ */
+export function canLinkSceneObject(project: StudioProject, ownerId: string, targetId: string): boolean {
+  if (!ownerId || !targetId || ownerId === targetId) return false;
+  const nodes = new Map<string, { parentId?: string | null; followGoalId?: string | null }>();
+  for (const shape of project.shapes) nodes.set(shape.id, shape);
+  for (const prop of project.scene.props) nodes.set(prop.id, prop);
+
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const reachesOwnerOrCycle = (id: string): boolean => {
+    if (id === ownerId || visiting.has(id)) return true;
+    if (visited.has(id)) return false;
+    const node = nodes.get(id);
+    if (!node) return false;
+    visiting.add(id);
+    const reaches = [node.parentId, node.followGoalId]
+      .some((next) => Boolean(next && reachesOwnerOrCycle(next)));
+    visiting.delete(id);
+    visited.add(id);
+    return reaches;
+  };
+
+  return !reachesOwnerOrCycle(targetId);
+}
+
 /** Collects media references still reachable from the active project and its undo/redo snapshots. */
 export function collectRetainedMediaReferences(projects: StudioProject[], projectId: string): RetainedMediaReferences {
   const mediaIds = new Set<string>();
