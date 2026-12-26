@@ -2210,6 +2210,9 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
         }}
       >
         <div
+          data-testid="viewport-canvas-root"
+          data-workspace={workspace}
+          data-active-vfx={project.scene.activeVfx}
           className="relative shadow-[0_0_0_1px_#3E434B]"
           style={{
             width: stageW,
