@@ -81,6 +81,9 @@ test('face protection locks head weighting while preserving rigid head-bone moti
   const head = page.getByTestId('skin-deform-head');
   await expect(protect).toBeChecked();
   await expect(headWeight).toBeDisabled();
+  const protectedHeadWeight = await headWeight.inputValue();
+  await page.getByTestId('smooth-skin-weights').click();
+  await expect(headWeight).toHaveValue(protectedHeadWeight);
   await expect(head).toHaveAttribute('data-protected-face', 'true');
   await expect(head).toHaveAttribute('data-skin-weight', '1');
 
