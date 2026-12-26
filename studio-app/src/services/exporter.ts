@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { StudioProject, TurnaroundView } from '../types/studio';
-import { BASE_BONES, computeCharacterGeometry, evaluateTrackAtFrame } from './rigMath';
+import { BASE_BONES, computeCharacterGeometry, evaluateSmartBoneDrivers, evaluateTrackAtFrame } from './rigMath';
 import { sanitizeFilename } from './svgSanitizer';
 
 const ALL_FIVE_VIEWS: TurnaroundView[] = ['front', 'three_quarter', 'side', 'back', 'top'];
@@ -522,10 +522,12 @@ export function evaluateCharacterAtFrame(project: StudioProject, frame: number) 
     }
   }
 
+  const evaluatedCharacter = { ...project.character, pose, morphs, viseme };
   return {
-    ...project.character,
-    pose,
-    morphs,
-    viseme,
+    ...evaluatedCharacter,
+    morphs: {
+      ...morphs,
+      ...evaluateSmartBoneDrivers(evaluatedCharacter),
+    },
   };
 }

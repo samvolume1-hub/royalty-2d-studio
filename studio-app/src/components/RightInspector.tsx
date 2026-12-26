@@ -1011,6 +1011,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     <span className="uppercase">{limb.replace('_', ' ')}</span>
                     <button
                       type="button"
+                      aria-label={`${limb.replace('_', ' ')} ${char.ikEnabled[limb] ? 'IK' : 'FK'} mode`}
                       onClick={() =>
                         onUpdateCharacter({
                           ikEnabled: { ...char.ikEnabled, [limb]: !char.ikEnabled[limb] },
@@ -1180,7 +1181,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="truncate font-medium text-[#F4F5F6]">{layer.name}</span>
                     <div className="flex items-center gap-1">
-                      <button type="button" onClick={() => onUpdateLayer(layer.id, { visible: !layer.visible })}>
+                      <button
+                        type="button"
+                        aria-label={`${layer.visible ? 'Hide' : 'Show'} ${layer.name}`}
+                        onClick={() => onUpdateLayer(layer.id, { visible: !layer.visible })}
+                      >
                         {layer.visible ? <Eye className="h-3.5 w-3.5 text-[#B8BDC4]" /> : <EyeOff className="h-3.5 w-3.5 text-[#E07A5F]" />}
                       </button>
                       <button type="button" onClick={() => onUpdateLayer(layer.id, { locked: !layer.locked })}>

@@ -898,6 +898,10 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
 
     // Real-time 2-bone IK drag solver
     if (ikDrag) {
+      if (evaluatedCharacter.ikEnabled?.[ikDrag] === false) {
+        setIkDrag(null);
+        return;
+      }
       const geom = computeCharacterGeometry(evaluatedCharacter.proportions);
       const lx = pt.x;
       const ly = pt.y - (48 + evaluatedCharacter.pose.rootY);
@@ -1712,14 +1716,16 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
 
     return (
       <g className="editor-only-overlay" transform={`translate(0, ${48 + p.rootY})`}>
-        {handles.map((h) => (
+        {handles.filter((h) => evaluatedCharacter.ikEnabled?.[h.id] !== false).map((h) => (
           <g
             key={h.id}
+            data-testid={`ik-target-${h.id}`}
             transform={`translate(${h.pt.x}, ${h.pt.y})`}
             className="cursor-grab active:cursor-grabbing"
             onMouseDown={(e) => {
               if (e.button !== 0) return;
               e.stopPropagation();
+              if (evaluatedCharacter.ikEnabled?.[h.id] === false) return;
               setIkDrag(h.id);
               onSelectBone(
                 h.id === 'arm_l' ? 'shoulderLRot' : h.id === 'arm_r' ? 'shoulderRRot' : h.id === 'leg_l' ? 'hipLRot' : 'hipRRot'
