@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test';
 
+async function pause(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 test('offline project save survives reload and retries cloud sync after reconnect', async ({ browser }) => {
   const context = await browser.newContext();
   const cloudProjects = new Map<string, Record<string, unknown>>();
