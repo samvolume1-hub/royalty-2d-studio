@@ -1146,7 +1146,7 @@ export default function App() {
           if (selectedShapeIds.length > 0 || selectedShapeId) {
             handleResetSelectedTransform();
           } else {
-            mutateProject((p) => ({ ...p, character: { ...p.character, pose: { ...DEFAULT_POSE } } }));
+            mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({ ...character, pose: { ...DEFAULT_POSE } })));
             notify('Reset active pose parameters (R).', 'info');
           }
         }
@@ -1174,6 +1174,7 @@ export default function App() {
     timelineFocused,
     project.shapes,
     project.tracks,
+    activeCharacterId,
     mutateProject,
     notify,
   ]);
@@ -1556,13 +1557,10 @@ export default function App() {
       inheritDeformation: false,
       color: accessoryId === 'earrings_hoop' || accessoryId === 'necklace' ? '#D6B64C' : '#7E4BA6',
     };
-    mutateProject((prev) => ({
-      ...prev,
-      character: {
-        ...prev.character,
-        attachments: [...prev.character.attachments, att],
-      },
-    }));
+    mutateProject((prev) => updateSceneCharacterById(prev, activeCharacterId, (character) => ({
+      ...character,
+      attachments: [...character.attachments, att],
+    })));
     notify(`Auto-fitted ${att.label} to ${anchor} anchor.`, 'info');
   };
 
@@ -2467,10 +2465,10 @@ export default function App() {
                     }
                     onDeleteShape={(id) => deleteObjectsAndAnimations('shape', [id])}
                     onUpdatePose={(patch) =>
-                      mutateProject((p) => ({
-                        ...p,
-                        character: { ...p.character, pose: { ...p.character.pose, ...patch } },
-                      }), false)
+                      mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                        ...character,
+                        pose: { ...character.pose, ...patch },
+                      })), false)
                     }
                     onToggleSetting={(key) =>
                       mutateProject((p) => ({ ...p, settings: { ...p.settings, [key]: !p.settings[key] } }), false)
@@ -2486,7 +2484,7 @@ export default function App() {
                     currentFrame={currentFrame}
                     onUpdateAudio={(patch) => mutateProject((p) => ({ ...p, audio: { ...p.audio, ...patch } }))}
                     onChangeFrame={setCurrentFrame}
-                    onPreviewViseme={(v: VisemeId) => mutateProject((p) => ({ ...p, character: { ...p.character, viseme: v } }), false)}
+                    onPreviewViseme={(v: VisemeId) => mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({ ...character, viseme: v })), false)}
                     onSyncMarkersToTrack={handleSyncAudioMarkers}
                     onNotify={notify}
                   />
@@ -2542,24 +2540,24 @@ export default function App() {
                       );
                     }}
                     onLoadCharacter={(spec) => {
-                      mutateProject((p) => ({ ...p, character: JSON.parse(JSON.stringify(spec)) }));
+                      mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                        ...JSON.parse(JSON.stringify(spec)),
+                        id: character.id,
+                      })));
                       setWorkspace('character');
                       notify(`Loaded editable rig: ${spec.name}.`, 'info');
                     }}
                     onApplyHair={(hairId) => {
-                      mutateProject((p) => ({ ...p, character: { ...p.character, hairStyle: hairId } }));
+                      mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({ ...character, hairStyle: hairId })));
                       setWorkspace('character');
                       notify(`Auto-fitted hairstyle across all 5 views: ${hairId.replace('_', ' ')}.`, 'info');
                     }}
                     onApplyTop={(topId) => {
-                      mutateProject((p) => ({
-                        ...p,
-                        character: {
-                          ...p.character,
-                          topStyle: topId,
-                          bottomStyle: topId === 'chitenge_dress' || topId === 'robe' ? 'none' : p.character.bottomStyle === 'none' ? 'jeans' : p.character.bottomStyle,
-                        },
-                      }));
+                      mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                        ...character,
+                        topStyle: topId,
+                        bottomStyle: topId === 'chitenge_dress' || topId === 'robe' ? 'none' : character.bottomStyle === 'none' ? 'jeans' : character.bottomStyle,
+                      })));
                       setWorkspace('character');
                       notify(`Fitted garment: ${topId.replace('_', ' ')}.`, 'info');
                     }}
