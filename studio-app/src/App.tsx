@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createCloudProjectVersion, deleteCloudAsset, uploadCloudFile } from './services/cloud';
-import { deleteLocalMediaBlob, listLocalMediaForProject, markLocalMediaUploaded, saveLocalMediaBlob } from './services/offlineMedia';
+import { clearLocalMediaPendingDeletion, deleteLocalMediaBlob, listLocalMediaForProject, markLocalMediaPendingDeletion, markLocalMediaUploaded, saveLocalMediaBlob } from './services/offlineMedia';
 import { collectRetainedMediaReferences, deleteObjectsAndAnimationsFromProject } from './services/projectMutations';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
@@ -299,15 +299,29 @@ export default function App() {
   useEffect(() => {
     if (!projectHydrated || saveStatus !== 'saved') return;
     const retained = collectRetainedMediaReferences([project, ...historyPast, ...historyFuture], project.id);
+    const currentMediaIds = new Set((project.mediaItems || []).map((media) => media.id));
     let cancelled = false;
 
     const cleanupOrphanedMedia = async () => {
       const records = await listLocalMediaForProject(project.id);
+      let restoredPendingMedia = false;
       for (const record of records) {
         if (cancelled) return;
-        if (retained.mediaIds.has(record.id)) continue;
 
-        if (record.cloudAssetId && !retained.cloudAssetIds.has(record.cloudAssetId)) {
+        // Undo restores the project reference. Re-enable any upload that was paused
+        // when the user deleted the media while offline.
+        if (currentMediaIds.has(record.id)) {
+          if (record.deletionPending) {
+            await clearLocalMediaPendingDeletion(record.id);
+            if (!record.cloudAssetId) restoredPendingMedia = true;
+          }
+          continue;
+        }
+
+        // A snapshot in the undo/redo stack is still a valid reference.
+        if (retained.mediaIds.has(record.id) || (record.cloudAssetId && retained.cloudAssetIds.has(record.cloudAssetId))) continue;
+
+        if (record.cloudAssetId) {
           try {
             await deleteCloudAsset(record.cloudAssetId);
           } catch {
@@ -321,6 +335,11 @@ export default function App() {
         } catch {
           if (!cancelled) notify(`Local cleanup for "${record.name}" could not finish; it will be retried after reload.`, 'warning');
         }
+      }
+
+      if (restoredPendingMedia && !cancelled && typeof navigator !== 'undefined' && navigator.onLine) {
+        const sync = await syncPendingProjects();
+        if (!cancelled) setSaveStatus(sync.pending > 0 ? 'local' : 'saved');
       }
     };
 
@@ -603,6 +622,19 @@ export default function App() {
       deleteObjectsAndAnimations('prop', [id]);
     },
     [deleteObjectsAndAnimations]
+  );
+
+  const handleDeleteMediaItem = useCallback(
+    async (id: string) => {
+      try {
+        await markLocalMediaPendingDeletion(id);
+      } catch {
+        notify('Could not retain the media file for undo, so the deletion was cancelled.', 'error');
+        return;
+      }
+      deleteObjectsAndAnimations('media', [id]);
+    },
+    [deleteObjectsAndAnimations, notify]
   );
 
   const handleKeyObjectTransform = useCallback(
@@ -2152,7 +2184,7 @@ export default function App() {
                   return { ...p, mediaItems: updatedItems, audio: nextAudio };
                 }, false);
               }}
-              onDeleteMediaItem={(id) => deleteObjectsAndAnimations('media', [id])
+              onDeleteMediaItem={handleDeleteMediaItem}
               onSwitchToSelectPoints={() => {
                 setWorkspace('draw');
                 setActiveTool('select_points');
