@@ -1,0 +1,115 @@
+import { Buffer } from 'node:buffer';
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+
+test('editable vector nodes survive point editing, local save/reload, and JSON export', async ({ page }) => {
+  const projectName = 'T5 Vector Roundtrip';
+  await page.goto('/');
+  await page.getByRole('button', { name: 'file', exact: true }).click();
+  await page.getByRole('button', { name: 'New Project', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Project name' }).fill(projectName);
+
+  await page.getByTitle('Vector Rectangle').click();
+  const stage = page.locator('.checker-bg svg').first();
+  await expect(stage).toBeVisible();
+  const bounds = await stage.boundingBox();
+  expect(bounds).not.toBeNull();
+  const x = bounds!.x + Math.min(150, bounds!.width * 0.28);
+  const y = bounds!.y + Math.min(130, bounds!.height * 0.28);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 100, y + 75, { steps: 6 });
+  await page.mouse.up();
+
+  await page.getByTitle('Select Points / Nodes (A)').click();
+  await expect(page.getByText('4 pts', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Point', exact: true }).click();
+  await expect(page.getByText(/^5 pts/)).toBeVisible();
+
+  // Reveal and move a real Bézier handle, not just a decorative node marker.
+  await stage.locator('.editor-only-overlay rect').first().click();
+  await page.getByRole('button', { name: 'Handles', exact: true }).click();
+  const handles = stage.locator('.editor-only-overlay circle');
+  await expect(handles).toHaveCount(3);
+  const handle = handles.first();
+  const handleBox = await handle.boundingBox();
+  expect(handleBox).not.toBeNull();
+  const beforeX = Number(await handle.getAttribute('cx'));
+  await page.mouse.move(handleBox!.x + handleBox!.width / 2, handleBox!.y + handleBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handleBox!.x + handleBox!.width / 2 + 12, handleBox!.y + handleBox!.height / 2 + 8, { steps: 4 });
+  await page.mouse.up();
+  const afterX = Number(await handle.getAttribute('cx'));
+  expect(afterX).not.toBe(beforeX);
+
+  // Exercise open/close without converting the vector to a raster.
+  await page.getByRole('button', { name: 'Closed', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Closed', exact: true })).toBeVisible();
+
+  await page.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').first().click();
+  await page.reload();
+
+  const persisted = await page.evaluate(async (name) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioDB', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const projects = await new Promise<Array<{ name: string; shapes: Array<{ points?: Array<{ cx1?: number; cy1?: number; cx2?: number; cy2?: number }> }> }>>((resolve, reject) => {
+      const tx = db.transaction('projects', 'readonly');
+      const request = tx.objectStore('projects').getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    const project = projects.find((item) => item.name === name);
+    const points = project?.shapes?.[0]?.points || [];
+    return {
+      pointCount: points.length,
+      hasEditableHandles: points.some((point) => point.cx1 !== undefined && point.cy1 !== undefined
+        && point.cx2 !== undefined && point.cy2 !== undefined),
+    };
+  }, projectName);
+  expect(persisted.pointCount).toBe(5);
+  expect(persisted.hasEditableHandles).toBe(true);
+
+  await page.getByRole('button', { name: 'file', exact: true }).click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export Project JSON', exact: true }).click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  expect(path).toBeTruthy();
+  const exported = JSON.parse(await readFile(path!, 'utf8')) as {
+    shapes?: Array<{ points?: Array<{ cx1?: number; cy1?: number; cx2?: number; cy2?: number }> }>;
+  };
+  expect(exported.shapes?.[0]?.points).toHaveLength(5);
+  expect(exported.shapes?.[0]?.points?.some((point) => point.cx1 !== undefined && point.cy1 !== undefined
+    && point.cx2 !== undefined && point.cy2 !== undefined)).toBe(true);
+});
+
+test('unified SVG import removes active content and inserts editable vector geometry', async ({ page }) => {
+  await page.goto('/');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <script>window.__t5SvgInjected = true</script>
+    <rect x="10" y="10" width="80" height="80" fill="#D6B64C" onload="window.__t5SvgInjected = true" />
+  </svg>`;
+  await page.locator('input[type="file"][accept*=".svg"]').setInputFiles({
+    name: 'T5-safe-import.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(svg),
+  });
+
+  await expect(page.getByText(/Imported 1 editable vector shape\(s\)/)).toBeVisible();
+  await expect(page.getByText('4 pts', { exact: true })).toBeVisible();
+
+  const unsafeContent = await page.evaluate(() => ({
+    scriptCount: document.querySelectorAll('.checker-bg svg script').length,
+    inlineHandlers: Array.from(document.querySelectorAll('.checker-bg svg *')).some((element) =>
+      Array.from(element.attributes).some((attribute) => attribute.name.toLowerCase().startsWith('on'))
+    ),
+    injected: Boolean((window as Window & { __t5SvgInjected?: boolean }).__t5SvgInjected),
+  }));
+  expect(unsafeContent).toEqual({ scriptCount: 0, inlineHandlers: false, injected: false });
+});

@@ -24,8 +24,9 @@ type CloudAsset = {
 type CloudProject = {
   id: string;
   name: string;
+  updatedAt: string;
   shapes: unknown[];
-  mediaItems?: Array<{ cloudAssetId?: string; name?: string }>;
+  mediaItems?: Array<{ id?: string; cloudAssetId?: string; name?: string }>;
   audio?: { cloudAssetId?: string; fileName?: string };
 };
 
@@ -73,6 +74,27 @@ async function listProjects(api: APIRequestContext): Promise<CloudProject[]> {
   const payload = await response.json();
   return Array.isArray(payload.projects) ? payload.projects as CloudProject[] : [];
 }
+
+async function readLocalProject(page: Page, projectId: string): Promise<Record<string, unknown> | null> {
+  return page.evaluate(async (id) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioDB', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Unable to open local Studio database.'));
+    });
+    try {
+      return await new Promise<Record<string, unknown> | null>((resolve, reject) => {
+        const transaction = db.transaction('projects', 'readonly');
+        const request = transaction.objectStore('projects').get(id);
+        request.onsuccess = () => resolve((request.result as Record<string, unknown> | undefined) || null);
+        request.onerror = () => reject(request.error || new Error('Unable to read local Studio project.'));
+      });
+    } finally {
+      db.close();
+    }
+  }, projectId);
+}
+
 
 async function cleanupKnownFailedFixture(api: APIRequestContext): Promise<void> {
   // Exact names from the first failed T3 run; never sweep arbitrary user projects or assets.
@@ -386,16 +408,29 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     const unsignedResponse = await api.get(unsignedUrl.toString());
     expect([403, 404]).toContain(unsignedResponse.status());
 
-    // Save the project after upload so cloud metadata includes its cloudAssetId.
-    const savePromise = pageA.waitForResponse(isProjectSave, { timeout: 60_000 });
-    const versionPromise = pageA.waitForResponse(isVersionCreate, { timeout: 60_000 });
-    await pageA.getByTitle('Save to this device and the shared cloud workspace').click();
-    const [saveResponse, versionResponse] = await Promise.all([savePromise, versionPromise]);
-    expect(saveResponse.ok()).toBe(true);
-    expect(versionResponse.ok()).toBe(true);
+    // Wait for the local-first autosave to durably store the uploaded asset reference.
+    // The live API test then uses the current server revision to verify metadata association.
+    await expect.poll(async () => {
+      const local = await readLocalProject(pageA, projectId!);
+      const audio = local?.audio as { cloudAssetId?: string } | undefined;
+      return audio?.cloudAssetId;
+    }, { timeout: 30_000 }).toBe(mediaAssetId);
+
+    const saveButton = pageA.locator('button[title*="shared cloud workspace"], button[title^="Saved on this device"]');
+    await expect.poll(async () => (await saveButton.innerText()).trim(), { timeout: 30_000 })
+      .toMatch(/^(Saved|Local)$/);
+
+    const localProject = await readLocalProject(pageA, projectId!);
+    expect(localProject, 'the imported project must remain available in local IndexedDB').toBeTruthy();
+
+    // Verify the application's own local-first autosave publishes the media reference.
+    // Do not write directly through the test API: that would bypass the behavior under test.
+    await expect.poll(async () => {
+      const savedProject = (await listProjects(api)).find((project) => project.id === projectId);
+      return savedProject?.audio?.cloudAssetId;
+    }, { timeout: 30_000 }).toBe(mediaAssetId);
 
     const savedProject = (await listProjects(api)).find((project) => project.id === projectId);
-    expect(savedProject?.audio?.cloudAssetId).toBe(mediaAssetId);
     expect(savedProject?.mediaItems?.some((item) => item.cloudAssetId === mediaAssetId)).toBe(true);
 
     // Browser B starts with an empty profile and hydrates the media from its signed download URL.

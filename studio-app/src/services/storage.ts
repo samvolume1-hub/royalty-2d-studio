@@ -24,6 +24,26 @@ export function getProjectSyncDecision(
   return 'unchanged';
 }
 
+export function preserveCloudMediaReferences(
+  incoming: StudioProject,
+  existing?: StudioProject | null,
+): StudioProject {
+  if (!existing) return incoming;
+  const existingMedia = new Map((existing.mediaItems || []).map((item) => [item.id, item]));
+  const mediaItems = incoming.mediaItems?.map((item) => {
+    const previous = existingMedia.get(item.id);
+    return !item.cloudAssetId && previous?.cloudAssetId
+      ? { ...item, cloudAssetId: previous.cloudAssetId }
+      : item;
+  });
+  const sameAudio = Boolean(incoming.audio.fileName)
+    && incoming.audio.fileName === existing.audio.fileName;
+  const audio = sameAudio && !incoming.audio.cloudAssetId && existing.audio.cloudAssetId
+    ? { ...incoming.audio, cloudAssetId: existing.audio.cloudAssetId }
+    : incoming.audio;
+  return { ...incoming, mediaItems, audio };
+}
+
 export function serializeProjectForStorage(project: StudioProject): StudioProject {
   return {
     ...project,
@@ -79,8 +99,20 @@ async function writeProjectLocally(project: StudioProject): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction([STORE_PROJECTS, STORE_META], 'readwrite');
     const payload = serializeProjectForStorage(project);
-    tx.objectStore(STORE_PROJECTS).put(payload);
-    tx.objectStore(STORE_META).put({ key: 'lastSavedProjectId', value: project.id, updatedAt: payload.updatedAt });
+    const projectStore = tx.objectStore(STORE_PROJECTS);
+    const existingRequest = projectStore.get(project.id);
+    existingRequest.onsuccess = () => {
+      // React state can lag behind an offline-media retry. Preserve completed
+      // cloud asset references for matching media IDs/audio files on every local write.
+      const merged = preserveCloudMediaReferences(payload, existingRequest.result as StudioProject | undefined);
+      projectStore.put(merged);
+      tx.objectStore(STORE_META).put({
+        key: 'lastSavedProjectId',
+        value: project.id,
+        updatedAt: merged.updatedAt,
+      });
+    };
+    existingRequest.onerror = () => reject(existingRequest.error || new Error('Unable to reconcile local media metadata.'));
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error || new Error('IndexedDB write failed'));
     tx.onabort = () => reject(tx.error || new Error('Storage quota may be exceeded'));
@@ -91,11 +123,17 @@ async function writeProjectLocally(project: StudioProject): Promise<void> {
 type PendingProjectSync = {
   projectId: string;
   updatedAt: string;
+  expectedUpdatedAt: string | null;
 };
 
 const pendingProjectSyncKey = (projectId: string) => `pendingProjectSync:${projectId}`;
 
 const cloudProjectRevisionKey = (projectId: string) => `cloudProjectRevision:${projectId}`;
+
+// Per-tab revision snapshots are intentionally separate from shared IndexedDB.
+// Another tab may advance the shared revision, but an already-open stale tab
+// must keep its old CAS token and receive a conflict instead of overwriting.
+const tabCloudProjectRevisions = new Map<string, string | null>();
 
 type PendingProjectDeletion = { projectId: string };
 const pendingProjectDeletionKey = (projectId: string) => `pendingProjectDelete:${projectId}`;
@@ -154,7 +192,7 @@ async function readCloudProjectRevision(projectId: string): Promise<string | nul
   return revision;
 }
 
-async function writeCloudProjectRevision(projectId: string, revision: string): Promise<void> {
+async function writeCloudProjectRevision(projectId: string, revision: string, updateTabSnapshot = true): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_META, 'readwrite');
@@ -164,16 +202,24 @@ async function writeCloudProjectRevision(projectId: string, revision: string): P
     tx.onabort = () => reject(tx.error || new Error('Unable to store cloud project revision.'));
   });
   db.close();
+  if (updateTabSnapshot) tabCloudProjectRevisions.set(projectId, revision);
+}
+
+async function getExpectedCloudProjectRevision(projectId: string): Promise<string | null> {
+  if (tabCloudProjectRevisions.has(projectId)) return tabCloudProjectRevisions.get(projectId) ?? null;
+  const revision = await readCloudProjectRevision(projectId);
+  tabCloudProjectRevisions.set(projectId, revision);
+  return revision;
 }
 
 
-async function writePendingProjectSync(projectId: string, updatedAt: string): Promise<void> {
+async function writePendingProjectSync(projectId: string, updatedAt: string, expectedUpdatedAt: string | null): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_META, 'readwrite');
     tx.objectStore(STORE_META).put({
       key: pendingProjectSyncKey(projectId),
-      value: { projectId, updatedAt } satisfies PendingProjectSync,
+      value: { projectId, updatedAt, expectedUpdatedAt } satisfies PendingProjectSync,
     });
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error || new Error('Unable to queue cloud sync.'));
@@ -207,7 +253,7 @@ async function readPendingProjectSyncEntries(): Promise<PendingProjectSync[]> {
     request.onsuccess = () => {
       const pending = (request.result as Array<{ key: string; value?: PendingProjectSync }>)
         .filter((entry) => entry.key.startsWith('pendingProjectSync:') && entry.value?.projectId && entry.value.updatedAt)
-        .map((entry) => entry.value!);
+        .map((entry) => ({ ...entry.value!, expectedUpdatedAt: typeof entry.value?.expectedUpdatedAt === 'string' ? entry.value.expectedUpdatedAt : null }));
       resolve(pending);
     };
     request.onerror = () => reject(request.error || new Error('Unable to read cloud sync queue.'));
@@ -228,6 +274,46 @@ async function readProjectLocally(projectId: string): Promise<StudioProject | nu
   return project;
 }
 
+// Serialize every cloud write for a project across tabs, then fall back to a
+// per-runtime promise queue in browsers without the Web Locks API.
+const projectSaveQueues = new Map<string, Promise<void>>();
+
+export async function withProjectCloudSaveLock<T>(projectId: string, operation: () => Promise<T>): Promise<T> {
+  const lockName = `royalty-2d-cloud-project:${projectId}`;
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    return navigator.locks.request(lockName, { mode: 'exclusive' }, operation);
+  }
+
+  const previous = projectSaveQueues.get(projectId) || Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => { release = resolve; });
+  projectSaveQueues.set(projectId, current);
+  await previous.catch(() => undefined);
+  try {
+    return await operation();
+  } finally {
+    release();
+    if (projectSaveQueues.get(projectId) === current) projectSaveQueues.delete(projectId);
+  }
+}
+
+async function saveLatestProjectToCloud(
+  projectId: string,
+  fallbackProject?: StudioProject,
+): Promise<void> {
+  await withProjectCloudSaveLock(projectId, async () => {
+    // Read after acquiring the lock: a queued save must publish the newest
+    // durable local snapshot, not the stale object captured by its caller.
+    const project = await readProjectLocally(projectId) || fallbackProject;
+    if (!project) throw new Error('Local project is unavailable for cloud sync.');
+    const expectedUpdatedAt = await getExpectedCloudProjectRevision(projectId);
+    const result = await saveCloudProject(project, expectedUpdatedAt);
+    await writeCloudProjectRevision(projectId, result.updatedAt);
+    await clearPendingProjectSync(projectId, project.updatedAt);
+  });
+}
+
+
 export async function getPendingProjectSyncCount(): Promise<number> {
   try {
     const [projects, deletions] = await Promise.all([readPendingProjectSyncEntries(), readPendingProjectDeletions()]);
@@ -238,7 +324,7 @@ export async function getPendingProjectSyncCount(): Promise<number> {
 }
 
 /** Retry only projects durably queued after a successful local IndexedDB save. */
-export async function syncPendingProjects(): Promise<{ synced: number; pending: number; failed: number; conflicts: number }> {
+async function runPendingProjectsSync(): Promise<{ synced: number; pending: number; failed: number; conflicts: number }> {
   let synced = 0;
   let failed = 0;
   let conflicts = 0;
@@ -257,6 +343,20 @@ export async function syncPendingProjects(): Promise<{ synced: number; pending: 
     } catch {
       failed += 1;
     }
+  }
+
+  // Restore each pending project's original per-tab CAS baseline before retrying.
+  // This prevents a different tab from adopting a newer shared revision and overwriting
+  // work that was queued offline in the original tab.
+  try {
+    const queuedProjects = await readPendingProjectSyncEntries();
+    for (const entry of queuedProjects) {
+      if (!tabCloudProjectRevisions.has(entry.projectId)) {
+        tabCloudProjectRevisions.set(entry.projectId, entry.expectedUpdatedAt);
+      }
+    }
+  } catch {
+    failed += 1;
   }
 
   // Upload locally preserved media before project sync so cloud metadata can reference
@@ -293,7 +393,8 @@ export async function syncPendingProjects(): Promise<{ synced: number; pending: 
         };
         const saved = await saveProjectToDb(updatedProject);
         if (!saved.ok) throw new Error(saved.error || 'Unable to save media cloud reference.');
-        synced += 1;
+        // A local save with a cloud warning is still pending; do not report it as synced.
+        if (!saved.warning) synced += 1;
       } catch {
         failed += 1;
       }
@@ -318,11 +419,7 @@ export async function syncPendingProjects(): Promise<{ synced: number; pending: 
         await clearPendingProjectSync(entry.projectId, entry.updatedAt);
         continue;
       }
-      const expectedUpdatedAt = await readCloudProjectRevision(entry.projectId);
-      const result = await saveCloudProject(project, expectedUpdatedAt);
-      await writeCloudProjectRevision(entry.projectId, result.updatedAt);
-      // Do not clear a newer queue entry created while this upload was in flight.
-      await clearPendingProjectSync(entry.projectId, entry.updatedAt);
+      await saveLatestProjectToCloud(entry.projectId, project);
       synced += 1;
     } catch (error) {
       failed += 1;
@@ -331,6 +428,11 @@ export async function syncPendingProjects(): Promise<{ synced: number; pending: 
   }
 
   return { synced, pending: await getPendingProjectSyncCount(), failed, conflicts };
+}
+
+// A single cross-tab sync lock prevents duplicate retries of the same IndexedDB media queue.
+export function syncPendingProjects(): Promise<{ synced: number; pending: number; failed: number; conflicts: number }> {
+  return withProjectCloudSaveLock('__pending-project-sync__', runPendingProjectsSync);
 }
 
 export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boolean; error?: string; warning?: string }> {
@@ -350,16 +452,14 @@ export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boo
 
     let queueWarning: string | undefined;
     try {
-      await writePendingProjectSync(payload.id, payload.updatedAt);
+      const expectedUpdatedAt = await getExpectedCloudProjectRevision(payload.id);
+      await writePendingProjectSync(payload.id, payload.updatedAt, expectedUpdatedAt);
     } catch (err: unknown) {
       queueWarning = err instanceof Error ? err.message : 'Cloud retry could not be queued.';
     }
 
     try {
-      const expectedUpdatedAt = await readCloudProjectRevision(payload.id);
-      const result = await saveCloudProject(payload, expectedUpdatedAt);
-      await writeCloudProjectRevision(payload.id, result.updatedAt);
-      if (!queueWarning) await clearPendingProjectSync(payload.id, payload.updatedAt).catch(() => undefined);
+      await saveLatestProjectToCloud(payload.id, payload);
       return { ok: true };
     } catch (err: unknown) {
       return {
@@ -394,7 +494,7 @@ export async function listProjectsFromDb(): Promise<StudioProject[]> {
         const local = localList.find((item) => item.id === remote.id);
         if (!local) {
           await writeProjectLocally(remote);
-          await writeCloudProjectRevision(remote.id, remote.updatedAt);
+          await writeCloudProjectRevision(remote.id, remote.updatedAt, false);
           continue;
         }
         // Never replace a local draft that is already queued for cloud sync.
@@ -403,19 +503,17 @@ export async function listProjectsFromDb(): Promise<StudioProject[]> {
         const decision = getProjectSyncDecision(local, remote);
         if (decision === 'download') {
           await writeProjectLocally(remote);
-          await writeCloudProjectRevision(remote.id, remote.updatedAt);
+          await writeCloudProjectRevision(remote.id, remote.updatedAt, false);
         } else if (decision === 'upload') {
-          await writePendingProjectSync(local.id, local.updatedAt);
+          const expectedUpdatedAt = await getExpectedCloudProjectRevision(local.id);
+          await writePendingProjectSync(local.id, local.updatedAt, expectedUpdatedAt);
           try {
-            const expectedUpdatedAt = await readCloudProjectRevision(local.id);
-            const result = await saveCloudProject(local, expectedUpdatedAt);
-            await writeCloudProjectRevision(local.id, result.updatedAt);
-            await clearPendingProjectSync(local.id, local.updatedAt);
+            await saveLatestProjectToCloud(local.id, local);
           } catch {
             // Preserve the local draft and its queue marker when the remote revision changed.
           }
         } else {
-          await writeCloudProjectRevision(remote.id, remote.updatedAt);
+          await writeCloudProjectRevision(remote.id, remote.updatedAt, false);
         }
       }
     } catch {
@@ -474,6 +572,9 @@ export async function loadProjectFromDb(id: string): Promise<StudioProject | nul
     });
     db.close();
     if (!item) return null;
+    // Capture this tab's base revision when the project is opened. Never refresh
+    // it from shared IndexedDB on every save: another tab may have newer work.
+    tabCloudProjectRevisions.set(id, await readCloudProjectRevision(id));
     const mediaItems = await restoreLocalMediaUrls(item.mediaItems || []);
     const localAudio = mediaItems.find((media) => media.kind === 'audio');
     const restored = {
@@ -517,6 +618,7 @@ export async function deleteProjectFromDb(id: string): Promise<void> {
       tx.onabort = () => reject(tx.error || new Error('Unable to clear deleted project revision.'));
     });
     cleanupDb.close();
+    tabCloudProjectRevisions.delete(id);
   } catch {
     // The tombstone remains durable and will retry on startup or reconnect.
   }

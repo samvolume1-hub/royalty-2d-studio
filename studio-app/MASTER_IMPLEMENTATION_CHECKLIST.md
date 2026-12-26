@@ -25,7 +25,7 @@
 | T1. Establish automated test foundation and baseline | [x] VERIFIED | PR #19 merged as `11d899dc`; 9/9 unit tests, 3/3 Chromium E2E tests, TypeScript, production build, and existing root regression suite passed |
 | T2. Verify cloud project lifecycle across clean browser/device contexts | [x] VERIFIED | PR #22 merged; live project lifecycle passed again in PR #23, #24, and #25 CI with PR-only execution |
 | T3. Verify cloud asset upload, download, hydration, and deletion | [x] VERIFIED | PR #26 merged as `606a5787`; live asset lifecycle passed (2/2); database contains no T3 fixtures; all four private storage buckets are empty |
-| T4. Verify offline/local-first behavior and conflict/retry safety | [~] IN PROGRESS | Initial code audit complete on `feat/t4-offline-sync-safety`; offline save-status and reconnect retry gaps identified; stale-write protection not yet implemented or tested |
+| T4. Verify offline/local-first behavior and conflict/retry safety | [x] VERIFIED | PR #28 merged as `d9734fed`; live isolated-preview CAS and full regression suite passed; production deployment is live |
 | T5. Audit and test core drawing/vector editing | [ ] NOT STARTED | Pending |
 | T6. Audit and test timeline/keyframe/curve editing; implement true Bézier tangents | [ ] NOT STARTED | Pending |
 | T7. Audit and test character rigging, IK/FK, weights, smart bones, turnarounds | [ ] NOT STARTED | Pending |
@@ -227,6 +227,39 @@
 
 **Remaining verification boundary:** The current Render production service does not contain PR #28's compare-and-swap server route. Existing live cloud lifecycle tests still target the production deployment and do not exercise this PR's new server implementation. Verify the PR route against an isolated preview deployment and disposable database fixture before merging. Do not point a preview at the production database or mutate existing user projects/assets. T4 remains IN PROGRESS until this server-side check passes.
 
+### T4 verification record — 2026-12-25 (PR #28)
+
+**Result:** VERIFIED. PR #28 was squash-merged into `main` as `d9734fedba0a401fc5eed98f7fea40578cb6c44e`. Render production deployment `dep-dcn9q2lckfvc738lld30` reached `live` on that exact commit.
+
+**Live server-side CAS verification:** GitHub Actions run `51816041589` passed against the isolated Render preview `royalty-2d-studio-t4-preview` and Neon branch `t4-cas-preview`. It confirmed:
+- Staging cloud database connected.
+- Disposable project creation succeeded.
+- Valid expected-revision update succeeded.
+- Reusing the old revision returned HTTP 409 with `PROJECT_REVISION_CONFLICT`.
+- Read-back preserved the newer project revision.
+- Disposable project deletion succeeded.
+
+**Staging setup correction:** The preview's dedicated owner UUID had no matching `neon_auth.user` row, violating the `studio_projects.owner_id` foreign key. A clearly named synthetic preview-owner row was added only to the staging branch. No production owner row or production project/asset data was changed. A read-only post-test query confirmed zero projects remain for the preview owner.
+
+**Full regression:** GitHub Actions run `51816041456` — PASS: TypeScript, 15 service tests, all 7 browser E2E tests, live production project lifecycle, live production asset lifecycle, isolated-preview CAS, and production build. Separate source/workspace checks also passed.
+
+### T5 initial drawing/vector audit — 2026-12-25
+
+**Status:** IN PROGRESS. Read-only audit of the architecture blueprint, vector node engine, viewport interactions, sanitizer, and current tests is complete. No drawing behavior has been changed yet.
+
+**Existing implementation found:**
+- `vectorNodes.ts` provides primitive point generation, SVG path construction/parsing, Ramer–Douglas–Peucker simplification, Catmull–Rom-to-Bézier smoothing, point/handle translation, De Casteljau segment insertion, smooth/sharp toggling, handle reveal, segment hit-testing, point merge, and nearby-point merge.
+- `ViewportCanvas.tsx` wires pen, pencil, brush, line, rectangle, ellipse, polygon, select/select-points, node/handle dragging, close/open path, Auto-Merge, Lazy Draw, and context-menu actions.
+- SVG import passes through `sanitizeSvg`, which removes active-content elements, inline event handlers, and JavaScript URI attributes.
+
+**Coverage gaps found:**
+- The current unit suite has one combined vector test covering rectangle points, path generation, segment insertion, smoothing, and path parsing. Most node/handle/merge helpers have no dedicated assertions.
+- The current browser smoke suite verifies one rectangle drawing interaction, but does not exercise pen/freehand tools, point/handle editing, add/delete, close shape, Auto-Merge, Lazy Draw, or vector editability after save/reload.
+- No automated tests currently cover SVG sanitizer behavior or verify that a sanitized imported asset remains safe and usable.
+- The current browser project-save/export smoke test does not assert that editable vector points and Bézier handles survive project persistence and export.
+
+**Next implementation slice:** Add focused deterministic tests for the pure vector-node operations and browser tests for the highest-risk real interactions. Preserve the vector-first invariant: no flattening of native strokes. Test save/reload/export round-tripping before changing drawing algorithms.
+
 ### T5 — Drawing and vector editing
 - Exercise every drawing tool and selection operation documented in the blueprint.
 - Verify points/handles remain editable; Add/Delete point, Close Shape, Auto-Merge, Lazy Draw, smoothing, grouping, ordering, duplicate, align, undo/redo (where exposed), and SVG import sanitization.
@@ -307,4 +340,4 @@
 - No live destructive tests have been run as part of this initial inspection.
 
 ## Current task
-**T3 — Cloud asset lifecycle** is BLOCKED pending a valid Neon Object Storage credential in Render. Use disposable, small test assets only; verify object bytes and metadata without touching existing library or project assets. Do not begin T4 until the live T3 suite passes.
+**T5 — Drawing and vector editing** is IN PROGRESS on `feat/t5-drawing-vector-audit`. Begin with focused vector-engine tests and real-browser interaction coverage. Keep changes incremental; preserve editable vector nodes and verify save/reload/export before altering drawing behavior.

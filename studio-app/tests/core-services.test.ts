@@ -12,7 +12,7 @@ import { applyEasing, normalizeSkinWeights, solveTwoBoneIK } from '../src/servic
 import { evaluateBehaviorTransform, inferBehaviorForAsset } from '../src/services/libraryBehaviors';
 import { detectAssetCategory, convertAssetToSmartComponent } from '../src/services/smartComponent';
 import { deleteObjectsAndAnimationsFromProject } from '../src/services/projectMutations';
-import { getProjectSyncDecision, serializeProjectForStorage, validateProjectImport } from '../src/services/storage';
+import { getProjectSyncDecision, serializeProjectForStorage, validateProjectImport, withProjectCloudSaveLock, preserveCloudMediaReferences } from '../src/services/storage';
 
 function asset(overrides: Partial<AssetRecord> = {}): AssetRecord {
   return {
@@ -129,6 +129,34 @@ test('layer deletion removes its shapes and all animation records targeting thos
 
 
 
+test('project cloud-save lock serializes the same project but allows different projects to proceed', async () => {
+  const events: string[] = [];
+  let releaseFirst!: () => void;
+  const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve; });
+  const first = withProjectCloudSaveLock('project-lock-a', async () => {
+    events.push('first-start');
+    await firstGate;
+    events.push('first-end');
+  });
+  const second = withProjectCloudSaveLock('project-lock-a', async () => {
+    events.push('second-start');
+    events.push('second-end');
+  });
+  const otherProject = withProjectCloudSaveLock('project-lock-b', async () => {
+    events.push('other-start');
+    events.push('other-end');
+  });
+
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(events, ['first-start', 'other-start', 'other-end']);
+  releaseFirst();
+  await Promise.all([first, second, otherProject]);
+  assert.deepEqual(events, [
+    'first-start', 'other-start', 'other-end',
+    'first-end', 'second-start', 'second-end',
+  ]);
+});
+
 test('cloud/local project reconciliation selects the newest timestamp without ambiguous ties', () => {
   const local = { ...projectFixture(), updatedAt: '2026-02-02T00:00:00.000Z' };
   const remoteNewer = { ...local, updatedAt: '2026-02-03T00:00:00.000Z' };
@@ -137,6 +165,27 @@ test('cloud/local project reconciliation selects the newest timestamp without am
   assert.equal(getProjectSyncDecision(local, remoteNewer), 'download');
   assert.equal(getProjectSyncDecision(local, remoteOlder), 'upload');
   assert.equal(getProjectSyncDecision(local, local), 'unchanged');
+});
+
+test('stale local project snapshots cannot erase completed cloud media references', () => {
+  const existing = projectFixture();
+  existing.mediaItems = [
+    { id: 'media-1', name: 'voice.wav', kind: 'audio', cloudAssetId: 'cloud-audio-1' },
+  ] as NonNullable<StudioProject['mediaItems']>;
+  existing.audio = { ...existing.audio, fileName: 'voice.wav', cloudAssetId: 'cloud-audio-1' };
+
+  const stale = projectFixture();
+  stale.mediaItems = [
+    { id: 'media-1', name: 'voice.wav', kind: 'audio' },
+    { id: 'media-2', name: 'new.wav', kind: 'audio' },
+  ] as NonNullable<StudioProject['mediaItems']>;
+  stale.audio = { ...stale.audio, fileName: 'voice.wav' };
+
+  const merged = preserveCloudMediaReferences(stale, existing);
+  assert.equal(merged.mediaItems?.[0].cloudAssetId, 'cloud-audio-1');
+  assert.equal(merged.mediaItems?.[1].cloudAssetId, undefined, 'new media must not inherit another file reference');
+  assert.equal(merged.audio.cloudAssetId, 'cloud-audio-1');
+  assert.equal(stale.mediaItems?.[0].cloudAssetId, undefined, 'the incoming snapshot remains immutable');
 });
 
 test('storage serialization strips transient blob URLs without mutating the live project', () => {
