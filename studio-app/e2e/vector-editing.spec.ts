@@ -50,6 +50,8 @@ test('editable vector nodes survive point editing, local save/reload, and JSON e
 
   await page.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').first().click();
   await page.reload();
+  // Wait for the asynchronous IndexedDB project hydration before exporting React state.
+  await expect(page.getByRole('textbox', { name: 'Project name' })).toHaveValue(projectName);
 
   const persisted = await page.evaluate(async (name) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
