@@ -219,6 +219,40 @@ async function readOfflineMediaRecord(page: Page, id: string): Promise<{ blobSiz
   }, id);
 }
 
+async function seedSceneVfx(page: Page, projectName: string): Promise<string> {
+  return page.evaluate(async (name) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioDB', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Unable to open Studio database.'));
+    });
+    try {
+      const project = await new Promise<any>((resolve, reject) => {
+        const tx = db.transaction('projects', 'readonly');
+        const request = tx.objectStore('projects').getAll();
+        request.onsuccess = () => resolve((request.result as any[]).find((item) => item.name === name) || null);
+        request.onerror = () => reject(request.error || new Error('Unable to find test project.'));
+      });
+      if (!project) throw new Error('Test project was not found in IndexedDB.');
+      project.scene.activeVfx = 'rain';
+      project.scene.vfxIntensity = 72;
+      project.scene.vfxWind = 18;
+      project.scene.vfxColor = '#8FC7FF';
+      project.updatedAt = new Date(Date.now() + 10_000).toISOString();
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('projects', 'readwrite');
+        tx.objectStore('projects').put(project);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Unable to seed VFX scene.'));
+        tx.onabort = () => reject(tx.error || new Error('Unable to seed VFX scene.'));
+      });
+      return project.id as string;
+    } finally {
+      db.close();
+    }
+  }, projectName);
+}
+
 async function seedSceneProps(page: Page, projectName: string): Promise<string> {
   return page.evaluate(async (name) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -349,4 +383,27 @@ test('scene prop deletion cascades tracks and links through undo, redo, and relo
   saved = await readStoredProject(page, projectName);
   expect(saved?.scene?.props?.map((prop) => prop.id)).toEqual(['t8-child-prop']);
   expect(saved?.tracks?.map((track) => track.id)).toEqual(['t8-child-track']);
+});
+
+
+test('scene VFX settings persist and render the selected particle overlay', async ({ page }) => {
+  const cloud = await installCloudMock(page);
+  const projectName = 'T8 Scene VFX Integrity';
+  await createProject(page, projectName);
+  await saveProject(page);
+  await expect.poll(() => [...cloud.projects.values()].some((item) => item.name === projectName)).toBe(true);
+
+  const projectId = await seedSceneVfx(page, projectName);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
+  await saveProject(page);
+  await expect.poll(() => cloud.projects.get(projectId)?.scene?.activeVfx).toBe('rain');
+
+  await page.getByRole('button', { name: 'Scene', exact: true }).first().click();
+  const particleCanvas = page.getByTestId('particle-vfx-canvas');
+  await expect(particleCanvas).toBeVisible();
+  await expect(particleCanvas).toHaveAttribute('data-effect', 'rain');
+  await expect(particleCanvas).toHaveAttribute('data-intensity', '72');
+  await expect(particleCanvas).toHaveAttribute('data-wind', '18');
+  await expect.poll(() => particleCanvas.evaluate((canvas: HTMLCanvasElement) => canvas.width > 0 && canvas.height > 0)).toBe(true);
 });
