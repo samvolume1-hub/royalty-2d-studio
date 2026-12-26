@@ -75,6 +75,7 @@ interface ViewportCanvasProps {
   activeTool: ToolId;
   onChangeTool?: (tool: ToolId) => void;
   activeColor: string;
+  onChangeActiveColor: (color: string) => void;
   activeStrokeWidth: number;
   lazyDraw: LazyDrawSettings;
   onUpdateLazyDraw: (patch: Partial<LazyDrawSettings>) => void;
@@ -113,6 +114,31 @@ interface ViewportCanvasProps {
   svgRef: React.RefObject<SVGSVGElement | null>;
 }
 
+const toColorPickerHex = (value: string): string | null => {
+  const candidate = value.trim();
+  if (!candidate || candidate.toLowerCase() === 'none' || candidate.toLowerCase().startsWith('url(')
+    || !CSS.supports('color', candidate)) return null;
+
+  const context = document.createElement('canvas').getContext('2d');
+  if (!context) return null;
+  context.fillStyle = '#000000';
+  context.fillStyle = candidate;
+  const normalized = context.fillStyle.toLowerCase();
+
+  const hex = normalized.match(/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i);
+  if (hex) {
+    const digits = hex[1];
+    if (digits.length === 4 && digits[3] === '0') return null;
+    if (digits.length === 8 && digits.slice(6) === '00') return null;
+    const rgb = digits.length <= 4 ? digits.slice(0, 3).split('').map((part) => part + part).join('') : digits.slice(0, 6);
+    return `#${rgb}`;
+  }
+
+  const rgb = normalized.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
+  if (!rgb || (rgb[4] !== undefined && Number(rgb[4]) <= 0)) return null;
+  return `#${[rgb[1], rgb[2], rgb[3]].map((part) => Number(part).toString(16).padStart(2, '0')).join('')}`;
+};
+
 const VIEW_TABS: Array<{ id: TurnaroundView; label: string }> = [
   { id: 'front', label: 'Front' },
   { id: 'three_quarter', label: '3/4' },
@@ -121,7 +147,7 @@ const VIEW_TABS: Array<{ id: TurnaroundView; label: string }> = [
   { id: 'top', label: 'Top' },
 ];
 
-const DRAW_TOOLS = new Set<ToolId>(['select', 'pencil', 'brush', 'pen', 'select_points', 'line', 'rect', 'ellipse', 'polygon', 'fill']);
+const DRAW_TOOLS = new Set<ToolId>(['select', 'pencil', 'brush', 'pen', 'select_points', 'line', 'rect', 'ellipse', 'polygon', 'fill', 'eyedropper']);
 
 interface NodeDragState {
   shapeId: string;
@@ -158,6 +184,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
   activeTool,
   onChangeTool,
   activeColor,
+  onChangeActiveColor,
   activeStrokeWidth,
   lazyDraw,
   onUpdateLazyDraw,
@@ -1211,13 +1238,13 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
       opacity: s.opacity,
       transform: behTransform,
       style: behEval?.filterCss ? { filter: behEval.filterCss } : undefined,
-      pointerEvents: activeTool === 'fill' ? 'all' : undefined,
+      pointerEvents: activeTool === 'fill' || activeTool === 'eyedropper' ? 'all' : undefined,
       className:
         activeTool === 'select' || activeTool === 'move'
           ? 'cursor-move'
           : activeTool === 'select_points'
           ? 'cursor-pointer'
-          : activeTool === 'eraser' || activeTool === 'fill'
+          : activeTool === 'eraser' || activeTool === 'fill' || activeTool === 'eyedropper'
           ? 'cursor-crosshair'
           : '',
       onContextMenu: (e: React.MouseEvent) => {
@@ -1251,6 +1278,17 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
             onUpdateShape(s.id, { fill: activeColor }, true);
             onNotify?.('Vector shape filled.', 'info');
           }
+          return;
+        }
+        if (activeTool === 'eyedropper') {
+          e.stopPropagation();
+          const sampledColor = toColorPickerHex(s.fill) || toColorPickerHex(s.stroke);
+          if (!sampledColor) {
+            onNotify?.('This object has no solid fill or stroke color to sample.', 'warning');
+            return;
+          }
+          onChangeActiveColor(sampledColor);
+          onNotify?.(`Sampled ${sampledColor}.`, 'info');
           return;
         }
         if (activeTool === 'select_points') {
