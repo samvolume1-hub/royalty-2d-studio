@@ -124,6 +124,10 @@ test('editable rig package contains the saved custom hierarchy, weights, and fiv
   await page.getByRole('textbox', { name: 'Custom bone name' }).fill('Package Tail');
   await page.getByRole('button', { name: 'Add custom bone' }).click();
   await page.getByRole('button', { name: 'Select custom bone Package Tail' }).click();
+  const boneRotation = page.getByRole('slider', { name: 'Selected bone rotation' });
+  await boneRotation.focus();
+  await boneRotation.press('ArrowRight');
+  await expect(boneRotation).toHaveValue('1');
 
   const weight = page.getByRole('slider', { name: 'Skin weight arm_l' });
   await weight.focus();
@@ -142,8 +146,11 @@ test('editable rig package contains the saved custom hierarchy, weights, and fiv
   const rigPath = Object.keys(archive.files).find((name) => name.endsWith('/rig_and_properties.json'));
   expect(rigPath).toBeTruthy();
   const rig = JSON.parse(await archive.file(rigPath!)!.async('string'));
-  expect(rig.character.customBones.some((bone: { name: string }) => bone.name === 'Package Tail')).toBe(true);
+  const packageBone = rig.character.customBones.find((bone: { name: string }) => bone.name === 'Package Tail');
+  expect(packageBone).toBeTruthy();
+  expect(rig.character.customBonePose[packageBone.id]).toBe(1);
   expect(rig.character.boneWeights.arm_l).toBe(0.65);
+  expect(rig.character.protectFace).toBe(true);
 
   const root = rigPath!.slice(0, -'rig_and_properties.json'.length);
   const turnaroundFiles = Object.keys(archive.files).filter((name) =>
