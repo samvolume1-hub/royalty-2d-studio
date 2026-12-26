@@ -722,6 +722,7 @@ export const BottomTimeline: React.FC<BottomTimelineProps> = ({
               min={startFrame}
               max={endFrame}
               value={currentFrame}
+              aria-label="Current frame"
               onChange={(e) => onChangeFrame(clamp(Number(e.target.value) || startFrame, startFrame, endFrame))}
               className="w-11 border border-[#3E434B] bg-[#1C1F23] px-1 py-0.5 font-mono text-[11px] text-[#D6B64C] tabular-nums"
             />
@@ -852,7 +853,8 @@ export const BottomTimeline: React.FC<BottomTimelineProps> = ({
                     min={startFrame}
                     max={endFrame}
                     value={activeKf.frame}
-                    onChange={(e) => {
+                    aria-label="Selected keyframe frame"
+                    onChange={(e) => {}
                       const nextF = clamp(Math.round(Number(e.target.value) || startFrame), startFrame, endFrame);
                       onUpdateKeyframe?.(activeTrack.id, activeKf.id, { frame: nextF });
                       onChangeFrame(nextF);
@@ -878,6 +880,7 @@ export const BottomTimeline: React.FC<BottomTimelineProps> = ({
                       type="number"
                       step={valStep}
                       value={activeKf.value}
+                      aria-label="Selected keyframe value"
                       onChange={(e) => {
                         const num = Number(e.target.value);
                         if (Number.isFinite(num)) {
@@ -1017,7 +1020,7 @@ export const BottomTimeline: React.FC<BottomTimelineProps> = ({
         <div className="flex w-56 shrink-0 flex-col border-r border-[#3E434B] bg-[#26292E]">
           <div className="flex h-6 shrink-0 items-center justify-between border-b border-[#3E434B] bg-[#2C3036] px-2 text-[10.5px] text-[#B8BDC4]">
             <span>Tracks ({project.tracks.length})</span>
-            <button type="button" onClick={() => onAddTrack('headRot', 'Head Rotation', 'bone')} className="hover:text-[#D6B64C]" title="Add bone track">
+            <button type="button" onClick={() => onAddTrack('headRot', 'Head Rotation', 'bone')} className="hover:text-[#D6B64C]" title="Add bone track" aria-label="Add bone track">
               <Plus className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -1049,6 +1052,7 @@ export const BottomTimeline: React.FC<BottomTimelineProps> = ({
                           if (e.key === 'Escape') setEditingTrackId(null);
                         }}
                         onClick={(e) => e.stopPropagation()}
+                        aria-label={`Rename track ${track.name}`}
                         className="w-full bg-[#17191C] border border-[#D6B64C] px-1 text-[10px] text-[#F4F5F6]"
                       />
                     ) : (
@@ -1076,6 +1080,7 @@ export const BottomTimeline: React.FC<BottomTimelineProps> = ({
                       }}
                       className="p-0.5 text-[#7D8590] hover:text-[#D6B64C]"
                       title={`Add keyframe at frame ${currentFrame}`}
+                      aria-label={`Add keyframe to ${track.name} at frame ${currentFrame}`}
                     >
                       <Plus className="h-2.5 w-2.5" />
                     </button>
@@ -1086,6 +1091,7 @@ export const BottomTimeline: React.FC<BottomTimelineProps> = ({
                         onToggleTrackVis(track.id);
                       }}
                       className="p-0.5 text-[#7D8590] hover:text-[#F4F5F6]"
+                      aria-label={track.visible ? `Hide ${track.name}` : `Show ${track.name}`}
                     >
                       {track.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#E07A5F]" />}
                     </button>
@@ -1096,6 +1102,7 @@ export const BottomTimeline: React.FC<BottomTimelineProps> = ({
                         onToggleTrackLock(track.id);
                       }}
                       className="p-0.5 text-[#7D8590] hover:text-[#F4F5F6]"
+                      aria-label={track.locked ? `Unlock ${track.name}` : `Lock ${track.name}`}
                     >
                       {track.locked ? <Lock className="h-3 w-3 text-[#D6B64C]" /> : <Unlock className="h-3 w-3" />}
                     </button>
@@ -1107,6 +1114,7 @@ export const BottomTimeline: React.FC<BottomTimelineProps> = ({
                       }}
                       className="p-0.5 text-[#7D8590] hover:text-[#E07A5F]"
                       title="Delete track & all its keyframes"
+                      aria-label={`Delete ${track.name} track and keyframes`}
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
