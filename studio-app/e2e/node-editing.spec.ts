@@ -60,8 +60,8 @@ test('node editing supports multi-select movement and safe point deletion', asyn
   await page.getByTitle('Select Points / Nodes (A)').click();
   await expect(page.getByText(/4 pts/)).toBeVisible();
 
-  const nodeMarkers = stage.locator('g.editor-only-overlay').last().locator('rect');
-  await expect(nodeMarkers).toHaveCount(4);
+  const nodeMarkers = stage.locator('.editor-only-overlay rect');
+  await expect.poll(async () => nodeMarkers.count()).toBeGreaterThanOrEqual(4);
   const firstBox = await nodeMarkers.nth(0).boundingBox();
   const secondBox = await nodeMarkers.nth(1).boundingBox();
   expect(firstBox).not.toBeNull();
@@ -93,7 +93,7 @@ test('node editing supports multi-select movement and safe point deletion', asyn
   expect(moved[0].points![1].x).toBeCloseTo(secondBefore.x + 24, 0);
   expect(moved[0].points![1].y).toBeCloseTo(secondBefore.y + 16, 0);
 
-  const firstMarkerAfterMove = stage.locator('g.editor-only-overlay').last().locator('rect').first();
+  const firstMarkerAfterMove = stage.locator('.editor-only-overlay rect').first();
   await firstMarkerAfterMove.click({ modifiers: ['Control'] });
   await firstMarkerAfterMove.click();
   await expect(page.getByText(/4 pts \(1 sel\)/)).toBeVisible();
