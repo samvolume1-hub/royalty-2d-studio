@@ -48,3 +48,46 @@ test('custom bones can be independently selected, posed, and saved across reload
   await expect(page.getByRole('button', { name: 'Select custom bone Tail Base' })).toContainText('1°');
   await expect(page.locator('[data-testid^="custom-bone-bone_"]').first()).toBeVisible();
 });
+
+
+test('skin weights deform matching limbs and persist across reload', async ({ page }) => {
+  await openRigWorkspace(page);
+
+  const weight = page.getByRole('slider', { name: 'Skin weight arm_l' });
+  const arm = page.getByTestId('skin-deform-arm_l');
+  await expect(weight).toHaveValue('0.9');
+  await expect(arm).toHaveAttribute('data-skin-weight', '0.9');
+  await expect(arm).toHaveAttribute('transform', /rotate\\(7\\.2\\)/);
+
+  await weight.focus();
+  await weight.press('Home');
+  await expect(weight).toHaveValue('0');
+  await expect(arm).toHaveAttribute('transform', /rotate\\(0\\)/);
+
+  await page.getByTitle('Save to this device and the shared cloud workspace').click();
+  await page.reload();
+  await openRigWorkspace(page);
+  await expect(page.getByRole('slider', { name: 'Skin weight arm_l' })).toHaveValue('0');
+  await expect(page.getByTestId('skin-deform-arm_l')).toHaveAttribute('transform', /rotate\\(0\\)/);
+});
+
+test('face protection locks head weighting while preserving rigid head-bone motion', async ({ page }) => {
+  await openRigWorkspace(page);
+
+  const protect = page.getByRole('checkbox', { name: 'Protect Face' });
+  const headWeight = page.getByRole('slider', { name: 'Skin weight head' });
+  const head = page.getByTestId('skin-deform-head');
+  await expect(protect).toBeChecked();
+  await expect(headWeight).toBeDisabled();
+  await expect(head).toHaveAttribute('data-protected-face', 'true');
+  await expect(head).toHaveAttribute('data-skin-weight', '1');
+
+  await protect.uncheck();
+  await expect(headWeight).toBeEnabled();
+  await headWeight.focus();
+  await headWeight.press('Home');
+  await expect(head).toHaveAttribute('data-skin-weight', '0');
+  await protect.check();
+  await expect(headWeight).toBeDisabled();
+  await expect(head).toHaveAttribute('data-skin-weight', '1');
+});
