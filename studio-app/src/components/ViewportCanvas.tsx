@@ -931,7 +931,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
         return;
       }
       const geom = computeCharacterGeometry(evaluatedCharacter.proportions);
-      const lx = pt.x;
+      const lx = pt.x - evaluatedCharacter.pose.rootX;
       const ly = pt.y - (48 + evaluatedCharacter.pose.rootY);
 
       if (ikDrag === 'arm_l') {
@@ -1721,7 +1721,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
     ];
 
     return (
-      <g className="editor-only-overlay" transform={`translate(0, ${48 + p.rootY})`}>
+      <g className="editor-only-overlay" transform={`translate(${p.rootX}, ${48 + p.rootY})`}>
         {handles.filter((h) => evaluatedCharacter.ikEnabled?.[h.id] !== false).map((h) => (
           <g
             key={h.id}
@@ -2427,7 +2427,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                         data-character-id={ec.id}
                         onClick={() => onSelectSceneCharacter?.(ec.id)}
                         style={{ cursor: onSelectSceneCharacter ? 'pointer' : 'default' }}
-                        transform={`translate(${(i % 2 === 0 ? -190 : 190) * (Math.floor(i / 2) + 1)}, 48)`}
+                        transform="translate(0, 48)"
                       >
                         <CharacterSvg character={ec} view={activeView} />
                       </g>
@@ -2435,7 +2435,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
 
                   {/* Active Editable Master Character (with live breathe, auto-blink, and Smart Bone drivers) */}
                   {isCharacterVisible && (
-                    <g transform={`translate(0, ${charGroundedY + breathY})`}>
+                    <g transform={`translate(${workspace === 'scene' ? 0 : -evaluatedCharacter.pose.rootX}, ${charGroundedY + breathY + (workspace === 'scene' ? 0 : -evaluatedCharacter.pose.rootY)})`}>
                       <CharacterSvg
                         character={liveCharacter}
                         view={activeView}
