@@ -415,7 +415,17 @@ async function runPendingProjectsSync(): Promise<{ synced: number; pending: numb
         const updatedProject: StudioProject = {
           ...project,
           mediaItems,
-          audio: audioItem ? { ...project.audio, cloudAssetId } : project.audio,
+          audio: audioItem && project.audio.mediaItemId === media.id
+            ? { ...project.audio, cloudAssetId }
+            : project.audio,
+          characterAudio: Object.fromEntries(
+            Object.entries(project.characterAudio || {}).map(([characterId, audioState]) => [
+              characterId,
+              audioItem && audioState.mediaItemId === media.id
+                ? { ...audioState, cloudAssetId }
+                : audioState,
+            ])
+          ),
         };
         const saved = await saveProjectToDb(updatedProject);
         if (!saved.ok) throw new Error(saved.error || 'Unable to save media cloud reference.');
