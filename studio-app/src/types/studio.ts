@@ -573,6 +573,11 @@ export interface ProjectSettings {
   autoConvertLibraryAssets?: boolean;
 }
 
+export interface PendingMediaAssetDeletion {
+  mediaId: string;
+  cloudAssetId?: string;
+}
+
 export interface StudioProject {
   id: string;
   schemaVersion: number;
@@ -587,6 +592,7 @@ export interface StudioProject {
   scene: SceneState;
   audio: AudioState;
   mediaItems?: ImportedMediaItem[];
+  pendingMediaAssetDeletes?: PendingMediaAssetDeletion[];
 }
 
 export interface FloatingPanelRect {
