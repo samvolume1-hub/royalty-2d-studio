@@ -6,7 +6,7 @@ type CloudProject = {
   updatedAt: string;
   mediaItems?: Array<Record<string, unknown>>;
   audio?: Record<string, unknown>;
-  scene?: { props?: Array<Record<string, unknown>> };
+  scene?: { props?: Array<Record<string, unknown>>; activeVfx?: string; vfxIntensity?: number; vfxWind?: number };
   shapes?: Array<Record<string, unknown>>;
   tracks?: Array<Record<string, unknown>>;
   pendingMediaAssetDeletes?: Array<{ mediaId: string; cloudAssetId?: string }>;
