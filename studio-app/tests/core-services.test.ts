@@ -385,7 +385,7 @@ test('media deletion removes owned tracks and only clears the matching audio ass
   input.audio = {
     fileName: 'dialogue.wav', durationSec: 3, samplePeaks: [0.2, 0.7], volume: 1, muted: false,
     dialogueText: 'Hello', markers: [{ id: 'marker-a', timeSec: 0.5, frame: 12, viseme: 'AI', label: 'AI' }],
-    audioUrl: 'blob:dialogue', cloudAssetId: 'cloud-b',
+    audioUrl: 'blob:dialogue', cloudAssetId: 'cloud-b', mediaItemId: 'audio-b',
   };
   input.tracks.push(
     track('track-audio-a', 'audio-a:volume', 'audio-a', 'prop'),
