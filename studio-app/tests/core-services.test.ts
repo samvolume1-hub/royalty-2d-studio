@@ -308,6 +308,7 @@ test('media deletion removes owned tracks and only clears the matching audio ass
 
   const firstDelete = deleteObjectsAndAnimationsFromProject(input, 'media', ['audio-a']);
   assert.deepEqual(firstDelete.project.mediaItems?.map((item) => item.id), ['audio-b', 'image-a']);
+  assert.deepEqual(firstDelete.project.pendingMediaAssetDeletes, [{ mediaId: 'audio-a', cloudAssetId: 'cloud-a' }]);
   assert.equal(firstDelete.project.audio.cloudAssetId, 'cloud-b');
   assert.equal(firstDelete.project.audio.fileName, 'dialogue.wav');
   assert.deepEqual(firstDelete.project.audio.samplePeaks, [0.2, 0.7]);
@@ -316,6 +317,10 @@ test('media deletion removes owned tracks and only clears the matching audio ass
 
   const secondDelete = deleteObjectsAndAnimationsFromProject(firstDelete.project, 'media', ['audio-b']);
   assert.deepEqual(secondDelete.project.mediaItems?.map((item) => item.id), ['image-a']);
+  assert.deepEqual(secondDelete.project.pendingMediaAssetDeletes, [
+    { mediaId: 'audio-a', cloudAssetId: 'cloud-a' },
+    { mediaId: 'audio-b', cloudAssetId: 'cloud-b' },
+  ]);
   assert.equal(secondDelete.project.audio.fileName, null);
   assert.equal(secondDelete.project.audio.durationSec, 0);
   assert.deepEqual(secondDelete.project.audio.samplePeaks, []);
