@@ -1719,6 +1719,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
         {handles.filter((h) => evaluatedCharacter.ikEnabled?.[h.id] !== false).map((h) => (
           <g
             key={h.id}
+            data-testid={`ik-target-${h.id}`}
             transform={`translate(${h.pt.x}, ${h.pt.y})`}
             className="cursor-grab active:cursor-grabbing"
             onMouseDown={(e) => {
