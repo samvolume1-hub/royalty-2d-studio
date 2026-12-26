@@ -547,6 +547,7 @@ export interface AudioState {
   markers: AudioMarker[];
   audioUrl?: string;
   cloudAssetId?: string;
+  mediaItemId?: string;
 }
 
 export interface ProjectSettings {
