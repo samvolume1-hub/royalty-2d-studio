@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
+function expectStageCoordinate(actual: number, expected: number): void {
+  // Pointer events are quantized to screen pixels; at 91% zoom one pixel is just over one stage unit.
+  expect(Math.abs(actual - expected)).toBeLessThan(1.5);
+}
+
 type ShapeSnapshot = {
   x: number;
   y: number;
