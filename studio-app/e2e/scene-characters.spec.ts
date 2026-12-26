@@ -36,7 +36,7 @@ test('scene roster selects, edits, and deletes an independent character rig', as
   await positionY.fill('35');
   await expect(positionY).toHaveValue('35');
   // CharacterSvg owns the actual root transform; the viewport wrapper intentionally stays at translate(0, 48).
-  const renderedCharacterRoot = extraViewport.locator(`[id="character_${extraId}"]`);
+  const renderedCharacterRoot = page.locator(`[id="character_${extraId}"]`);
   await expect(renderedCharacterRoot).toHaveAttribute('transform', 'translate(240, 35) rotate(0)');
   await page.getByTestId(`scene-character-row-${primaryId}`).click();
   await expect(positionX).toHaveValue('0');
