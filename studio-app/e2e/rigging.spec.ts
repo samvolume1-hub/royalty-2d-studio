@@ -7,14 +7,14 @@ test('IK/FK mode switches enable and disable the matching live IK target', async
   const inspectorRig = page.getByRole('button', { name: 'Rig', exact: true }).last();
   await inspectorRig.click();
 
-  await expect(page.getByTitle('IK L Hand')).toBeVisible();
-  await expect(page.getByTitle('IK R Hand')).toBeVisible();
+  await expect(page.getByTestId('ik-target-arm_l')).toBeVisible();
+  await expect(page.getByTestId('ik-target-arm_r')).toBeVisible();
 
   await page.getByRole('button', { name: 'arm l IK mode' }).click();
   await expect(page.getByRole('button', { name: 'arm l FK mode' })).toBeVisible();
-  await expect(page.getByTitle('IK L Hand')).toHaveCount(0);
-  await expect(page.getByTitle('IK R Hand')).toBeVisible();
+  await expect(page.getByTestId('ik-target-arm_l')).toHaveCount(0);
+  await expect(page.getByTestId('ik-target-arm_r')).toBeVisible();
 
   await page.getByRole('button', { name: 'arm l FK mode' }).click();
-  await expect(page.getByTitle('IK L Hand')).toBeVisible();
+  await expect(page.getByTestId('ik-target-arm_l')).toBeVisible();
 });
