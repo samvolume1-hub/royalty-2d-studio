@@ -666,11 +666,14 @@ export default function App() {
     setSelectedCharacterId(characterId);
     setSelectedBoneKey('torsoRot');
     setSelectedPartId(null);
-    setSelectedTrackId(
-      projectRef.current.tracks.find((track) =>
-        track.characterId ? track.characterId === characterId : characterId === projectRef.current.character.id
-      )?.id ?? null
-    );
+    const belongsToCharacter = (track: AnimationTrack) =>
+      track.characterId ? track.characterId === characterId : characterId === projectRef.current.character.id;
+    const isCharacterTrack = (track: AnimationTrack) =>
+      track.targetType === 'bone' || track.targetType === 'morph' || track.targetType === 'viseme';
+    const firstTrack =
+      projectRef.current.tracks.find((track) => belongsToCharacter(track) && isCharacterTrack(track)) ||
+      projectRef.current.tracks.find(belongsToCharacter);
+    setSelectedTrackId(firstTrack?.id ?? null);
     setSelectedKeyframeId(null);
     setSelectedKeyframes([]);
   }, []);
