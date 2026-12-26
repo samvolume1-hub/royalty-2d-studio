@@ -1,4 +1,5 @@
 import type { AnimationTrack, CharacterSpec, StudioProject } from '../types/studio';
+import { removeCharacterAudioState } from './characterAudio';
 
 export function getSceneCharacterById(project: StudioProject, characterId: string): CharacterSpec | undefined {
   if (project.character.id === characterId) return project.character;
@@ -120,9 +121,10 @@ export function deleteSceneCharacterFromProject(
     return { project, removedTracks: 0, removedKeyframes: 0 };
   }
   const removed = project.tracks.filter((track) => track.characterId === characterId);
+  const projectWithoutAudio = removeCharacterAudioState(project, characterId);
   return {
     project: {
-      ...project,
+      ...projectWithoutAudio,
       scene: {
         ...project.scene,
         extraCharacters: extras.filter((character) => character.id !== characterId),
