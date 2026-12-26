@@ -462,7 +462,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   };
 
   return (
-    <div className="flex h-full w-full flex-col bg-[#282B30] border-l border-[#3E434B] overflow-hidden">
+    <div data-testid="right-inspector" className="flex h-full w-full flex-col bg-[#282B30] border-l border-[#3E434B] overflow-hidden">
       {/* Compact Tab Bar + Reset Active Panel (R) */}
       <div className="flex shrink-0 border-b border-[#3E434B] bg-[#24272C] items-center">
         {TABS.map((t) => (
