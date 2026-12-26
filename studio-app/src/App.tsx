@@ -222,25 +222,38 @@ export default function App() {
       projectRef.current.id === projectToSave.id && projectRef.current.updatedAt === startingUpdatedAt;
     const result = await saveProjectToDb(projectToSave);
     if (!isStillCurrent()) return result;
-    if (!result.ok || result.warning) {
-      setSaveStatus(!result.ok ? 'dirty' : 'local');
+    if (!result.ok) {
+      setSaveStatus('dirty');
+      return result;
+    }
+
+    if (result.warning) {
+      const localCopy = await loadProjectFromDb(projectToSave.id);
+      if (isStillCurrent() && localCopy) {
+        projectRef.current = localCopy;
+        setProject(localCopy);
+      }
+      setSaveStatus('local');
       return result;
     }
 
     // Undo can restore a media item whose upload was paused by a deletion tombstone.
     // Once its project reference is safely saved, retry pending local media uploads.
+    let syncPending = 0;
+    let syncFailed = 0;
     if ((projectToSave.mediaItems || []).some((media) => !media.cloudAssetId)) {
       const sync = await syncPendingProjects();
-      const refreshed = await loadProjectFromDb(projectToSave.id);
-      if (!isStillCurrent()) return result;
-      if (refreshed) {
-        projectRef.current = refreshed;
-        setProject(refreshed);
-      }
-      setSaveStatus(sync.pending > 0 || sync.failed > 0 ? 'local' : 'saved');
-    } else {
-      setSaveStatus('saved');
+      syncPending = sync.pending;
+      syncFailed = sync.failed;
     }
+
+    const refreshed = await loadProjectFromDb(projectToSave.id);
+    if (!isStillCurrent()) return result;
+    if (refreshed) {
+      projectRef.current = refreshed;
+      setProject(refreshed);
+    }
+    setSaveStatus(syncPending > 0 || syncFailed > 0 ? 'local' : 'saved');
     return result;
   }, []);
 
@@ -360,11 +373,7 @@ export default function App() {
       const saved = await persistProject(nextProject);
       if (!saved.ok) {
         notify('Media files were cleaned, but the project cleanup record could not be saved yet.', 'warning');
-        return;
       }
-      projectRef.current = nextProject;
-      setProject(nextProject);
-      setSaveStatus(saved.warning ? 'local' : 'saved');
     };
 
     void cleanupDeletedMedia().catch(() => {
