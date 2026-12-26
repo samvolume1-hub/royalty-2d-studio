@@ -2435,7 +2435,11 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
 
                   {/* Active Editable Master Character (with live breathe, auto-blink, and Smart Bone drivers) */}
                   {isCharacterVisible && (
-                    <g transform={`translate(${workspace === 'scene' ? evaluatedCharacter.pose.rootX : -evaluatedCharacter.pose.rootX}, ${charGroundedY + breathY + (workspace === 'scene' ? evaluatedCharacter.pose.rootY : -evaluatedCharacter.pose.rootY)})`}>
+                    <g
+                      data-testid={workspace === 'scene' ? `scene-viewport-character-${evaluatedCharacter.id}` : undefined}
+                      data-character-id={workspace === 'scene' ? evaluatedCharacter.id : undefined}
+                      transform={`translate(${workspace === 'scene' ? evaluatedCharacter.pose.rootX : -evaluatedCharacter.pose.rootX}, ${charGroundedY + breathY + (workspace === 'scene' ? evaluatedCharacter.pose.rootY : -evaluatedCharacter.pose.rootY)})`}
+                    >
                       <CharacterSvg
                         character={liveCharacter}
                         view={activeView}
