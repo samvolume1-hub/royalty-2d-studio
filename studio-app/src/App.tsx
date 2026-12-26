@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createCloudProjectVersion, deleteCloudProjectAsset, uploadCloudFile } from './services/cloud';
 import { deleteLocalMediaBlob, markLocalMediaUploaded, saveLocalMediaBlob } from './services/offlineMedia';
 import { collectRetainedMediaReferences, deleteObjectsAndAnimationsFromProject } from './services/projectMutations';
+import { cloneSceneCharacter, deleteSceneCharacterFromProject, getSceneCharacterById, updateSceneCharacterById } from './services/sceneCharacters';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   AccessoryId,
@@ -176,6 +177,7 @@ export default function App() {
   const [currentFrame, setCurrentFrame] = useState(1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [loopPlayback, setLoopPlayback] = useState(true);
+  const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
   const [selectedBoneKey, setSelectedBoneKey] = useState<string | null>('torsoRot');
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
   const [selectedShapeId, setSelectedShapeId] = useState<string | null>(null);
@@ -186,6 +188,16 @@ export default function App() {
   const [selectedKeyframeId, setSelectedKeyframeId] = useState<string | null>(null);
   const [selectedKeyframes, setSelectedKeyframes] = useState<Array<{ trackId: string; kfId: string }>>([]);
   const [timelineFocused, setTimelineFocused] = useState(false);
+
+  const activeCharacterId =
+    selectedCharacterId && getSceneCharacterById(project, selectedCharacterId)
+      ? selectedCharacterId
+      : project.character.id;
+  const activeCharacter = getSceneCharacterById(project, activeCharacterId) || project.character;
+
+  useEffect(() => {
+    setSelectedCharacterId(project.character.id);
+  }, [project.id, project.character.id]);
 
   // Asset Library State
   const [customAssets, setCustomAssets] = useState<AssetRecord[]>([]);
@@ -647,6 +659,49 @@ export default function App() {
     },
     [mutateProject]
   );
+
+  const handleSelectSceneCharacter = useCallback((characterId: string) => {
+    const character = getSceneCharacterById(projectRef.current, characterId);
+    if (!character) return;
+    setSelectedCharacterId(characterId);
+    setSelectedBoneKey('torsoRot');
+    setSelectedPartId(null);
+    setSelectedTrackId(
+      projectRef.current.tracks.find((track) =>
+        track.characterId ? track.characterId === characterId : characterId === projectRef.current.character.id
+      )?.id ?? null
+    );
+    setSelectedKeyframeId(null);
+    setSelectedKeyframes([]);
+  }, []);
+
+  const handleAddSceneCharacter = useCallback(() => {
+    const source = getSceneCharacterById(projectRef.current, activeCharacterId);
+    if (!source) return;
+    const newId = `scene_char_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+    const nextNumber = (projectRef.current.scene.extraCharacters || []).length + 2;
+    mutateProject((prev) => cloneSceneCharacter(prev, activeCharacterId, newId, `${source.name} ${nextNumber}`));
+    setSelectedCharacterId(newId);
+    setSelectedTrackId(null);
+    setSelectedKeyframeId(null);
+    setSelectedKeyframes([]);
+    setSelectedBoneKey('torsoRot');
+    notify(`Added independent character: ${source.name} ${nextNumber}.`, 'info');
+  }, [activeCharacterId, mutateProject, notify]);
+
+  const handleDeleteSceneCharacter = useCallback((characterId: string) => {
+    const character = getSceneCharacterById(projectRef.current, characterId);
+    if (!character || characterId === projectRef.current.character.id) return;
+    mutateProject((prev) => deleteSceneCharacterFromProject(prev, characterId).project);
+    if (selectedCharacterId === characterId) {
+      setSelectedCharacterId(projectRef.current.character.id);
+      setSelectedBoneKey('torsoRot');
+    }
+    setSelectedTrackId(null);
+    setSelectedKeyframeId(null);
+    setSelectedKeyframes([]);
+    notify(`Deleted ${character.name} and its independent animation tracks.`, 'info');
+  }, [selectedCharacterId, mutateProject, notify]);
 
   const handleDeleteProp = useCallback(
     (id: string) => {
@@ -1145,15 +1200,25 @@ export default function App() {
   }, [resizing]);
 
   const evaluatedCharacter = useMemo(
-    () => evaluateCharacterAtFrame(project, currentFrame),
-    [project, currentFrame]
+    () => evaluateCharacterAtFrame(project, currentFrame, activeCharacterId),
+    [project, currentFrame, activeCharacterId]
   );
 
   const evaluatedExtraCharacters = useMemo(
-    () => (project.scene.extraCharacters || []).map((character) =>
-      evaluateCharacterAtFrame(project, currentFrame, character.id)
-    ),
-    [project, currentFrame]
+    () => [project.character, ...(project.scene.extraCharacters || [])]
+      .filter((character) => character.id !== activeCharacterId)
+      .map((character) => evaluateCharacterAtFrame(project, currentFrame, character.id)),
+    [project, currentFrame, activeCharacterId]
+  );
+
+  const timelineProject = useMemo(
+    () => ({
+      ...project,
+      tracks: project.tracks.filter((track) =>
+        track.characterId ? track.characterId === activeCharacterId : activeCharacterId === project.character.id
+      ),
+    }),
+    [project, activeCharacterId]
   );
 
   const prevGhostCharacter = useMemo(
@@ -2027,7 +2092,7 @@ export default function App() {
           >
             <div className="h-full w-full" onMouseDown={() => setTimelineFocused(true)}>
             <BottomTimeline
-              project={project}
+              project={timelineProject}
               activeTool={activeTool}
               onSelectTool={setActiveTool}
               currentFrame={currentFrame}
@@ -2153,30 +2218,37 @@ export default function App() {
           >
             <RightInspector
               project={project}
+              activeCharacter={activeCharacter}
+              selectedCharacterId={activeCharacterId}
+              onSelectSceneCharacter={handleSelectSceneCharacter}
+              onAddSceneCharacter={handleAddSceneCharacter}
+              onDeleteSceneCharacter={handleDeleteSceneCharacter}
               workspace={workspace}
               selectedBoneKey={selectedBoneKey}
               selectedShapeId={selectedShapeId}
               selectedPropId={selectedPropId}
               onSelectBone={setSelectedBoneKey}
               onSelectProp={handleSelectProp}
-              onUpdateCharacter={(patch) => mutateProject((p) => ({ ...p, character: { ...p.character, ...patch } }))}
+              onUpdateCharacter={(patch) =>
+                mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({ ...character, ...patch })))
+              }
               onUpdateProportions={(patch) =>
-                mutateProject((p) => ({
-                  ...p,
-                  character: { ...p.character, proportions: { ...p.character.proportions, ...patch } },
-                }))
+                mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                  ...character,
+                  proportions: { ...character.proportions, ...patch },
+                })))
               }
               onUpdatePose={(patch) =>
-                mutateProject((p) => ({
-                  ...p,
-                  character: { ...p.character, pose: { ...p.character.pose, ...patch } },
-                }))
+                mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                  ...character,
+                  pose: { ...character.pose, ...patch },
+                })))
               }
               onUpdateMorphs={(patch) =>
-                mutateProject((p) => ({
-                  ...p,
-                  character: { ...p.character, morphs: { ...p.character.morphs, ...patch } },
-                }))
+                mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                  ...character,
+                  morphs: { ...character.morphs, ...patch },
+                })))
               }
               onUpdateScene={(patch) => mutateProject((p) => ({ ...p, scene: { ...p.scene, ...patch } }))}
               onUpdateSettings={(patch) => mutateProject((p) => ({ ...p, settings: { ...p.settings, ...patch } }))}
@@ -2222,22 +2294,22 @@ export default function App() {
               }}
               onAddAttachment={handleAddAttachment}
               onUpdateAttachment={(id, patch) =>
-                mutateProject((p) => ({
-                  ...p,
-                  character: {
-                    ...p.character,
-                    attachments: p.character.attachments.map((a) => (a.id === id ? { ...a, ...patch } : a)),
-                  },
-                }))
+                mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                  ...character,
+                  attachments: character.attachments.map((attachment) => (attachment.id === id ? { ...attachment, ...patch } : attachment)),
+                })))
               }
               onDeleteAttachment={(id) =>
-                mutateProject((p) => ({
-                  ...p,
-                  character: { ...p.character, attachments: p.character.attachments.filter((a) => a.id !== id) },
-                }))
+                mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                  ...character,
+                  attachments: character.attachments.filter((attachment) => attachment.id !== id),
+                })))
               }
               onLoadCharacterPreset={(preset) => {
-                mutateProject((p) => ({ ...p, character: JSON.parse(JSON.stringify(preset)) }));
+                mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                  ...JSON.parse(JSON.stringify(preset)),
+                  id: character.id,
+                })));
                 notify(`Loaded editable rig: ${preset.name}.`, 'info');
               }}
               onToggleSetting={(key) =>
@@ -2296,6 +2368,7 @@ export default function App() {
                     project={project}
                     evaluatedCharacter={evaluatedCharacter}
                     evaluatedExtraCharacters={evaluatedExtraCharacters}
+                    onSelectSceneCharacter={handleSelectSceneCharacter}
                     prevGhostCharacter={prevGhostCharacter}
                     nextGhostCharacter={nextGhostCharacter}
                     workspace={workspace}
