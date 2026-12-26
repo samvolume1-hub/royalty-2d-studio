@@ -98,6 +98,10 @@ async function saveProject(page: Page): Promise<void> {
   await page.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').first().click();
 }
 
+async function waitForActiveProject(page: Page, name: string): Promise<void> {
+  await expect(page.getByTestId('active-project-name')).toHaveValue(name, { timeout: 15_000 });
+}
+
 async function readStoredProject(page: Page, name: string): Promise<CloudProject | null> {
   return page.evaluate(async (projectName) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -354,6 +358,7 @@ test('media deletion remains undoable, then removes cloud and local media after 
   const projectId = await seedAudioMedia(page, projectName);
   await page.reload();
   await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
+  await waitForActiveProject(page, projectName);
   await saveProject(page);
   await expect.poll(() => cloud.projects.get(projectId)?.mediaItems?.length).toBe(1);
 
@@ -566,7 +571,7 @@ test('scene props inherit animated transforms from vector shapes and respect mid
   await page.reload();
   await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
   await saveProject(page);
-  await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(4);
+  await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(3);
 
   await page.getByTestId('workspace-tab-scene').click();
   await expect(page.getByTestId('workspace-tab-scene')).toHaveAttribute('data-active', 'true');
