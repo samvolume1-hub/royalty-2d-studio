@@ -121,7 +121,7 @@ const VIEW_TABS: Array<{ id: TurnaroundView; label: string }> = [
   { id: 'top', label: 'Top' },
 ];
 
-const DRAW_TOOLS = new Set<ToolId>(['select', 'pencil', 'brush', 'pen', 'select_points', 'line', 'rect', 'ellipse', 'polygon']);
+const DRAW_TOOLS = new Set<ToolId>(['select', 'pencil', 'brush', 'pen', 'select_points', 'line', 'rect', 'ellipse', 'polygon', 'fill']);
 
 interface NodeDragState {
   shapeId: string;
@@ -1211,12 +1211,13 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
       opacity: s.opacity,
       transform: behTransform,
       style: behEval?.filterCss ? { filter: behEval.filterCss } : undefined,
+      pointerEvents: activeTool === 'fill' ? 'all' : undefined,
       className:
         activeTool === 'select' || activeTool === 'move'
           ? 'cursor-move'
           : activeTool === 'select_points'
           ? 'cursor-pointer'
-          : activeTool === 'eraser'
+          : activeTool === 'eraser' || activeTool === 'fill'
           ? 'cursor-crosshair'
           : '',
       onContextMenu: (e: React.MouseEvent) => {
@@ -1238,6 +1239,18 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
         if (activeTool === 'eraser') {
           e.stopPropagation();
           onDeleteShape(s.id);
+          return;
+        }
+        if (activeTool === 'fill') {
+          e.stopPropagation();
+          if (s.type !== 'text' && !ensureShapePoints(s).closed) {
+            onNotify?.('Fill applies to closed vector shapes. Close this path first.', 'warning');
+            return;
+          }
+          if (s.fill !== activeColor) {
+            onUpdateShape(s.id, { fill: activeColor }, true);
+            onNotify?.('Vector shape filled.', 'info');
+          }
           return;
         }
         if (activeTool === 'select_points') {

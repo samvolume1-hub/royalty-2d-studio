@@ -65,7 +65,7 @@ test('editable vector nodes survive point editing, local save/reload, and JSON e
     });
     db.close();
     const project = projects.find((item) => item.name === name);
-    const points = project?.shapes?.[0]?.points || [];
+    const points = project?.shapes?.find((shape) => shape.points?.length === 5)?.points || [];
     return {
       pointCount: points.length,
       hasEditableHandles: points.some((point) => point.cx1 !== undefined && point.cy1 !== undefined
@@ -84,8 +84,9 @@ test('editable vector nodes survive point editing, local save/reload, and JSON e
   const exported = JSON.parse(await readFile(path!, 'utf8')) as {
     shapes?: Array<{ points?: Array<{ cx1?: number; cy1?: number; cx2?: number; cy2?: number }> }>;
   };
-  expect(exported.shapes?.[0]?.points).toHaveLength(5);
-  expect(exported.shapes?.[0]?.points?.some((point) => point.cx1 !== undefined && point.cy1 !== undefined
+  const exportedVector = exported.shapes?.find((shape) => shape.points?.length === 5);
+  expect(exportedVector?.points).toHaveLength(5);
+  expect(exportedVector?.points?.some((point) => point.cx1 !== undefined && point.cy1 !== undefined
     && point.cx2 !== undefined && point.cy2 !== undefined)).toBe(true);
 });
 
@@ -230,4 +231,57 @@ test('SVG import preserves the original asset when a transform cannot preserve s
     ));
   });
   expect(retained).toBe(true);
+});
+
+
+test('Fill tool changes a closed vector shape fill without altering its geometry', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTitle('Vector Rectangle').click();
+  const stage = page.locator('.checker-bg svg').first();
+  const bounds = await stage.boundingBox();
+  expect(bounds).not.toBeNull();
+  const x = bounds!.x + Math.min(150, bounds!.width * 0.28);
+  const y = bounds!.y + Math.min(130, bounds!.height * 0.28);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 100, y + 75, { steps: 5 });
+  await page.mouse.up();
+
+  const shape = stage.locator('path').last();
+  await expect(shape).toHaveAttribute('fill', '#D6B64C');
+  const beforePath = await shape.getAttribute('d');
+
+  await page.locator('input[title="Active Draw Color"]').evaluate((element) => {
+    const input = element as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setter?.call(input, '#2A7FFF');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.keyboard.press('g');
+  await shape.click({ position: { x: 30, y: 25 } });
+
+  await expect(shape).toHaveAttribute('fill', '#2a7fff');
+  expect(await shape.getAttribute('d')).toBe(beforePath);
+});
+
+
+test('Fill tool can target the interior of a closed path whose current fill is none', async ({ page }) => {
+  await page.goto('/');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <rect x="10" y="10" width="80" height="80" fill="none" stroke="#181A1D" stroke-width="2" />
+  </svg>`;
+  await page.locator('input[type="file"][accept*=".svg"]').setInputFiles({
+    name: 'T5-unfilled-rectangle.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(svg),
+  });
+
+  await expect(page.getByText(/Imported 1 editable vector shape\(s\)/)).toBeVisible();
+  const stage = page.locator('.checker-bg svg').first();
+  const shape = stage.locator('path').last();
+  await expect(shape).toHaveAttribute('fill', 'none');
+  await page.keyboard.press('g');
+  await shape.click({ position: { x: 35, y: 35 } });
+  await expect(shape).toHaveAttribute('fill', '#D6B64C');
 });

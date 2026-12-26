@@ -86,6 +86,7 @@ import {
   Square,
   Circle,
   Hexagon,
+  PaintBucket,
   Type,
   Bone,
   Hand,
@@ -133,6 +134,7 @@ const TOOLS: Array<{ id: ToolId; label: string; icon: React.ComponentType<{ clas
   { id: 'rect', label: 'Vector Rectangle', icon: Square },
   { id: 'ellipse', label: 'Vector Ellipse', icon: Circle },
   { id: 'polygon', label: 'Vector Polygon', icon: Hexagon },
+  { id: 'fill', label: 'Fill Tool (G)', icon: PaintBucket },
   { id: 'text', label: 'Vector Text', icon: Type },
   { id: 'test_rig', label: 'Test Rig (2-Bone IK)', icon: Crosshair },
   { id: 'bone', label: 'Show Skeleton Bones', icon: Bone },
@@ -991,6 +993,7 @@ export default function App() {
         else if (k === 'n') setActiveTool('pencil');
         else if (k === 'b') setActiveTool('brush');
         else if (k === 'e') setActiveTool('eraser');
+        else if (k === 'g') setActiveTool('fill');
         else if (k === 'r') {
           if (selectedShapeIds.length > 0 || selectedShapeId) {
             handleResetSelectedTransform();
