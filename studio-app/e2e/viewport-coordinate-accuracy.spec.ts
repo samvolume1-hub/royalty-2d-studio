@@ -51,14 +51,15 @@ async function drawRectAtRatios(
   endXRatio: number,
   endYRatio: number
 ): Promise<void> {
+  // Selecting a drawing tool opens its contextual strip and can resize/reposition the stage.
+  // Measure only after that layout change so pointer ratios use the live SVG bounds.
+  await page.getByTitle('Vector Rectangle').click();
   const bounds = await stage.boundingBox();
   expect(bounds).not.toBeNull();
   const startX = bounds!.x + bounds!.width * startXRatio;
   const startY = bounds!.y + bounds!.height * startYRatio;
   const endX = bounds!.x + bounds!.width * endXRatio;
   const endY = bounds!.y + bounds!.height * endYRatio;
-
-  await page.getByTitle('Vector Rectangle').click();
   await page.mouse.move(startX, startY);
   await page.mouse.down();
   await page.mouse.move(endX, endY, { steps: 5 });
