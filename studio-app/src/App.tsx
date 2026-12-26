@@ -1238,15 +1238,15 @@ export default function App() {
       project.settings.showOnionSkin && currentFrame > project.settings.startFrame
         ? evaluateCharacterAtFrame(project, Math.max(project.settings.startFrame, currentFrame - project.settings.onionBefore), activeCharacterId)
         : null,
-    [project, currentFrame]
+    [project, currentFrame, activeCharacterId]
   );
 
   const nextGhostCharacter = useMemo(
     () =>
       project.settings.showOnionSkin && currentFrame < project.settings.endFrame
-        ? evaluateCharacterAtFrame(project, Math.min(project.settings.endFrame, currentFrame + project.settings.onionAfter))
+        ? evaluateCharacterAtFrame(project, Math.min(project.settings.endFrame, currentFrame + project.settings.onionAfter), activeCharacterId)
         : null,
-    [project, currentFrame]
+    [project, currentFrame, activeCharacterId]
   );
 
   const allAssets = useMemo(() => {
@@ -1644,7 +1644,7 @@ export default function App() {
         </svg>
       );
     },
-    [project, currentFrame]
+    [project, currentFrame, activeCharacterId]
   );
 
   const handleSyncAudioMarkers = () => {
