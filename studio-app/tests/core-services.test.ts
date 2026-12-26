@@ -9,6 +9,8 @@ import {
   togglePointSmooth,
 } from '../src/services/vectorNodes';
 import { applyEasing, normalizeSkinWeights, solveTwoBoneIK } from '../src/services/rigMath';
+import { createDefaultProject } from '../src/data/presets';
+import { evaluateCharacterAtFrame } from '../src/services/exporter';
 import { evaluateBehaviorTransform, inferBehaviorForAsset } from '../src/services/libraryBehaviors';
 import { detectAssetCategory, convertAssetToSmartComponent } from '../src/services/smartComponent';
 import { deleteObjectsAndAnimationsFromProject } from '../src/services/projectMutations';
@@ -85,6 +87,39 @@ test('rig math solves reachable two-bone targets and clamps easing deterministic
   assert.equal(applyEasing(0.5, 'easeIn'), 0.125);
   assert.equal(applyEasing(2, 'linear'), 1);
   assert.deepEqual(normalizeSkinWeights({ root: 2, arm: -1, forearm: 0.4 }), { root: 1, arm: 0, forearm: 0.4 });
+});
+
+test('baked character frame evaluation applies enabled Smart Bone drivers', () => {
+  const project = createDefaultProject();
+  project.tracks = [];
+  project.audio.markers = [];
+  project.character.pose.headRot = 22.5;
+  project.character.smartBoneDrivers = [
+    {
+      id: 'driver-enabled',
+      name: 'Head turn to smile',
+      sourceBoneKey: 'headRot',
+      triggerMinDeg: 0,
+      triggerMaxDeg: 45,
+      targetMorphKey: 'smile',
+      targetValue: 0.8,
+      enabled: true,
+    },
+    {
+      id: 'driver-disabled',
+      name: 'Head turn to brow',
+      sourceBoneKey: 'headRot',
+      triggerMinDeg: 0,
+      triggerMaxDeg: 45,
+      targetMorphKey: 'browRaise',
+      targetValue: 0.9,
+      enabled: false,
+    },
+  ];
+
+  const frame = evaluateCharacterAtFrame(project, 1);
+  assert.equal(frame.morphs.smile, 0.4);
+  assert.equal(frame.morphs.browRaise, project.character.morphs.browRaise);
 });
 
 test('library behavior inference and evaluation are deterministic', () => {
