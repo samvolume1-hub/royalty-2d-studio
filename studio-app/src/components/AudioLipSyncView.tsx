@@ -130,6 +130,7 @@ export const AudioLipSyncView: React.FC<AudioLipSyncViewProps> = ({
         audioUrl,
         cloudAssetId: undefined,
         mediaItemId: undefined,
+        muted: false,
       });
       onNotify(`Decoded "${file.name}" (${decoded.duration.toFixed(1)}s).`, 'info');
     } catch {
