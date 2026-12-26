@@ -75,7 +75,6 @@ interface ViewportCanvasProps {
   activeTool: ToolId;
   onChangeTool?: (tool: ToolId) => void;
   activeColor: string;
-  onChangeActiveColor: (color: string) => void;
   activeStrokeWidth: number;
   lazyDraw: LazyDrawSettings;
   onUpdateLazyDraw: (patch: Partial<LazyDrawSettings>) => void;
@@ -159,7 +158,6 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
   activeTool,
   onChangeTool,
   activeColor,
-  onChangeActiveColor,
   activeStrokeWidth,
   lazyDraw,
   onUpdateLazyDraw,
