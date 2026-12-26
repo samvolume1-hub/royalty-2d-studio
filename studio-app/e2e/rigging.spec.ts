@@ -4,6 +4,8 @@ test('IK/FK mode switches enable and disable the matching live IK target', async
   await page.goto('/');
   const workspaceRig = page.getByRole('button', { name: 'Rig', exact: true }).first();
   await workspaceRig.click();
+  await page.getByRole('button', { name: 'Layers', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Show Character Rig' }).click();
   const inspectorRig = page.getByRole('button', { name: 'Rig', exact: true }).last();
   await inspectorRig.click();
 
