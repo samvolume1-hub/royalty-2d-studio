@@ -8,11 +8,11 @@ import {
   parsePathDataToPoints,
   togglePointSmooth,
 } from '../src/services/vectorNodes';
-import { applyEasing, applySkinWeightToRotation, computeCustomBoneSegments, normalizeSkinWeights, smoothSkinWeights, solveTwoBoneIK } from '../src/services/rigMath';
+import { applyEasing, applySkinWeightToRotation, computeCustomBoneSegments, normalizeSkinWeights, resolveParentFollowOffset, smoothSkinWeights, solveTwoBoneIK, type TransformableRef } from '../src/services/rigMath';
 import { createDefaultProject } from '../src/data/presets';
 import { evaluateCharacterAtFrame } from '../src/services/exporter';
 import { evaluateBehaviorTransform, inferBehaviorForAsset } from '../src/services/libraryBehaviors';
-import { detectAssetCategory, convertAssetToSmartComponent } from '../src/services/smartComponent';
+import { buildGroundedSceneProp, detectAssetCategory, convertAssetToSmartComponent } from '../src/services/smartComponent';
 import { collectRetainedMediaReferences, deleteObjectsAndAnimationsFromProject } from '../src/services/projectMutations';
 import { getProjectSyncDecision, serializeProjectForStorage, validateProjectImport, withProjectCloudSaveLock, preserveCloudMediaReferences } from '../src/services/storage';
 
@@ -221,6 +221,93 @@ test('library behavior inference and evaluation are deterministic', () => {
   const second = evaluateBehaviorTransform(behavior, 1.25, 15, 3);
   assert.deepEqual(first, second);
   assert.notEqual(first.dRot, 0);
+});
+
+test('parented props inherit translation and rotate their local offset around the parent', () => {
+  const refs = new Map<string, TransformableRef>([
+    ['parent', { id: 'parent', baseX: 10, baseY: 20, baseRot: 0 }],
+    ['child', { id: 'child', baseX: 20, baseY: 20, baseRot: 0, parentId: 'parent' }],
+  ]);
+  const animated = (id: string, targetKey: string, ownerId: string, value: number) => ({
+    ...track(id, targetKey, ownerId, 'prop'),
+    keyframes: [
+      { id: `${id}-0`, frame: 0, easing: 'linear' as const, value: 0 },
+      { id: `${id}-10`, frame: 10, easing: 'linear' as const, value },
+    ],
+  });
+  const result = resolveParentFollowOffset('child', refs, [
+    animated('parent-x', 'parent:x', 'parent', 30),
+    animated('parent-rotation', 'parent:rotation', 'parent', 90),
+  ], 10);
+  assert.ok(Math.abs(result.dx - 10) < 0.0001);
+  assert.ok(Math.abs(result.dy - 10) < 0.0001);
+  assert.equal(result.dRot, 90);
+});
+
+test('follow goals apply target movement deltas proportionally without snapping to its absolute position', () => {
+  const refs = new Map<string, TransformableRef>([
+    ['follower', { id: 'follower', baseX: 100, baseY: 50, baseRot: 0, followGoalId: 'goal', followStrength: 0.5 }],
+    ['goal', { id: 'goal', baseX: 20, baseY: 30, baseRot: 0 }],
+  ]);
+  const animated = (id: string, targetKey: string, value: number) => ({
+    ...track(id, targetKey, 'goal', 'prop'),
+    keyframes: [
+      { id: `${id}-0`, frame: 0, easing: 'linear' as const, value: targetKey.endsWith(':rotation') ? 0 : Number(targetKey.endsWith(':x') ? 20 : 30) },
+      { id: `${id}-10`, frame: 10, easing: 'linear' as const, value },
+    ],
+  });
+  const result = resolveParentFollowOffset('follower', refs, [
+    animated('goal-x', 'goal:x', 40),
+    animated('goal-y', 'goal:y', 50),
+    animated('goal-rotation', 'goal:rotation', 90),
+  ], 10);
+  assert.equal(result.dx, 10);
+  assert.equal(result.dy, 10);
+  assert.equal(result.dRot, 45);
+});
+
+test('parent/follow cycles terminate safely without non-finite offsets', () => {
+  const refs = new Map<string, TransformableRef>([
+    ['a', { id: 'a', baseX: 0, baseY: 0, baseRot: 0, parentId: 'b', followGoalId: 'b' }],
+    ['b', { id: 'b', baseX: 10, baseY: 5, baseRot: 0, parentId: 'a', followGoalId: 'a' }],
+  ]);
+  const result = resolveParentFollowOffset('a', refs, [], 10);
+  assert.ok(Number.isFinite(result.dx));
+  assert.ok(Number.isFinite(result.dy));
+  assert.ok(Number.isFinite(result.dRot));
+});
+
+test('smart component placement grounds the full prop height and preserves explicit unglue state', () => {
+  const oak = asset({
+    name: 'Oak tree',
+    category: 'environments',
+    dimensions: { width: 100, height: 200 },
+    behavior: inferBehaviorForAsset({ name: 'Oak tree', category: 'environments', subcategory: 'nature', tags: ['tree'], vfxType: undefined }),
+  });
+  const grounded = buildGroundedSceneProp(oak, 400, true);
+  const unglued = buildGroundedSceneProp(oak, 400, false);
+  const halfHeight = Math.round((oak.dimensions.height * (oak.behavior?.autoScale || 1)) / 2);
+  assert.equal(grounded.y + halfHeight, 400);
+  assert.equal(grounded.grounded, true);
+  assert.equal(grounded.unglued, false);
+  assert.equal(unglued.y + halfHeight, 400);
+  assert.equal(unglued.grounded, false);
+  assert.equal(unglued.unglued, true);
+
+  const cloudBehavior = inferBehaviorForAsset({ name: 'Cloud', category: 'environments', subcategory: 'sky', tags: ['cloud'], vfxType: undefined });
+  const cloud = buildGroundedSceneProp(asset({ name: 'Cloud', category: 'environments', dimensions: { width: 100, height: 100 }, behavior: cloudBehavior }), 400, true);
+  assert.equal(cloud.y, -160);
+  assert.equal(cloud.grounded, false);
+  assert.equal(cloud.unglued, true);
+});
+
+test('library VFX assets infer active particle behaviors', () => {
+  const fire = inferBehaviorForAsset({ name: 'Campfire', category: 'vfx', subcategory: 'fire', tags: ['flame'], vfxType: 'fire' });
+  const explosion = inferBehaviorForAsset({ name: 'Explosion burst', category: 'vfx', subcategory: 'explosion', tags: ['blast'], vfxType: 'explosion' });
+  assert.equal(fire.type, 'fire_fx');
+  assert.equal(fire.enabled, true);
+  assert.equal(explosion.type, 'explosion_fx');
+  assert.equal(explosion.enabled, true);
 });
 
 test('smart component conversion classifies assets and retains conversion metadata', () => {
