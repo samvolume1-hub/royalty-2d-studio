@@ -939,6 +939,29 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               </button>
             </div>
 
+            <div className="border border-[#3E434B] bg-[#22252A] p-2 space-y-1.5">
+              <div className="text-[10.5px] font-semibold text-[#B8BDC4]">Skin Weight Influence</div>
+              {(['torso', 'head', 'arm_l', 'arm_r', 'leg_l', 'leg_r'] as const).map((key) => (
+                <label key={key} className="grid grid-cols-[48px_1fr_32px] items-center gap-1.5 text-[10px]">
+                  <span className="text-[#B8BDC4]">{key.replace('_', ' ').toUpperCase()}</span>
+                  <input
+                    type="range"
+                    aria-label={`Skin weight ${key}`}
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={char.boneWeights[key] ?? DEFAULT_WEIGHTS[key]}
+                    disabled={key === 'head' && char.protectFace}
+                    onChange={(e) => onUpdateCharacter({
+                      boneWeights: normalizeSkinWeights({ ...char.boneWeights, [key]: Number(e.target.value) }),
+                    })}
+                  />
+                  <span className="font-mono text-right tabular-nums">{(char.boneWeights[key] ?? DEFAULT_WEIGHTS[key]).toFixed(2)}</span>
+                </label>
+              ))}
+              {char.protectFace && <p className="text-[9px] text-[#7DC3E8]">Face protection is active: head weighting is locked and facial features retain full head-bone influence.</p>}
+            </div>
+
             {/* Selected Bone Inspector */}
             <div className="border border-[#3E434B] bg-[#22252A] p-2 space-y-2">
               <div className="flex items-center justify-between text-[11px]">
@@ -989,7 +1012,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-[10.5px] font-semibold text-[#B8BDC4]">Facial Morph Targets</span>
                 <label className="flex items-center gap-1 text-[10px] text-[#9AA2AE]">
-                  <input type="checkbox" checked={char.protectFace} onChange={(e) => onUpdateCharacter({ protectFace: e.target.checked })} />
+                  <input type="checkbox" aria-label="Protect Face" checked={char.protectFace} onChange={(e) => onUpdateCharacter({ protectFace: e.target.checked })} />
                   Protect Face
                 </label>
               </div>
