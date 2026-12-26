@@ -69,6 +69,7 @@ interface ViewportCanvasProps {
   project: StudioProject;
   evaluatedCharacter: CharacterSpec;
   evaluatedExtraCharacters?: CharacterSpec[];
+  onSelectSceneCharacter?: (id: string) => void;
   prevGhostCharacter?: CharacterSpec | null;
   nextGhostCharacter?: CharacterSpec | null;
   workspace: WorkspaceMode;
@@ -179,6 +180,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
   project,
   evaluatedCharacter,
   evaluatedExtraCharacters,
+  onSelectSceneCharacter,
   prevGhostCharacter,
   nextGhostCharacter,
   workspace,
@@ -2419,7 +2421,14 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                   {/* Extra Scene Characters */}
                   {workspace === 'scene' &&
                     (evaluatedExtraCharacters ?? project.scene.extraCharacters ?? []).map((ec, i) => (
-                      <g key={ec.id} transform={`translate(${(i % 2 === 0 ? -190 : 190) * (Math.floor(i / 2) + 1)}, 48)`}>
+                      <g
+                        key={ec.id}
+                        data-testid={`scene-viewport-character-${ec.id}`}
+                        data-character-id={ec.id}
+                        onClick={() => onSelectSceneCharacter?.(ec.id)}
+                        style={{ cursor: onSelectSceneCharacter ? 'pointer' : 'default' }}
+                        transform={`translate(${(i % 2 === 0 ? -190 : 190) * (Math.floor(i / 2) + 1)}, 48)`}
+                      >
                         <CharacterSvg character={ec} view={activeView} />
                       </g>
                     ))}
