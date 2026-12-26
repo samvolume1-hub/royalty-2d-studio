@@ -16,7 +16,8 @@
     "test:e2e": "playwright test",
     "test:e2e:cloud": "playwright test --config=playwright.cloud.config.ts",
     "test:e2e:cloud:project": "playwright test --config=playwright.cloud.config.ts e2e-cloud/cloud-project-lifecycle.spec.ts",
-    "test:e2e:cloud:assets": "playwright test --config=playwright.cloud.config.ts e2e-cloud/cloud-asset-lifecycle.spec.ts"
+    "test:e2e:cloud:assets": "playwright test --config=playwright.cloud.config.ts e2e-cloud/cloud-asset-lifecycle.spec.ts",
+    "test:e2e:cloud:rigging": "playwright test --config=playwright.cloud.config.ts e2e-cloud/rigging-production.spec.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
