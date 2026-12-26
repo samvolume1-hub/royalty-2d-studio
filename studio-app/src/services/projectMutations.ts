@@ -1,4 +1,5 @@
 import { AnimationTrack, StudioProject } from '../types/studio';
+import { clearAudioStateForDeletedMedia, isAudioStateLinkedToMedia } from './characterAudio';
 
 export type CascadeDeleteKind = 'shape' | 'prop' | 'layer' | 'media';
 
@@ -53,6 +54,10 @@ export function collectRetainedMediaReferences(projects: StudioProject[], projec
     }
     if (snapshot.audio?.cloudAssetId) cloudAssetIds.add(snapshot.audio.cloudAssetId);
     if (snapshot.audio?.mediaItemId) mediaIds.add(snapshot.audio.mediaItemId);
+    for (const audio of Object.values(snapshot.characterAudio || {})) {
+      if (audio.cloudAssetId) cloudAssetIds.add(audio.cloudAssetId);
+      if (audio.mediaItemId) mediaIds.add(audio.mediaItemId);
+    }
   }
   return { mediaIds, cloudAssetIds };
 }
@@ -129,6 +134,7 @@ export function deleteObjectsAndAnimationsFromProject(
 
   let nextMedia = project.mediaItems;
   let nextAudio = project.audio;
+  let nextCharacterAudio = project.characterAudio || {};
   let nextPendingMediaAssetDeletes = project.pendingMediaAssetDeletes || [];
   if (kind === 'media') {
     const removedMedia = (project.mediaItems || []).filter((media) => idSet.has(media.id));
@@ -139,24 +145,16 @@ export function deleteObjectsAndAnimationsFromProject(
       pendingByMediaId.set(media.id, { mediaId: media.id, cloudAssetId: media.cloudAssetId || previous?.cloudAssetId });
     }
     nextPendingMediaAssetDeletes = [...pendingByMediaId.values()];
-    const removesCurrentAudio = removedMedia.some((media) => {
-      if (media.kind !== 'audio') return false;
-      if (project.audio.mediaItemId) return media.id === project.audio.mediaItemId;
-      if (project.audio.cloudAssetId && media.cloudAssetId) return media.cloudAssetId === project.audio.cloudAssetId;
-      return media.name === project.audio.fileName;
-    });
-    if (removesCurrentAudio) {
-      nextAudio = {
-        ...project.audio,
-        fileName: null,
-        durationSec: 0,
-        samplePeaks: [],
-        markers: [],
-        audioUrl: undefined,
-        cloudAssetId: undefined,
-        mediaItemId: undefined,
-      };
+    if (removedMedia.some((media) => isAudioStateLinkedToMedia(project.audio, media))) {
+      nextAudio = clearAudioStateForDeletedMedia(project.audio);
     }
+    const updatedCharacterAudio: Record<string, typeof project.audio> = { ...nextCharacterAudio };
+    for (const [characterId, audio] of Object.entries(nextCharacterAudio)) {
+      if (removedMedia.some((media) => isAudioStateLinkedToMedia(audio, media))) {
+        updatedCharacterAudio[characterId] = clearAudioStateForDeletedMedia(audio);
+      }
+    }
+    nextCharacterAudio = updatedCharacterAudio;
   }
 
   return {
@@ -167,6 +165,7 @@ export function deleteObjectsAndAnimationsFromProject(
       layers: nextLayers,
       mediaItems: nextMedia,
       audio: nextAudio,
+      characterAudio: nextCharacterAudio,
       pendingMediaAssetDeletes: nextPendingMediaAssetDeletes,
       scene: { ...project.scene, props: cleanedProps },
     },
