@@ -1803,7 +1803,7 @@ export default function App() {
         </div>
 
         {/* Center: Workspace Mode Tabs */}
-        <nav className="flex items-center gap-0.5 overflow-x-auto mx-2">
+        <nav data-testid="workspace-tabs" className="flex items-center gap-0.5 overflow-x-auto mx-2">
           {WORKSPACES.map((ws) => (
             <button
               key={ws.id}
