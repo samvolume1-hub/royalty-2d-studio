@@ -14,6 +14,7 @@ test('baked sprite sheet includes every independently positioned scene character
 
   await page.getByTestId('inspector-tab-layers').click();
   await page.getByRole('button', { name: 'Show Character Rig' }).click();
+  await expect(page.getByRole('button', { name: 'Hide Character Rig' })).toBeVisible();
   await page.getByTestId('workspace-tab-export').click();
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export Sprite Sheet (PNG + JSON)' }).click();
