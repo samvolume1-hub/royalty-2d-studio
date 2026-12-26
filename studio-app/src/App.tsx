@@ -1491,6 +1491,7 @@ export default function App() {
               fileName: file.name,
               durationSec: dur,
               samplePeaks: peaks,
+              markers: [],
               audioUrl,
               cloudAssetId,
               mediaItemId: audioItemId,
