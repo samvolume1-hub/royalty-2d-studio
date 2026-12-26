@@ -8,9 +8,16 @@ async function createProject(page: Page, name: string): Promise<void> {
 }
 
 async function addBoneTrack(page: Page): Promise<void> {
+  // New projects include five preset tracks; add a sixth and rename it so tests target it unambiguously.
   await page.getByRole('button', { name: 'Add bone track' }).click();
-  await expect(page.getByText('Tracks (1)', { exact: true })).toBeVisible();
-  await expect(page.getByText('Head Rotation', { exact: true })).toBeVisible();
+  await expect(page.getByText('Tracks (6)', { exact: true })).toBeVisible();
+  const headRotationRows = page.getByText('Head Rotation', { exact: true });
+  await expect(headRotationRows).toHaveCount(2);
+  await headRotationRows.last().dblclick();
+  const rename = page.getByRole('textbox', { name: 'Rename track Head Rotation' });
+  await rename.fill('T6 Test Track');
+  await rename.press('Enter');
+  await expect(page.getByText('T6 Test Track', { exact: true })).toBeVisible();
 }
 
 async function saveProject(page: Page): Promise<void> {
@@ -83,10 +90,6 @@ test('timeline tracks can be created, renamed, hidden, locked, and deleted', asy
   await createProject(page, 'T6 Track Operations');
   await addBoneTrack(page);
 
-  await page.getByText('Head Rotation', { exact: true }).dblclick();
-  const rename = page.getByRole('textbox', { name: 'Rename track Head Rotation' });
-  await rename.fill('T6 Test Track');
-  await rename.press('Enter');
   await expect(page.getByText('T6 Test Track', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Hide T6 Test Track' }).click();
@@ -101,7 +104,7 @@ test('timeline tracks can be created, renamed, hidden, locked, and deleted', asy
   await expect(page.getByTitle('Insert keyframe at current frame')).toBeEnabled();
 
   await page.getByRole('button', { name: 'Delete T6 Test Track track and keyframes' }).click();
-  await expect(page.getByText('Tracks (0)', { exact: true })).toBeVisible();
+  await expect(page.getByText('Tracks (5)', { exact: true })).toBeVisible();
   await expect(page.getByText('T6 Test Track', { exact: true })).toHaveCount(0);
 });
 
@@ -110,7 +113,7 @@ test('keyframes support add, edit, easing, drag-retime, nudge, duplicate, copy/p
   await addBoneTrack(page);
 
   await page.getByRole('spinbutton', { name: 'Current frame' }).fill('12');
-  await page.getByRole('button', { name: 'Add keyframe to Head Rotation at frame 12' }).click();
+  await page.getByRole('button', { name: 'Add keyframe to T6 Test Track at frame 12' }).click();
   let key = page.locator('button[title^="F12 · Val 0"]');
   await expect(key).toBeVisible();
   await key.click();
@@ -153,9 +156,9 @@ test('cubic Bézier tangent handles are draggable and survive save/reload', asyn
   await addBoneTrack(page);
 
   await page.getByRole('spinbutton', { name: 'Current frame' }).fill('12');
-  await page.getByRole('button', { name: 'Add keyframe to Head Rotation at frame 12' }).click();
+  await page.getByRole('button', { name: 'Add keyframe to T6 Test Track at frame 12' }).click();
   await page.getByRole('spinbutton', { name: 'Current frame' }).fill('24');
-  await page.getByRole('button', { name: 'Add keyframe to Head Rotation at frame 24' }).click();
+  await page.getByRole('button', { name: 'Add keyframe to T6 Test Track at frame 24' }).click();
 
   const key = page.locator('button[title^="F12 · Val 0"]');
   await key.dblclick();
@@ -165,13 +168,13 @@ test('cubic Bézier tangent handles are draggable and survive save/reload', asyn
 
   await expect.poll(async () => {
     const project = await readProject(page, projectName);
-    const track = project?.tracks.find((item) => item.name === 'Head Rotation');
+    const track = project?.tracks.find((item) => item.name === 'T6 Test Track');
     const selected = track?.keyframes.find((item) => item.frame === 12);
     return Boolean(selected?.handleIn && selected?.handleOut && selected.easing === 'bezier');
   }).toBe(true);
 
   const before = await readProject(page, projectName);
-  const beforeKey = before?.tracks.find((item) => item.name === 'Head Rotation')?.keyframes.find((item) => item.frame === 12);
+  const beforeKey = before?.tracks.find((item) => item.name === 'T6 Test Track')?.keyframes.find((item) => item.frame === 12);
   expect(beforeKey?.handleOut).toBeDefined();
 
   const handle = handles.nth(1);
@@ -184,7 +187,7 @@ test('cubic Bézier tangent handles are draggable and survive save/reload', asyn
 
   await expect.poll(async () => {
     const project = await readProject(page, projectName);
-    const selected = project?.tracks.find((item) => item.name === 'Head Rotation')?.keyframes.find((item) => item.frame === 12);
+    const selected = project?.tracks.find((item) => item.name === 'T6 Test Track')?.keyframes.find((item) => item.frame === 12);
     return selected?.handleOut?.dt;
   }).not.toBe(beforeKey?.handleOut?.dt);
 
@@ -193,7 +196,7 @@ test('cubic Bézier tangent handles are draggable and survive save/reload', asyn
   await expect(page.getByRole('textbox', { name: 'Project name' })).toHaveValue(projectName);
 
   const persisted = await readProject(page, projectName);
-  const persistedKey = persisted?.tracks.find((item) => item.name === 'Head Rotation')?.keyframes.find((item) => item.frame === 12);
+  const persistedKey = persisted?.tracks.find((item) => item.name === 'T6 Test Track')?.keyframes.find((item) => item.frame === 12);
   expect(persistedKey?.easing).toBe('bezier');
   expect(persistedKey?.handleIn).toBeDefined();
   expect(persistedKey?.handleOut).toBeDefined();
