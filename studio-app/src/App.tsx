@@ -289,9 +289,9 @@ export default function App() {
         projectRef.current = refreshed;
         setProject(refreshed);
       }
-      if (result.pending === 0 && result.failed === 0 && result.synced > 0) {
+      if (result.pending === 0 && result.failed === 0) {
         setSaveStatus((current) => current === 'dirty' ? current : 'saved');
-        notify('Cloud sync restored. Your local changes are now backed up.', 'info');
+        if (result.synced > 0) notify('Cloud sync restored. Your local changes are now backed up.', 'info');
       } else if (result.pending > 0 || result.failed > 0) {
         setSaveStatus((current) => current === 'dirty' ? current : 'local');
         if (result.conflicts > 0) {
