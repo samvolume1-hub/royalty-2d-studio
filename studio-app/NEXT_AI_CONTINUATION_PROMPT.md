@@ -34,6 +34,9 @@ npm run zip           # Manually refreshes exports/royalty-2d-studio-source.zip
 - Full keyframe editability in `BottomTimeline.tsx` (drag-to-retime, inline Frame/Value/Viseme/Easing inspector bar, Copy/Paste/Duplicate/Nudge, inline track rename, quick-key `+` button, interactive Motion Curve Graph Editor).
 - Runtime evaluation of keyframed `:x`/`:y`/`:rotation` transforms for shapes and scene props (`evaluateObjectTransformAtFrame`) plus cycle-safe `parentId` / `followGoalId` evaluation (`resolveParentFollowOffset`) in both `ViewportCanvas.tsx` and baked frame rendering (`App.tsx`).
 - Full cascade deletion across shapes, props, layers, media items, and custom library assets.
+- T5 drawing/vector acceptance is VERIFIED on `main`: SVG import safety/transforms, Fill/Eyedropper, primitive/freehand/pen tools, editable node operations, Auto-Merge, group/order/duplicate/align, undo/redo, save/reload/JSON export, and viewport accuracy across zoom and screen sizes.
+- Automated verification is established: TypeScript, unit/service regression, real-browser Playwright interactions, live cloud project and asset lifecycle, isolated-preview CAS, and production build gates run in PR CI.
+- Production deployment: https://royalty-2d-studio.onrender.com, live on commit `b0b0046cc26a01588f65fbae66695969277eedff`.
 - Dockable & floating panel persistence in `localStorage` (`storage.ts` preserves all dock edges and float rects across reloads).
 - Library rules & live auto-behaviors (`libraryBehaviors.ts`) including grass waving, water flow, lights ON/OFF/flicker/glow, cars, animals, fire/explosion/rain/wind, cloth sway, 5-view hair adapt, auto eye blink, breathing, and grounded No-Floating rule with Unglue toggle.
 - Smart Component auto-conversion (`smartComponent.ts`) with global and per-asset switches (ON by default).
@@ -42,11 +45,21 @@ npm run zip           # Manually refreshes exports/royalty-2d-studio-source.zip
 - Server-side rate-limited, Zod-validated Gemini endpoints (`/api/ai/parse-character`, `/api/ai/analyze-reference`) with offline local fallbacks.
 
 ## Known Limitations & Recommended Next Roadmap
-1. **Automated test suite**: Add Vitest unit tests (`rigMath.ts`, `vectorNodes.ts`, `libraryBehaviors.ts`, `storage.ts`, cascade deletion) and Playwright end-to-end smoke tests.
-2. **True Bézier tangent handles in Curve Editor**: Upgrade `BottomTimeline.tsx` curve graph dots from easing-preset curves to draggable cubic Bézier tangent handles (`cp1`/`cp2`).
-3. **Native video encoding (MP4 / MOV)**: Add optional server-side `ffmpeg` pipeline or WebCodecs/WASM encoder for true MP4/MOV video exports (currently outputs PNG sequences, sprite sheets, SVGs, and ZIP packages honestly without faking MP4).
-4. **Layered PSD & native rig bridges**: Implement genuine layered PSD writer (preserving named G3 Cartoon Animator / Moho group hierarchies) and validate import inside Moho and Reallusion Cartoon Animator where installed.
-5. **Expanded vector reconstruction**: Enhance `vectorizer.ts` with color-region quantization and Bezier curve fitting so imported raster references convert into multi-layer editable vector components instead of single contour paths.
-6. **Multi-character scene rigs**: Extend `scene.extraCharacters` with full independent timeline tracks, per-character rig selection, and independent IK/lip-sync controls.
+
+The T5 drawing/vector scope is verified. Continue in the exact order of the master checklist, one task at a time:
+
+1. **T6 — Timeline, keyframes, and true Bézier tangents**: Audit track/keyframe workflows, then upgrade the curve editor to draggable cubic Bézier tangent handles (`cp1`/`cp2`). Verify saved/reopened curves and parity between runtime preview and baked frames.
+2. **T7 — Character rigging**: Verify bones, hierarchy, FK/IK, weights, smart bones, turnarounds, and editable rig packages.
+3. **T8 — Scene composition and integrity**: Verify props, parenting/follow links, behaviors, layers, and cascade deletion with no orphaned tracks or references.
+4. **T9 — Multi-character scenes**: Add independent rigs, transforms, timeline tracks, IK, lip-sync, and export participation per character.
+5. **T10 — Audio and lip-sync**: Verify import, waveform, playback, markers, visemes, persistence, and export synchronization.
+6. **T11 — Export audit**: Map every visible export action to a real, inspectable artifact and verify package integrity.
+7. **T12/T13 — Genuine MP4 and MOV**: Implement actual encoding and validate containers, dimensions, frame rate, duration, and audio sync in independent players.
+8. **T14 — Layered PSD**: Generate a genuine layered Photoshop-compatible file and validate independent layers.
+9. **T15–T17 — Native interchange**: Audit format boundaries, then implement Moho and Cartoon Animator bridges only where technically and legally feasible and validate in target apps.
+10. **T18/T19 — Raster reconstruction**: Add color-region/layer segmentation, contour cleanup, and editable Bézier fitting while preserving the source reference.
+11. **T20 — Final integration**: Run the complete regression, cloud, media, export, deployment, and source-package release gates.
+
+Do not claim native MP4/MOV, PSD, Moho, or Cartoon Animator compatibility until the actual artifact is generated and validated in the target application.
 
 Please begin by inspecting the codebase, running `npx tsc --noEmit` and `npm run build` to confirm your baseline, proposing a focused prioritized plan for the next upgrade, implementing it cleanly without breaking any invariants above, and refreshing `exports/royalty-2d-studio-source.zip` when done.
