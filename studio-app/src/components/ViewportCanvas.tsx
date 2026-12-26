@@ -279,6 +279,29 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
   const videoItems = (project.mediaItems || []).filter((m) => m.kind === 'video' && m.visible && m.objectUrl);
   const hasVisibleVideo = videoItems.length > 0;
   const groundY = project.settings.groundY ?? 190;
+  const sceneLinkRefs = new Map<string, TransformableRef>();
+  for (const shape of project.shapes) {
+    sceneLinkRefs.set(shape.id, {
+      id: shape.id,
+      baseX: shape.x,
+      baseY: shape.y,
+      baseRot: shape.rotation || 0,
+      parentId: shape.parentId,
+      followGoalId: shape.followGoalId,
+      followStrength: shape.followStrength,
+    });
+  }
+  for (const prop of project.scene.props) {
+    sceneLinkRefs.set(prop.id, {
+      id: prop.id,
+      baseX: prop.x,
+      baseY: prop.y,
+      baseRot: prop.rotation || 0,
+      parentId: prop.parentId,
+      followGoalId: prop.followGoalId,
+      followStrength: prop.followStrength,
+    });
+  }
 
   // Live animation clock for auto-behaviors (breathing, blinking, waving grass, water flow, flickering lights, car motion, animals)
   const [liveTimeSec, setLiveTimeSec] = useState(0);
@@ -1197,29 +1220,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
   const renderShape = (s: VectorShape, isDraft = false) => {
     if (!s.visible) return null;
     const isSel = (selectedShapeId === s.id || activeSelIds.includes(s.id)) && !isDraft;
-    const linkRefs = new Map<string, TransformableRef>();
-    for (const sh of project.shapes) {
-      linkRefs.set(sh.id, {
-        id: sh.id,
-        baseX: sh.x,
-        baseY: sh.y,
-        baseRot: sh.rotation || 0,
-        parentId: sh.parentId,
-        followGoalId: sh.followGoalId,
-        followStrength: sh.followStrength,
-      });
-    }
-    for (const pr of project.scene.props) {
-      linkRefs.set(pr.id, {
-        id: pr.id,
-        baseX: pr.x,
-        baseY: pr.y,
-        baseRot: pr.rotation || 0,
-        parentId: pr.parentId,
-        followGoalId: pr.followGoalId,
-        followStrength: pr.followStrength,
-      });
-    }
+    const linkRefs = sceneLinkRefs;
     const behEval = !isDraft
       ? evaluateBehaviorTransform(s.behavior, liveTimeSec, project.scene.vfxWind, s.x * 0.03)
       : null;
@@ -2301,16 +2302,11 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
               {/* Scene Background Props (live behavior evaluated) */}
               {(workspace === 'scene' || workspace === 'animate') &&
                 project.scene.props
-                  .filter((pr) => pr.layer === 'bg')
+                  .filter((pr) => pr.layer === 'bg' || pr.layer === 'mid')
                   .map((pr, idx) => {
                     const ev = evaluateBehaviorTransform(pr.behavior, liveTimeSec, project.scene.vfxWind, idx + 1);
                     const kf = evaluateObjectTransformAtFrame(project.tracks, pr.id, pr.x, pr.y, pr.rotation, currentFrame);
-                    const linkRefs = new Map<string, TransformableRef>(
-                      project.scene.props.map((item) => [
-                        item.id,
-                        { id: item.id, baseX: item.x, baseY: item.y, baseRot: item.rotation || 0, parentId: item.parentId, followGoalId: item.followGoalId, followStrength: item.followStrength },
-                      ])
-                    );
+                    const linkRefs = sceneLinkRefs;
                     const lk = pr.parentId || pr.followGoalId ? resolveParentFollowOffset(pr.id, linkRefs, project.tracks, currentFrame) : { dx: 0, dy: 0, dRot: 0 };
                     const isPrSel = selectedPropId === pr.id;
                     const propWidth = pr.width || 200;
@@ -2442,16 +2438,11 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                   {/* Midground & Foreground Props (live behavior evaluated) */}
                   {(workspace === 'scene' || workspace === 'animate') &&
                     project.scene.props
-                      .filter((pr) => pr.layer === 'fg' || pr.layer === 'mid')
+                      .filter((pr) => pr.layer === 'fg')
                       .map((pr, idx) => {
                         const ev = evaluateBehaviorTransform(pr.behavior, liveTimeSec, project.scene.vfxWind, idx + 10);
                         const kf = evaluateObjectTransformAtFrame(project.tracks, pr.id, pr.x, pr.y, pr.rotation, currentFrame);
-                        const linkRefs = new Map<string, TransformableRef>(
-                          project.scene.props.map((item) => [
-                            item.id,
-                            { id: item.id, baseX: item.x, baseY: item.y, baseRot: item.rotation || 0, parentId: item.parentId, followGoalId: item.followGoalId, followStrength: item.followStrength },
-                          ])
-                        );
+                        const linkRefs = sceneLinkRefs;
                         const lk = pr.parentId || pr.followGoalId ? resolveParentFollowOffset(pr.id, linkRefs, project.tracks, currentFrame) : { dx: 0, dy: 0, dRot: 0 };
                         const isPrSel = selectedPropId === pr.id;
                         const propWidth = pr.width || 200;
