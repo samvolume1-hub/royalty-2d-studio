@@ -150,3 +150,84 @@ test('SVG imports with unsupported path geometry are preserved intact instead of
   });
   expect(retained).toBe(true);
 });
+
+
+test('SVG import applies inherited group and element transforms to editable geometry', async ({ page }) => {
+  await page.goto('/');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <g transform="translate(10 20)">
+      <rect x="10" y="10" width="10" height="10" transform="scale(2)" fill="#D6B64C" />
+    </g>
+  </svg>`;
+  await page.locator('input[type="file"][accept*=".svg"]').setInputFiles({
+    name: 'T5-transformed-geometry.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(svg),
+  });
+
+  await expect(page.getByText(/Imported 1 editable vector shape\(s\)/)).toBeVisible();
+  await expect(page.getByText('4 pts', { exact: true })).toBeVisible();
+  await page.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').first().click();
+
+  const imported = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioDB', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const projects = await new Promise<Array<{ shapes?: Array<{ name: string; x: number; y: number; width: number; height: number; points?: Array<{ x: number; y: number }> }> }>>((resolve, reject) => {
+      const tx = db.transaction('projects', 'readonly');
+      const request = tx.objectStore('projects').getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return projects.flatMap((project) => project.shapes || []).find((shape) => shape.name === 'SVG rect 1') || null;
+  });
+
+  expect(imported).not.toBeNull();
+  expect(imported?.x).toBeCloseTo(-64, 6);
+  expect(imported?.y).toBeCloseTo(-32, 6);
+  expect(imported?.width).toBeCloseTo(64, 6);
+  expect(imported?.height).toBeCloseTo(64, 6);
+  expect(imported?.points?.map((point) => [point.x, point.y])).toEqual([
+    [-64, -32], [0, -32], [0, 32], [-64, 32],
+  ]);
+});
+
+
+
+test('SVG import preserves the original asset when a transform cannot preserve stroked geometry', async ({ page }) => {
+  await page.goto('/');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <path d="M 10 10 L 80 80" transform="scale(2 1)" fill="none" stroke="#000000" stroke-width="4" />
+  </svg>`;
+  await page.locator('input[type="file"][accept*=".svg"]').setInputFiles({
+    name: 'T5-nonuniform-stroke.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(svg),
+  });
+
+  await expect(page.getByText(/Preserved "T5-nonuniform-stroke.svg" as a complete SVG scene asset/)).toBeVisible();
+  await expect(page.getByText('2 pts', { exact: true })).toHaveCount(0);
+
+  await page.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').first().click();
+  const retained = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioDB', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const projects = await new Promise<Array<{ scene?: { props?: Array<{ name: string; svgContent?: string }> } }>>((resolve, reject) => {
+      const tx = db.transaction('projects', 'readonly');
+      const request = tx.objectStore('projects').getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return projects.some((project) => project.scene?.props?.some((prop) =>
+      prop.name === 'T5-nonuniform-stroke.svg' && prop.svgContent?.includes('transform="scale(2 1)"')
+    ));
+  });
+  expect(retained).toBe(true);
+});
