@@ -83,8 +83,14 @@ export async function exportSingleRaster(
   triggerDownload(blob, `${sanitizeFilename(name)}.${format}`);
 }
 
+export function serializeProjectForExport(project: StudioProject): string {
+  const exportable = { ...project };
+  delete exportable.pendingMediaAssetDeletes;
+  return JSON.stringify(exportable, null, 2);
+}
+
 export function exportProjectJson(project: StudioProject) {
-  const json = JSON.stringify(project, null, 2);
+  const json = serializeProjectForExport(project);
   triggerDownload(new Blob([json], { type: 'application/json' }), `${sanitizeFilename(project.name)}.royalty2d.json`);
 }
 
