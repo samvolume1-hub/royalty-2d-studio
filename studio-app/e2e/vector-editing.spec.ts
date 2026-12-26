@@ -251,7 +251,7 @@ test('Fill tool changes a closed vector shape fill without altering its geometry
   const beforePath = await shape.getAttribute('d');
 
   await page.locator('input[title="Active Draw Color"]').fill('#2A7FFF');
-  await page.getByTitle('Fill Tool (G)').click();
+  await page.keyboard.press('g');
   await shape.click({ position: { x: 30, y: 25 } });
 
   await expect(shape).toHaveAttribute('fill', '#2A7FFF');
