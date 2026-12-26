@@ -1894,7 +1894,6 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                   onClick={() => {
                     const allIds = project.shapes.filter((s) => s.visible && !s.locked).map((s) => s.id);
                     onSelectShapes?.(allIds);
-                    onSelectShape(allIds[allIds.length - 1] || null);
                   }}
                   className="border border-[#3E434B] bg-[#30343A] px-1.5 py-0.5 text-[10px] hover:text-[#D6B64C]"
                   title="Select All (Ctrl+A)"
@@ -1905,7 +1904,6 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                   type="button"
                   onClick={() => {
                     onSelectShapes?.([]);
-                    onSelectShape(null);
                     onSelectProp?.(null);
                   }}
                   className="border border-[#3E434B] bg-[#30343A] px-1.5 py-0.5 text-[10px] hover:text-[#D6B64C]"
@@ -1920,7 +1918,6 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                       .filter((s) => s.visible && !s.locked && !activeSelIds.includes(s.id))
                       .map((s) => s.id);
                     onSelectShapes?.(inv);
-                    onSelectShape(inv[inv.length - 1] || null);
                   }}
                   className="border border-[#3E434B] bg-[#30343A] px-1.5 py-0.5 text-[10px] hover:text-[#D6B64C]"
                 >
