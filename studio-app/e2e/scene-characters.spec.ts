@@ -17,12 +17,13 @@ test('scene roster selects, edits, and deletes an independent character rig', as
   const extraId = extraRowTestId!.replace('scene-character-row-', '');
   await expect(inspector).toHaveAttribute('data-active-character-id', extraId);
 
-  // The scene viewport can select a different character instance directly.
-  await page.locator('header nav').getByRole('button', { name: 'Scene', exact: true }).click();
-  const extraViewport = page.getByTestId(`scene-viewport-character-${extraId}`);
-  await expect(extraViewport).toBeVisible();
+  // Select the primary first so the extra is rendered as a selectable scene instance.
   await page.getByTestId(`scene-character-row-${primaryId}`).click();
   await expect(inspector).toHaveAttribute('data-active-character-id', primaryId!);
+  await page.getByTestId('workspace-tab-scene').click();
+  await expect(page.getByTestId('workspace-tab-scene')).toHaveAttribute('data-active', 'true');
+  const extraViewport = page.getByTestId(`scene-viewport-character-${extraId}`);
+  await expect(extraViewport).toBeVisible();
   await extraViewport.click();
   await expect(inspector).toHaveAttribute('data-active-character-id', extraId);
 
