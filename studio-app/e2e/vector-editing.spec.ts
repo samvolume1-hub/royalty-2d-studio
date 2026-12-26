@@ -285,3 +285,45 @@ test('Fill tool can target the interior of a closed path whose current fill is n
   await shape.click({ position: { x: 35, y: 35 } });
   await expect(shape).toHaveAttribute('fill', '#D6B64C');
 });
+
+
+test('Eyedropper samples solid vector fills and falls back to stroke color', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTitle('Vector Rectangle').click();
+  const stage = page.locator('.checker-bg svg').first();
+  const bounds = await stage.boundingBox();
+  expect(bounds).not.toBeNull();
+  const x = bounds!.x + Math.min(150, bounds!.width * 0.28);
+  const y = bounds!.y + Math.min(130, bounds!.height * 0.28);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 100, y + 75, { steps: 5 });
+  await page.mouse.up();
+
+  const shape = stage.locator('path').last();
+  const beforePath = await shape.getAttribute('d');
+  await page.locator('input[title="Active Draw Color"]').evaluate((element) => {
+    const input = element as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setter?.call(input, '#2A7FFF');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.keyboard.press('i');
+  await shape.click({ position: { x: 30, y: 25 } });
+  await expect(page.locator('input[title="Active Draw Color"]')).toHaveValue('#d6b64c');
+  expect(await shape.getAttribute('d')).toBe(beforePath);
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <rect x="10" y="10" width="80" height="80" fill="none" stroke="#123456" stroke-width="3" />
+  </svg>`;
+  await page.locator('input[type="file"][accept*=".svg"]').setInputFiles({
+    name: 'T5-eyedropper-stroke.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(svg),
+  });
+  await expect(page.getByText(/Imported 1 editable vector shape\(s\)/)).toBeVisible();
+  const importedShape = stage.locator('path').last();
+  await importedShape.click({ position: { x: 35, y: 35 } });
+  await expect(page.locator('input[title="Active Draw Color"]')).toHaveValue('#123456');
+});
