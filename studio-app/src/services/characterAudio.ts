@@ -38,7 +38,8 @@ export function updateCharacterAudioState(
 
 export function removeCharacterAudioState(project: StudioProject, characterId: string): StudioProject {
   if (!project.characterAudio?.[characterId]) return project;
-  const { [characterId]: _removed, ...characterAudio } = project.characterAudio;
+  const characterAudio = { ...project.characterAudio };
+  delete characterAudio[characterId];
   return { ...project, characterAudio };
 }
 
