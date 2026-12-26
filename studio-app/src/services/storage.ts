@@ -41,7 +41,21 @@ export function preserveCloudMediaReferences(
   const audio = sameAudio && !incoming.audio.cloudAssetId && existing.audio.cloudAssetId
     ? { ...incoming.audio, cloudAssetId: existing.audio.cloudAssetId }
     : incoming.audio;
-  return { ...incoming, mediaItems, audio };
+  const characterAudio = Object.fromEntries(
+    Object.entries(incoming.characterAudio || {}).map(([characterId, audioState]) => {
+      const previous = existing.characterAudio?.[characterId];
+      const sameAudio = audioState.mediaItemId
+        ? audioState.mediaItemId === previous?.mediaItemId
+        : audioState.fileName === previous?.fileName;
+      return [
+        characterId,
+        sameAudio && !audioState.cloudAssetId && previous?.cloudAssetId
+          ? { ...audioState, cloudAssetId: previous.cloudAssetId }
+          : audioState,
+      ];
+    })
+  );
+  return { ...incoming, mediaItems, audio, characterAudio };
 }
 
 export function serializeProjectForStorage(project: StudioProject): StudioProject {
@@ -50,6 +64,14 @@ export function serializeProjectForStorage(project: StudioProject): StudioProjec
     audio: project.audio.audioUrl?.startsWith('blob:')
       ? { ...project.audio, audioUrl: undefined }
       : project.audio,
+    characterAudio: Object.fromEntries(
+      Object.entries(project.characterAudio || {}).map(([characterId, audioState]) => [
+        characterId,
+        audioState.audioUrl?.startsWith('blob:')
+          ? { ...audioState, audioUrl: undefined }
+          : audioState,
+      ])
+    ),
     mediaItems: project.mediaItems?.map((media) =>
       media.objectUrl?.startsWith('blob:') ? { ...media, objectUrl: undefined } : media
     ),
@@ -538,8 +560,32 @@ export async function listProjectsFromDb(): Promise<StudioProject[]> {
   }
 }
 
+function restoreCharacterAudioUrls(project: StudioProject): StudioProject {
+  const audioItems = (project.mediaItems || []).filter((item) => item.kind === 'audio');
+  const resolveAudio = (audioState: StudioProject['audio'], allowLegacyFallback = false) => {
+    const media = audioState.mediaItemId
+      ? audioItems.find((item) => item.id === audioState.mediaItemId)
+      : audioState.cloudAssetId
+        ? audioItems.find((item) => item.cloudAssetId === audioState.cloudAssetId)
+        : allowLegacyFallback
+          ? audioItems[0]
+          : undefined;
+    return media?.objectUrl ? { ...audioState, audioUrl: media.objectUrl } : audioState;
+  };
+  return {
+    ...project,
+    audio: resolveAudio(project.audio, true),
+    characterAudio: Object.fromEntries(
+      Object.entries(project.characterAudio || {}).map(([characterId, audioState]) => [
+        characterId,
+        resolveAudio(audioState),
+      ])
+    ),
+  };
+}
+
 async function hydrateProjectCloudMedia(project: StudioProject): Promise<StudioProject> {
-  if (!project.mediaItems?.some((item) => item.cloudAssetId)) return project;
+  if (!project.mediaItems?.some((item) => item.cloudAssetId)) return restoreCharacterAudioUrls(project);
   const mediaItems = await Promise.all((project.mediaItems || []).map(async (item) => {
     if (!item.cloudAssetId) return item;
     try {
@@ -552,15 +598,7 @@ async function hydrateProjectCloudMedia(project: StudioProject): Promise<StudioP
       return item;
     }
   }));
-  const audioItem = mediaItems.find((item) => item.kind === 'audio' && item.cloudAssetId === project.audio.cloudAssetId);
-  return {
-    ...project,
-    mediaItems,
-    audio: {
-      ...project.audio,
-      audioUrl: audioItem?.objectUrl || project.audio.audioUrl,
-    },
-  };
+  return restoreCharacterAudioUrls({ ...project, mediaItems });
 }
 
 export async function loadProjectFromDb(id: string): Promise<StudioProject | null> {
@@ -578,15 +616,7 @@ export async function loadProjectFromDb(id: string): Promise<StudioProject | nul
     // it from shared IndexedDB on every save: another tab may have newer work.
     tabCloudProjectRevisions.set(id, await readCloudProjectRevision(id));
     const mediaItems = await restoreLocalMediaUrls(item.mediaItems || []);
-    const localAudio = mediaItems.find((media) => media.kind === 'audio');
-    const restored = {
-      ...item,
-      mediaItems,
-      audio: {
-        ...item.audio,
-        audioUrl: localAudio?.objectUrl || item.audio.audioUrl,
-      },
-    };
+    const restored = restoreCharacterAudioUrls({ ...item, mediaItems });
     return await hydrateProjectCloudMedia(restored);
   } catch {
     return null;
