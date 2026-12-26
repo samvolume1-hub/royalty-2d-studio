@@ -2350,6 +2350,7 @@ export default function App() {
                 mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
                   ...JSON.parse(JSON.stringify(preset)),
                   id: character.id,
+                  masterId: character.masterId,
                 })));
                 notify(`Loaded editable rig: ${preset.name}.`, 'info');
               }}
@@ -2543,6 +2544,7 @@ export default function App() {
                       mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
                         ...JSON.parse(JSON.stringify(spec)),
                         id: character.id,
+                        masterId: character.masterId,
                       })));
                       setWorkspace('character');
                       notify(`Loaded editable rig: ${spec.name}.`, 'info');
