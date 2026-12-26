@@ -1490,7 +1490,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     data-testid="scene-character-position-x"
                     type="number"
                     step="1"
-                    value={char.pose.rootX}
+                    value={char.pose.rootX ?? 0}
                     onChange={(event) => onUpdatePose({ rootX: Number(event.target.value) })}
                     className="w-full border border-[#3E434B] bg-[#1E2126] px-2 py-1 text-[10px] text-[#F4F5F6]"
                   />
@@ -1501,7 +1501,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     data-testid="scene-character-position-y"
                     type="number"
                     step="1"
-                    value={char.pose.rootY}
+                    value={char.pose.rootY ?? 0}
                     onChange={(event) => onUpdatePose({ rootY: Number(event.target.value) })}
                     className="w-full border border-[#3E434B] bg-[#1E2126] px-2 py-1 text-[10px] text-[#F4F5F6]"
                   />
