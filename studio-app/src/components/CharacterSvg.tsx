@@ -6,7 +6,7 @@ import {
   TurnaroundView,
   VisemeId,
 } from '../types/studio';
-import { computeCharacterGeometry, computeSmartFitScale } from '../services/rigMath';
+import { computeCharacterGeometry, computeCustomBoneSegments, computeSmartFitScale } from '../services/rigMath';
 
 interface CharacterSvgProps {
   character: CharacterSpec;
@@ -287,6 +287,7 @@ export const CharacterSvg: React.FC<CharacterSvgProps> = ({
 }) => {
   const g = computeCharacterGeometry(character.proportions);
   const p = character.pose;
+  const customBoneSegments = computeCustomBoneSegments(character, view);
 
   // True 5th turnaround view: Top / Overhead Orthographic projection
   if (view === 'top') {
@@ -991,6 +992,30 @@ export const CharacterSvg: React.FC<CharacterSvgProps> = ({
               <circle cx="0" cy={g.shinLen} r="5" fill="#C59FC9" stroke="#FFFFFF" strokeWidth="1.4" />
             </g>
           </g>
+          {customBoneSegments.map((bone) => (
+            <g key={bone.id} data-testid={`custom-bone-${bone.id}`} className="cursor-pointer">
+              <line
+                x1={bone.start.x}
+                y1={bone.start.y}
+                x2={bone.end.x}
+                y2={bone.end.y}
+                stroke={selectedBoneKey === bone.id ? '#F5D66B' : bone.color}
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                onClick={(e) => { e.stopPropagation(); onSelectBone?.(bone.id); }}
+              />
+              <circle
+                cx={bone.start.x}
+                cy={bone.start.y}
+                r="4.8"
+                fill="#202226"
+                stroke={selectedBoneKey === bone.id ? '#F5D66B' : bone.color}
+                strokeWidth="2"
+                onClick={(e) => { e.stopPropagation(); onSelectBone?.(bone.id); }}
+              />
+              <circle cx={bone.end.x} cy={bone.end.y} r="4" fill={bone.color} stroke="#FFFFFF" strokeWidth="1" />
+            </g>
+          ))}
         </g>
       )}
 
