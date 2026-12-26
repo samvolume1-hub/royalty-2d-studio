@@ -1,0 +1,346 @@
+import { expect, test, type Page } from '@playwright/test';
+
+type CloudProject = {
+  id: string;
+  name: string;
+  updatedAt: string;
+  mediaItems?: Array<Record<string, unknown>>;
+  audio?: Record<string, unknown>;
+  scene?: { props?: Array<Record<string, unknown>> };
+  shapes?: Array<Record<string, unknown>>;
+  tracks?: Array<Record<string, unknown>>;
+};
+
+type CloudMock = {
+  projects: Map<string, CloudProject>;
+  deletedAssets: string[];
+};
+
+async function installCloudMock(page: Page): Promise<CloudMock> {
+  const mock: CloudMock = { projects: new Map(), deletedAssets: [] };
+  await page.route('**/api/cloud/**', async (route) => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname.replace('/api/cloud', '');
+    const method = request.method();
+
+    if (pathname === '/projects' && method === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, projects: [...mock.projects.values()] }),
+      });
+    }
+
+    if (pathname === '/projects' && method === 'PUT') {
+      const payload = request.postDataJSON() as { project: CloudProject };
+      const project = payload.project;
+      const updatedAt = project.updatedAt || new Date().toISOString();
+      mock.projects.set(project.id, { ...project, updatedAt });
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, updatedAt }),
+      });
+    }
+
+    if (pathname.endsWith('/versions') && method === 'POST') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, version: { id: 'test-version', version_number: 1, created_at: new Date().toISOString() } }),
+      });
+    }
+
+    if (pathname.startsWith('/assets/') && method === 'DELETE') {
+      mock.deletedAssets.push(decodeURIComponent(pathname.split('/').pop() || ''));
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, deleted: true }),
+      });
+    }
+
+    if (pathname === '/status') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, connected: true, storageConfigured: true, buckets: [] }),
+      });
+    }
+
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true }),
+    });
+  });
+  return mock;
+}
+
+async function createProject(page: Page, name: string): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'file', exact: true }).click();
+  await page.getByRole('button', { name: 'New Project', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Project name' }).fill(name);
+}
+
+async function saveProject(page: Page): Promise<void> {
+  await page.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').first().click();
+}
+
+async function readStoredProject(page: Page, name: string): Promise<CloudProject | null> {
+  return page.evaluate(async (projectName) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioDB', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Unable to open Studio database.'));
+    });
+    try {
+      return await new Promise<CloudProject | null>((resolve, reject) => {
+        const tx = db.transaction('projects', 'readonly');
+        const request = tx.objectStore('projects').getAll();
+        request.onsuccess = () => {
+          const project = (request.result as CloudProject[]).find((item) => item.name === projectName);
+          resolve(project || null);
+        };
+        request.onerror = () => reject(request.error || new Error('Unable to read saved Studio project.'));
+      });
+    } finally {
+      db.close();
+    }
+  }, name);
+}
+
+async function seedAudioMedia(page: Page, projectName: string): Promise<string> {
+  return page.evaluate(async (name) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioDB', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Unable to open Studio database.'));
+    });
+    let project: any;
+    try {
+      project = await new Promise<any>((resolve, reject) => {
+        const tx = db.transaction('projects', 'readonly');
+        const request = tx.objectStore('projects').getAll();
+        request.onsuccess = () => resolve((request.result as any[]).find((item) => item.name === name) || null);
+        request.onerror = () => reject(request.error || new Error('Unable to find test project.'));
+      });
+    } finally {
+      db.close();
+    }
+    if (!project) throw new Error('Test project was not found in IndexedDB.');
+
+    const mediaId = 't8-undo-audio-media';
+    const cloudAssetId = 't8-undo-audio-cloud-asset';
+    project.mediaItems = [{
+      id: mediaId, name: 'undo-dialogue.wav', kind: 'audio', mimeType: 'audio/wav',
+      cloudAssetId, durationSec: 1, visible: true, opacity: 1, x: 0, y: 0, scale: 1,
+    }];
+    project.audio = {
+      ...project.audio,
+      fileName: 'undo-dialogue.wav',
+      durationSec: 1,
+      samplePeaks: [0.2, 0.7],
+      volume: 1,
+      muted: false,
+      dialogueText: 'Test dialogue',
+      markers: [{ id: 't8-marker', timeSec: 0.5, frame: 12, viseme: 'AI', label: 'AI' }],
+      audioUrl: undefined,
+      cloudAssetId,
+    };
+    project.updatedAt = new Date(Date.now() + 10_000).toISOString();
+
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('projects', 'readwrite');
+      tx.objectStore('projects').put(project);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('Unable to seed media project.'));
+      tx.onabort = () => reject(tx.error || new Error('Unable to seed media project.'));
+    });
+
+    const mediaDb = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioOfflineMedia', 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains('media')) request.result.createObjectStore('media', { keyPath: 'id' });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Unable to open offline media database.'));
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = mediaDb.transaction('media', 'readwrite');
+        tx.objectStore('media').put({
+          id: mediaId,
+          projectId: project.id,
+          name: 'undo-dialogue.wav',
+          mimeType: 'audio/wav',
+          bucket: 'audio-assets',
+          blob: new Blob(['test audio bytes'], { type: 'audio/wav' }),
+          cloudAssetId,
+          metadataSynced: true,
+          createdAt: new Date().toISOString(),
+        });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Unable to seed offline media record.'));
+        tx.onabort = () => reject(tx.error || new Error('Unable to seed offline media record.'));
+      });
+    } finally {
+      mediaDb.close();
+    }
+    return project.id as string;
+  }, projectName);
+}
+
+async function readOfflineMediaRecord(page: Page, id: string): Promise<{ deletionPending?: boolean; blobSize: number } | null> {
+  return page.evaluate(async (mediaId) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioOfflineMedia', 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains('media')) request.result.createObjectStore('media', { keyPath: 'id' });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Unable to open offline media database.'));
+    });
+    try {
+      return await new Promise<{ deletionPending?: boolean; blobSize: number } | null>((resolve, reject) => {
+        const tx = db.transaction('media', 'readonly');
+        const request = tx.objectStore('media').get(mediaId);
+        request.onsuccess = () => {
+          const record = request.result as { deletionPending?: boolean; blob?: Blob } | undefined;
+          resolve(record ? { deletionPending: record.deletionPending, blobSize: record.blob?.size || 0 } : null);
+        };
+        request.onerror = () => reject(request.error || new Error('Unable to read offline media record.'));
+      });
+    } finally {
+      db.close();
+    }
+  }, id);
+}
+
+async function seedSceneProps(page: Page, projectName: string): Promise<string> {
+  return page.evaluate(async (name) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioDB', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Unable to open Studio database.'));
+    });
+    try {
+      const project = await new Promise<any>((resolve, reject) => {
+        const tx = db.transaction('projects', 'readonly');
+        const request = tx.objectStore('projects').getAll();
+        request.onsuccess = () => resolve((request.result as any[]).find((item) => item.name === name) || null);
+        request.onerror = () => reject(request.error || new Error('Unable to find test project.'));
+      });
+      if (!project) throw new Error('Test project was not found in IndexedDB.');
+      const makeProp = (id: string, links: Record<string, unknown> = {}) => ({
+        id, assetId: `asset-${id}`, name: id, x: 40, y: 60, scale: 1, rotation: 0, opacity: 1, layer: 'mid', ...links,
+      });
+      project.scene.props = [
+        makeProp('t8-parent-prop'),
+        makeProp('t8-child-prop', { parentId: 't8-parent-prop', followGoalId: 't8-parent-prop', followStrength: 0.8 }),
+      ];
+      project.tracks = [
+        { id: 't8-parent-track', name: 'Parent position', targetType: 'prop', targetKey: 't8-parent-prop:position', ownerId: 't8-parent-prop', visible: true, locked: false, color: '#fff', keyframes: [{ id: 't8-parent-kf', frame: 1, easing: 'linear', value: 20 }] },
+        { id: 't8-child-track', name: 'Child rotation', targetType: 'prop', targetKey: 't8-child-prop:rotation', ownerId: 't8-child-prop', visible: true, locked: false, color: '#fff', keyframes: [{ id: 't8-child-kf', frame: 1, easing: 'linear', value: 10 }] },
+      ];
+      project.updatedAt = new Date(Date.now() + 10_000).toISOString();
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('projects', 'readwrite');
+        tx.objectStore('projects').put(project);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Unable to seed scene prop project.'));
+        tx.onabort = () => reject(tx.error || new Error('Unable to seed scene prop project.'));
+      });
+      return project.id as string;
+    } finally {
+      db.close();
+    }
+  }, projectName);
+}
+
+test('media deletion remains undoable, then removes cloud and local media after history is cleared by reload', async ({ page }) => {
+  const cloud = await installCloudMock(page);
+  const projectName = 'T8 Media Undo Integrity';
+  await createProject(page, projectName);
+  await saveProject(page);
+  await expect.poll(() => [...cloud.projects.values()].some((item) => item.name === projectName)).toBe(true);
+
+  const projectId = await seedAudioMedia(page, projectName);
+  await page.reload();
+  await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+  await saveProject(page);
+  await expect.poll(() => cloud.projects.get(projectId)?.mediaItems?.length).toBe(1);
+
+  await page.getByRole('button', { name: 'Layers', exact: true }).last().click();
+  await expect(page.getByText('undo-dialogue.wav', { exact: true })).toBeVisible();
+  await page.getByTitle('Remove media item').click();
+  await expect.poll(() => cloud.projects.get(projectId)?.mediaItems?.length).toBe(0);
+  expect(cloud.deletedAssets).toEqual([]);
+  expect(await readOfflineMediaRecord(page, 't8-undo-audio-media')).toMatchObject({ deletionPending: true, blobSize: 16 });
+
+  await page.getByTitle('Undo (Ctrl+Z)').click();
+  await expect.poll(() => cloud.projects.get(projectId)?.mediaItems?.length).toBe(1);
+  await expect.poll(async () => (await readOfflineMediaRecord(page, 't8-undo-audio-media'))?.deletionPending).toBeUndefined();
+  expect(cloud.deletedAssets).toEqual([]);
+
+  await page.getByTitle('Redo (Ctrl+Shift+Z)').click();
+  await expect.poll(() => cloud.projects.get(projectId)?.mediaItems?.length).toBe(0);
+  await expect.poll(async () => (await readOfflineMediaRecord(page, 't8-undo-audio-media'))?.deletionPending).toBe(true);
+  expect(cloud.deletedAssets).toEqual([]);
+
+  await page.reload();
+  await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+  await expect.poll(() => cloud.deletedAssets).toEqual(['t8-undo-audio-cloud-asset']);
+  await expect.poll(async () => await readOfflineMediaRecord(page, 't8-undo-audio-media')).toBeNull();
+  const saved = await readStoredProject(page, projectName);
+  expect(saved?.mediaItems).toEqual([]);
+  expect(saved?.audio?.fileName).toBeNull();
+  expect(saved?.audio?.cloudAssetId).toBeUndefined();
+  expect(saved?.audio?.markers).toEqual([]);
+});
+
+test('scene prop deletion cascades tracks and links through undo, redo, and reload', async ({ page }) => {
+  const cloud = await installCloudMock(page);
+  const projectName = 'T8 Scene Prop Integrity';
+  await createProject(page, projectName);
+  await saveProject(page);
+  await expect.poll(() => [...cloud.projects.values()].some((item) => item.name === projectName)).toBe(true);
+
+  const projectId = await seedSceneProps(page, projectName);
+  await page.reload();
+  await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+  await saveProject(page);
+  await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(2);
+
+  await page.locator('header nav').getByRole('button', { name: 'Scene', exact: true }).click();
+  await page.getByRole('button', { name: 'Scene', exact: true }).last().click();
+  await expect(page.getByText('Scene Props (2)', { exact: true })).toBeVisible();
+  await page.getByTitle('Delete prop & its animations').first().click();
+
+  await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(1);
+  let saved = await readStoredProject(page, projectName);
+  expect(saved?.scene?.props?.map((prop) => prop.id)).toEqual(['t8-child-prop']);
+  expect(saved?.scene?.props?.[0]?.parentId).toBeNull();
+  expect(saved?.scene?.props?.[0]?.followGoalId).toBeNull();
+  expect(saved?.tracks?.map((track) => track.id)).toEqual(['t8-child-track']);
+
+  await page.getByTitle('Undo (Ctrl+Z)').click();
+  await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(2);
+  saved = await readStoredProject(page, projectName);
+  expect(saved?.scene?.props?.[1]?.parentId).toBe('t8-parent-prop');
+  expect(saved?.tracks?.map((track) => track.id)).toContain('t8-parent-track');
+
+  await page.getByTitle('Redo (Ctrl+Shift+Z)').click();
+  await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(1);
+  saved = await readStoredProject(page, projectName);
+  expect(saved?.scene?.props?.[0]?.parentId).toBeNull();
+  expect(saved?.scene?.props?.[0]?.followGoalId).toBeNull();
+  expect(saved?.tracks?.map((track) => track.id)).toEqual(['t8-child-track']);
+
+  await page.reload();
+  await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+  saved = await readStoredProject(page, projectName);
+  expect(saved?.scene?.props?.map((prop) => prop.id)).toEqual(['t8-child-prop']);
+  expect(saved?.tracks?.map((track) => track.id)).toEqual(['t8-child-track']);
+});
