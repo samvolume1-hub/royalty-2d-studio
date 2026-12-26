@@ -135,6 +135,10 @@ export function deleteCloudAsset(id: string): Promise<{ ok: boolean; deleted: bo
   return cloudRequest(`/assets/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
+export function deleteCloudProjectAsset(id: string, projectId: string): Promise<{ ok: boolean; deleted: boolean }> {
+  return cloudRequest(`/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
 export function createCloudProjectVersion(project: StudioProject, note = 'Manual save'): Promise<{ ok: boolean; version: { id: string; version_number: number; created_at: string } }> {
   return cloudRequest(`/projects/${encodeURIComponent(project.id)}/versions`, {
     method: 'POST',
