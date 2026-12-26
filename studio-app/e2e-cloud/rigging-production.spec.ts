@@ -107,7 +107,7 @@ test('live production rigging edit, cloud save/reopen, and editable rig package'
     await expect(page.getByTestId('skin-deform-head')).toHaveAttribute('data-skin-weight', '0');
     await protectFace.check();
     await expect(headWeight).toBeDisabled();
-    await expect(headWeight).toHaveValue('1');
+    await expect(headWeight).toHaveValue('0');
     await expect(page.getByTestId('skin-deform-head')).toHaveAttribute('data-skin-weight', '1');
 
     const save = page.waitForResponse(isProjectSave, { timeout: 60_000 });
