@@ -2427,7 +2427,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                         data-character-id={ec.id}
                         onClickCapture={() => onSelectSceneCharacter?.(ec.id)}
                         style={{ cursor: onSelectSceneCharacter ? 'pointer' : 'default' }}
-                        transform="translate(0, 48)"
+                        transform={`translate(${ec.pose.rootX || 0}, ${48 + (ec.pose.rootY || 0)})`}
                       >
                         <CharacterSvg character={ec} view={activeView} />
                       </g>
@@ -2435,7 +2435,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
 
                   {/* Active Editable Master Character (with live breathe, auto-blink, and Smart Bone drivers) */}
                   {isCharacterVisible && (
-                    <g transform={`translate(${workspace === 'scene' ? 0 : -evaluatedCharacter.pose.rootX}, ${charGroundedY + breathY + (workspace === 'scene' ? 0 : -evaluatedCharacter.pose.rootY)})`}>
+                    <g transform={`translate(${workspace === 'scene' ? evaluatedCharacter.pose.rootX : -evaluatedCharacter.pose.rootX}, ${charGroundedY + breathY + (workspace === 'scene' ? evaluatedCharacter.pose.rootY : -evaluatedCharacter.pose.rootY)})`}>
                       <CharacterSvg
                         character={liveCharacter}
                         view={activeView}
