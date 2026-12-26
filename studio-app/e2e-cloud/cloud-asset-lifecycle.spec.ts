@@ -324,6 +324,7 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
   const wav = makeSilentWav();
   const contexts: BrowserContext[] = [];
   let projectId: string | undefined;
+  let otherProjectId: string | undefined;
   let failedAssetId: string | undefined;
   let mediaAssetId: string | undefined;
   let mediaDownloadUrl: string | undefined;
@@ -395,6 +396,18 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     expect(Number.isSafeInteger(mediaByteSize), 'media byte_size must be a safe integer').toBe(true);
     expect(mediaByteSize).toBe(wav.length);
     expect(mediaRow!.project_id).toBeTruthy();
+
+    // A project may delete only assets owned by that exact project, never another project's media.
+    otherProjectId = await createProject(pageA, api, `T3-Other-${suffix}`);
+    const crossProjectDelete = await api.delete(
+      `${baseURL}/api/cloud/projects/${encodeURIComponent(otherProjectId)}/assets/${encodeURIComponent(mediaAssetId!)}`,
+    );
+    expect(crossProjectDelete.ok(), 'project-scoped asset deletion should be available').toBe(true);
+    expect((await crossProjectDelete.json()).deleted).toBe(false);
+    expect((await listAssets(api)).some((asset) => asset.id === mediaAssetId)).toBe(true);
+    const removeOtherProject = await api.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(otherProjectId)}`);
+    expect(removeOtherProject.ok()).toBe(true);
+    otherProjectId = undefined;
 
     const download = await getDownloadUrl(api, mediaAssetId!);
     mediaDownloadUrl = download.url;
@@ -494,6 +507,9 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     await api.delete(`${baseURL}/api/cloud/assets/${encodeURIComponent(expiryAssetId!)}`);
     await expect.poll(async () => (await listAssets(api)).some((asset) => asset.id === expiryAssetId)).toBe(false);
   } finally {
+    if (otherProjectId) {
+      await api.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(otherProjectId)}`).catch(() => undefined);
+    }
     if (projectId) {
       await api.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(projectId)}`).catch(() => undefined);
     }
