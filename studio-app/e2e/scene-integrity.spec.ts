@@ -268,7 +268,7 @@ test('media deletion remains undoable, then removes cloud and local media after 
 
   const projectId = await seedAudioMedia(page, projectName);
   await page.reload();
-  await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
   await saveProject(page);
   await expect.poll(() => cloud.projects.get(projectId)?.mediaItems?.length).toBe(1);
 
@@ -313,7 +313,7 @@ test('scene prop deletion cascades tracks and links through undo, redo, and relo
   await saveProject(page);
   await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(2);
 
-  await page.locator('header nav').getByRole('button', { name: 'Scene', exact: true }).click();
+  await page.getByRole('button', { name: 'Scene', exact: true }).first().click();
   await page.getByRole('button', { name: 'Scene', exact: true }).last().click();
   await expect(page.getByText('Scene Props (2)', { exact: true })).toBeVisible();
   await page.getByTitle('Delete prop & its animations').first().click();
