@@ -36,8 +36,9 @@ export function preserveCloudMediaReferences(
       ? { ...item, cloudAssetId: previous.cloudAssetId }
       : item;
   });
-  const sameAudio = Boolean(incoming.audio.fileName)
-    && incoming.audio.fileName === existing.audio.fileName;
+  const sameAudio = incoming.audio.mediaItemId
+    ? incoming.audio.mediaItemId === existing.audio.mediaItemId
+    : Boolean(incoming.audio.fileName) && incoming.audio.fileName === existing.audio.fileName;
   const audio = sameAudio && !incoming.audio.cloudAssetId && existing.audio.cloudAssetId
     ? { ...incoming.audio, cloudAssetId: existing.audio.cloudAssetId }
     : incoming.audio;
@@ -568,7 +569,7 @@ function restoreCharacterAudioUrls(project: StudioProject): StudioProject {
       : audioState.cloudAssetId
         ? audioItems.find((item) => item.cloudAssetId === audioState.cloudAssetId)
         : allowLegacyFallback
-          ? audioItems[0]
+          ? audioItems.find((item) => item.name === audioState.fileName)
           : undefined;
     return media?.objectUrl ? { ...audioState, audioUrl: media.objectUrl } : audioState;
   };
