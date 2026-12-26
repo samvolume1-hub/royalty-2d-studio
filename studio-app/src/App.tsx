@@ -1389,6 +1389,7 @@ export default function App() {
               samplePeaks: peaks,
               audioUrl,
               cloudAssetId,
+              mediaItemId: audioItemId,
               muted: false,
             },
             mediaItems: [...(p.mediaItems || []), audioItem],
