@@ -9,6 +9,7 @@ type CloudProject = {
   scene?: { props?: Array<Record<string, unknown>> };
   shapes?: Array<Record<string, unknown>>;
   tracks?: Array<Record<string, unknown>>;
+  pendingMediaAssetDeletes?: Array<{ mediaId: string; cloudAssetId?: string }>;
 };
 
 type CloudMock = {
