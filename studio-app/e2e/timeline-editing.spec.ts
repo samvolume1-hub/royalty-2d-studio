@@ -18,6 +18,7 @@ async function addBoneTrack(page: Page): Promise<void> {
   await rename.fill('T6 Test Track');
   await rename.press('Enter');
   await expect(page.getByText('T6 Test Track', { exact: true })).toBeVisible();
+  await page.getByText('T6 Test Track', { exact: true }).click();
 }
 
 async function saveProject(page: Page): Promise<void> {
