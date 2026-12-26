@@ -1806,6 +1806,8 @@ export default function App() {
             <button
               key={ws.id}
               type="button"
+              data-testid={`workspace-tab-${ws.id}`}
+              data-active={workspace === ws.id ? 'true' : 'false'}
               onClick={() => setWorkspace(ws.id)}
               className={`px-2.5 py-1 text-[11px] font-medium whitespace-nowrap shrink-0 border-b-2 transition-colors ${
                 workspace === ws.id
