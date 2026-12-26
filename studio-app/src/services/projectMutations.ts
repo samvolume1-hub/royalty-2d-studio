@@ -129,6 +129,8 @@ export function deleteObjectsAndAnimationsFromProject(
 
   let nextMedia = project.mediaItems;
   let nextAudio = project.audio;
+  let nextCharacter = project.character;
+  let nextExtraCharacters = project.scene.extraCharacters || [];
   let nextPendingMediaAssetDeletes = project.pendingMediaAssetDeletes || [];
   if (kind === 'media') {
     const removedMedia = (project.mediaItems || []).filter((media) => idSet.has(media.id));
@@ -145,6 +147,17 @@ export function deleteObjectsAndAnimationsFromProject(
       if (project.audio.cloudAssetId && media.cloudAssetId) return media.cloudAssetId === project.audio.cloudAssetId;
       return media.name === project.audio.fileName;
     });
+    const removedAudioIds = new Set(removedMedia.filter((media) => media.kind === 'audio').map((media) => media.id));
+    const clearCharacterBinding = (character: StudioProject['character']) => {
+      const binding = character.audioMediaItemId;
+      const shouldClear = Boolean(binding && (
+        removedAudioIds.has(binding)
+        || (binding === '__project_audio__' && removesCurrentAudio)
+      ));
+      return shouldClear ? { ...character, audioMediaItemId: null } : character;
+    };
+    nextCharacter = clearCharacterBinding(project.character);
+    nextExtraCharacters = (project.scene.extraCharacters || []).map(clearCharacterBinding);
     if (removesCurrentAudio) {
       nextAudio = {
         ...project.audio,
@@ -167,8 +180,9 @@ export function deleteObjectsAndAnimationsFromProject(
       layers: nextLayers,
       mediaItems: nextMedia,
       audio: nextAudio,
+      character: nextCharacter,
       pendingMediaAssetDeletes: nextPendingMediaAssetDeletes,
-      scene: { ...project.scene, props: cleanedProps },
+      scene: { ...project.scene, props: cleanedProps, extraCharacters: nextExtraCharacters },
     },
     removedTracks,
     removedKeyframes,
