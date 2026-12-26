@@ -32,6 +32,11 @@ test('scene roster selects, edits, and deletes an independent character rig', as
   await expect(positionX).toHaveValue('180');
   await positionX.fill('240');
   await expect(positionX).toHaveValue('240');
+  await expect(extraViewport).toHaveAttribute('transform', 'translate(240, 48)');
+  const positionY = page.getByTestId('scene-character-position-y');
+  await positionY.fill('25');
+  await expect(positionY).toHaveValue('25');
+  await expect(extraViewport).toHaveAttribute('transform', 'translate(240, 73)');
   await page.getByTestId(`scene-character-row-${primaryId}`).click();
   await expect(positionX).toHaveValue('0');
   await page.getByTestId(`scene-character-row-${extraId}`).click();
