@@ -1,5 +1,5 @@
 import { AssetRecord, PanelLayout, StudioProject } from '../types/studio';
-import { deleteCloudAsset, deleteCloudProject, getCloudAssetDownloadUrl, listCloudAssets, listCloudProjects, saveCloudProject, uploadCloudAsset } from './cloud';
+import { deleteCloudAsset, deleteCloudProject, deleteCloudProjectAsset, getCloudAssetDownloadUrl, listCloudAssets, listCloudProjects, saveCloudProject, uploadCloudAsset } from './cloud';
 import { deleteLocalMediaBlob, deleteLocalMediaForProject, markLocalMediaMetadataSaved, readPendingLocalMedia, restoreLocalMediaUrls, uploadPendingLocalMedia } from './offlineMedia';
 
 const DB_NAME = 'Royalty2DStudioDB';
@@ -375,7 +375,7 @@ async function runPendingProjectsSync(): Promise<{ synced: number; pending: numb
         const pendingDeletion = project.pendingMediaAssetDeletes?.some((item) => item.mediaId === media.id);
         if (pendingDeletion) continue;
         if (!mediaItem) {
-          if (media.cloudAssetId) await deleteCloudAsset(media.cloudAssetId).catch(() => undefined);
+          if (media.cloudAssetId) await deleteCloudProjectAsset(media.cloudAssetId, media.projectId).catch(() => undefined);
           await deleteLocalMediaBlob(media.id);
           continue;
         }
