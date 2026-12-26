@@ -51,7 +51,7 @@ import {
   validateProjectImport,
 } from './services/storage';
 import { DEFAULT_POSE, evaluateObjectTransformAtFrame } from './services/rigMath';
-import { evaluateCharacterAtFrame, exportProjectJson } from './services/exporter';
+import { evaluateCharacterAtFrame, evaluateSceneCharactersAtFrame, exportProjectJson } from './services/exporter';
 import { sanitizeSvg } from './services/svgSanitizer';
 import {
   buildPathFromPoints,
@@ -1208,17 +1208,15 @@ export default function App() {
     };
   }, [resizing]);
 
-  const evaluatedCharacter = useMemo(
-    () => evaluateCharacterAtFrame(project, currentFrame, activeCharacterId),
-    [project, currentFrame, activeCharacterId]
+  const evaluatedSceneCharacters = useMemo(
+    () => evaluateSceneCharactersAtFrame(project, currentFrame),
+    [project, currentFrame]
   );
 
-  const evaluatedExtraCharacters = useMemo(
-    () => [project.character, ...(project.scene.extraCharacters || [])]
-      .filter((character) => character.id !== activeCharacterId)
-      .map((character) => evaluateCharacterAtFrame(project, currentFrame, character.id)),
-    [project, currentFrame, activeCharacterId]
-  );
+  const evaluatedCharacter = evaluatedSceneCharacters.find((character) => character.id === activeCharacterId)
+    || evaluateCharacterAtFrame(project, currentFrame, activeCharacterId);
+
+  const evaluatedExtraCharacters = evaluatedSceneCharacters.filter((character) => character.id !== activeCharacterId);
 
   const timelineProject = useMemo(
     () => ({
@@ -1238,17 +1236,17 @@ export default function App() {
   const prevGhostCharacter = useMemo(
     () =>
       project.settings.showOnionSkin && currentFrame > project.settings.startFrame
-        ? evaluateCharacterAtFrame(project, Math.max(project.settings.startFrame, currentFrame - project.settings.onionBefore))
+        ? evaluateCharacterAtFrame(project, Math.max(project.settings.startFrame, currentFrame - project.settings.onionBefore), activeCharacterId)
         : null,
-    [project, currentFrame]
+    [project, currentFrame, activeCharacterId]
   );
 
   const nextGhostCharacter = useMemo(
     () =>
       project.settings.showOnionSkin && currentFrame < project.settings.endFrame
-        ? evaluateCharacterAtFrame(project, Math.min(project.settings.endFrame, currentFrame + project.settings.onionAfter))
+        ? evaluateCharacterAtFrame(project, Math.min(project.settings.endFrame, currentFrame + project.settings.onionAfter), activeCharacterId)
         : null,
-    [project, currentFrame]
+    [project, currentFrame, activeCharacterId]
   );
 
   const allAssets = useMemo(() => {
@@ -1580,7 +1578,7 @@ export default function App() {
   const handleRenderFrameSvg = useCallback(
     async (frame: number): Promise<string> => {
       const charVisible = project.layers.some((l) => l.kind === 'character' && l.visible);
-      const charAtFrame = evaluateCharacterAtFrame(project, frame);
+      const sceneCharactersAtFrame = evaluateSceneCharactersAtFrame(project, frame);
       const markup = renderToStaticMarkup(
         <svg xmlns="http://www.w3.org/2000/svg" width="960" height="600" viewBox="-480 -300 960 600">
           {project.scene.props
@@ -1599,11 +1597,11 @@ export default function App() {
                 </g>
               );
             })}
-          {charVisible && (
-            <g transform="translate(0, 48)">
-              <CharacterSvg character={charAtFrame} view={activeView} />
+          {charVisible && sceneCharactersAtFrame.map((character) => (
+            <g key={character.id} data-character-id={character.id} transform="translate(0, 48)">
+              <CharacterSvg character={character} view={activeView} />
             </g>
-          )}
+          ))}
           {project.shapes
             .filter((s) => s.visible)
             .map((s) => {
@@ -1639,14 +1637,14 @@ export default function App() {
 
   const handleRenderViewSvg = useCallback(
     async (view: TurnaroundView): Promise<string> => {
-      const charAtFrame = evaluateCharacterAtFrame(project, currentFrame);
+      const charAtFrame = evaluateCharacterAtFrame(project, currentFrame, activeCharacterId);
       return renderToStaticMarkup(
         <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-150 -210 300 410">
           <CharacterSvg character={charAtFrame} view={view} />
         </svg>
       );
     },
-    [project, currentFrame]
+    [project, currentFrame, activeCharacterId]
   );
 
   const handleSyncAudioMarkers = () => {
@@ -1658,14 +1656,18 @@ export default function App() {
     }));
     const newTrackId = `trk_lipsync_${activeCharacterId}_${Date.now()}`;
     mutateProject((prev) => {
-      const others = prev.tracks.filter((track) => {
+      const withAudioBinding = updateSceneCharacterById(prev, activeCharacterId, (character) => ({
+        ...character,
+        audioMediaItemId: prev.audio.mediaItemId || '__project_audio__',
+      }));
+      const others = withAudioBinding.tracks.filter((track) => {
         if (track.targetType !== 'viseme') return true;
         return track.characterId
           ? track.characterId !== activeCharacterId
-          : activeCharacterId !== prev.character.id;
+          : activeCharacterId !== withAudioBinding.character.id;
       });
       return {
-        ...prev,
+        ...withAudioBinding,
         tracks: [
           ...others,
           {

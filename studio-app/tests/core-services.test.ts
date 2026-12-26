@@ -10,7 +10,7 @@ import {
 } from '../src/services/vectorNodes';
 import { applyEasing, applySkinWeightToRotation, computeCustomBoneSegments, normalizeSkinWeights, resolveParentFollowOffset, smoothSkinWeights, solveTwoBoneIK, type TransformableRef } from '../src/services/rigMath';
 import { createDefaultProject } from '../src/data/presets';
-import { evaluateCharacterAtFrame, serializeProjectForExport } from '../src/services/exporter';
+import { evaluateCharacterAtFrame, evaluateSceneCharactersAtFrame, serializeProjectForExport } from '../src/services/exporter';
 import { evaluateBehaviorTransform, inferBehaviorForAsset } from '../src/services/libraryBehaviors';
 import { buildGroundedSceneProp, detectAssetCategory, convertAssetToSmartComponent, getGroundedPropCenterY } from '../src/services/smartComponent';
 import { collectRetainedMediaReferences, deleteObjectsAndAnimationsFromProject } from '../src/services/projectMutations';
@@ -190,6 +190,59 @@ test('project audio markers stay with the primary character and extra characters
     keyframes: [{ id: 'extra-viseme-kf', frame: 5, easing: 'linear', value: 'O' }],
   });
   assert.equal(evaluateCharacterAtFrame(project, 5, extra.id).viseme, 'O');
+});
+
+
+test('per-character audio source bindings isolate automatic project lip-sync', () => {
+  const project = createDefaultProject();
+  const extra = JSON.parse(JSON.stringify(project.character)) as typeof project.character;
+  extra.id = 'character-audio-extra';
+  extra.viseme = 'Rest';
+  project.scene.extraCharacters = [extra];
+  project.audio.mediaItemId = 'audio-media-primary';
+  project.audio.markers = [
+    { id: 'audio-marker-1', timeSec: 0.2, frame: 5, viseme: 'AI', label: 'AI' },
+  ];
+
+  // Backward compatibility: an unconfigured primary uses project audio; extras do not.
+  assert.equal(evaluateCharacterAtFrame(project, 5).viseme, 'AI');
+  assert.equal(evaluateCharacterAtFrame(project, 5, extra.id).viseme, 'Rest');
+
+  const boundExtra = updateSceneCharacterById(project, extra.id, (character) => ({
+    ...character,
+    audioMediaItemId: 'audio-media-primary',
+  }));
+  const primaryUnbound = updateSceneCharacterById(boundExtra, project.character.id, (character) => ({
+    ...character,
+    audioMediaItemId: null,
+  }));
+  assert.equal(evaluateCharacterAtFrame(primaryUnbound, 5).viseme, 'Rest');
+  assert.equal(evaluateCharacterAtFrame(primaryUnbound, 5, extra.id).viseme, 'AI');
+
+  const wrongSource = updateSceneCharacterById(primaryUnbound, extra.id, (character) => ({
+    ...character,
+    audioMediaItemId: 'different-audio-media',
+  }));
+  assert.equal(evaluateCharacterAtFrame(wrongSource, 5, extra.id).viseme, 'Rest');
+});
+
+test('scene frame evaluation returns every character with independent baked animation', () => {
+  const project = createDefaultProject();
+  const extra = JSON.parse(JSON.stringify(project.character)) as typeof project.character;
+  extra.id = 'character-export-extra';
+  extra.pose.headRot = -4;
+  project.scene.extraCharacters = [extra];
+  project.audio.markers = [];
+  project.tracks = [
+    track('primary-export-head', 'headRot', undefined, 'bone'),
+    { ...track('extra-export-head', 'headRot', undefined, 'bone'), characterId: extra.id },
+  ];
+
+  const characters = evaluateSceneCharactersAtFrame(project, 10);
+  assert.deepEqual(characters.map((character) => character.id), [project.character.id, extra.id]);
+  assert.equal(characters[0].pose.headRot, 10);
+  assert.equal(characters[1].pose.headRot, 10);
+  assert.equal(project.scene.extraCharacters[0].pose.headRot, -4, 'scene export evaluation does not mutate stored characters');
 });
 
 test('character frame evaluation rejects unknown scene character identities', () => {

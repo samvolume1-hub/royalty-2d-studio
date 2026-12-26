@@ -17,6 +17,11 @@ test('scene roster selects, edits, and deletes an independent character rig', as
   const extraId = extraRowTestId!.replace('scene-character-row-', '');
   await expect(inspector).toHaveAttribute('data-active-character-id', extraId);
 
+  await page.getByTestId('inspector-tab-layers').click();
+  const showCharacter = page.getByRole('button', { name: 'Show Character Rig' });
+  if (await showCharacter.count()) await showCharacter.click();
+  await page.getByTestId('inspector-tab-scene').click();
+
   // Select the primary first so the extra is rendered as a selectable scene instance.
   await page.getByTestId(`scene-character-row-${primaryId}`).click();
   await expect(inspector).toHaveAttribute('data-active-character-id', primaryId!);
@@ -32,6 +37,12 @@ test('scene roster selects, edits, and deletes an independent character rig', as
   await expect(positionX).toHaveValue('180');
   await positionX.fill('240');
   await expect(positionX).toHaveValue('240');
+  const positionY = page.getByTestId('scene-character-position-y');
+  await positionY.fill('35');
+  await expect(positionY).toHaveValue('35');
+  // The cloned Idle Breathe track owns rootY at frame 1 (value 0); rootX remains the independent scene offset.
+  const renderedCharacterRoot = page.locator(`[id="character_${extraId}"]`).first();
+  await expect(renderedCharacterRoot).toHaveAttribute('transform', 'translate(240, 0) rotate(0)');
   await page.getByTestId(`scene-character-row-${primaryId}`).click();
   await expect(positionX).toHaveValue('0');
   await page.getByTestId(`scene-character-row-${extraId}`).click();
