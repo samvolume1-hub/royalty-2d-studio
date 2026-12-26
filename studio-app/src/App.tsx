@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createCloudProjectVersion, uploadCloudFile } from './services/cloud';
-import { deleteLocalMediaBlob, markLocalMediaUploaded, saveLocalMediaBlob } from './services/offlineMedia';
-import { deleteObjectsAndAnimationsFromProject } from './services/projectMutations';
+import { createCloudProjectVersion, deleteCloudAsset, uploadCloudFile } from './services/cloud';
+import { deleteLocalMediaBlob, listLocalMediaForProject, markLocalMediaUploaded, saveLocalMediaBlob } from './services/offlineMedia';
+import { collectRetainedMediaReferences, deleteObjectsAndAnimationsFromProject } from './services/projectMutations';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   AccessoryId,
@@ -195,6 +195,7 @@ export default function App() {
 
   // Save state & toast
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'dirty' | 'local'>('saved');
+  const [projectHydrated, setProjectHydrated] = useState(false);
   const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'warning' | 'error' } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -241,6 +242,7 @@ export default function App() {
           setSaveStatus(pendingSyncCount > 0 ? 'local' : 'saved');
         }
       }
+      if (mounted) setProjectHydrated(true);
     })();
     return () => {
       mounted = false;
@@ -289,6 +291,44 @@ export default function App() {
     }, 1200);
     return () => window.clearTimeout(timer);
   }, [project, saveStatus, notify]);
+
+  // Media remains recoverable while any undo/redo snapshot can restore it.
+  // Once the saved project and its history no longer reference a media record,
+  // remove its cloud object first and then its local Blob. A reload clears history,
+  // so abandoned media is reclaimed on the next project hydration.
+  useEffect(() => {
+    if (!projectHydrated || saveStatus !== 'saved') return;
+    const retained = collectRetainedMediaReferences([project, ...historyPast, ...historyFuture], project.id);
+    let cancelled = false;
+
+    const cleanupOrphanedMedia = async () => {
+      const records = await listLocalMediaForProject(project.id);
+      for (const record of records) {
+        if (cancelled) return;
+        if (retained.mediaIds.has(record.id)) continue;
+
+        if (record.cloudAssetId && !retained.cloudAssetIds.has(record.cloudAssetId)) {
+          try {
+            await deleteCloudAsset(record.cloudAssetId);
+          } catch {
+            if (!cancelled) notify(`Cloud cleanup for "${record.name}" is pending; the local copy has been kept safely.`, 'warning');
+            continue;
+          }
+        }
+
+        try {
+          await deleteLocalMediaBlob(record.id);
+        } catch {
+          if (!cancelled) notify(`Local cleanup for "${record.name}" could not finish; it will be retried after reload.`, 'warning');
+        }
+      }
+    };
+
+    void cleanupOrphanedMedia().catch(() => {
+      if (!cancelled) notify('Media cleanup could not finish. No referenced project media was removed.', 'warning');
+    });
+    return () => { cancelled = true; };
+  }, [projectHydrated, project.id, project.mediaItems, project.audio.cloudAssetId, historyPast, historyFuture, saveStatus, notify]);
 
   // Mutator with Undo/Redo snapshot history
   const mutateProject = useCallback((updater: (prev: StudioProject) => StudioProject, pushHistory = true) => {
@@ -2112,7 +2152,7 @@ export default function App() {
                   return { ...p, mediaItems: updatedItems, audio: nextAudio };
                 }, false);
               }}
-              onDeleteMediaItem={(id) => { void deleteLocalMediaBlob(id); deleteObjectsAndAnimations('media', [id]); }}
+              onDeleteMediaItem={(id) => deleteObjectsAndAnimations('media', [id])
               onSwitchToSelectPoints={() => {
                 setWorkspace('draw');
                 setActiveTool('select_points');
