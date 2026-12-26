@@ -176,8 +176,9 @@ export async function clearLocalMediaPendingDeletion(id: string): Promise<void> 
       request.onsuccess = () => {
         const record = request.result as OfflineMediaRecord | undefined;
         if (record?.deletionPending) {
-          const { deletionPending: _deletionPending, ...rest } = record;
-          store.put(rest);
+          const restored: OfflineMediaRecord = { ...record };
+          delete restored.deletionPending;
+          store.put(restored);
         }
       };
       request.onerror = () => reject(request.error || new Error('Unable to restore media after undo.'));
