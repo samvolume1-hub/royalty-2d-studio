@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import JSZip from 'jszip';
 
 async function openRigWorkspace(page: import('@playwright/test').Page) {
   await page.goto('/');
@@ -113,5 +115,42 @@ test('custom rig hierarchy survives reload and renders across turnaround views',
   for (const view of ['Front', 'Side', 'Back']) {
     await page.getByRole('button', { name: view, exact: true }).click();
     await expect(page.locator('[data-testid^="custom-bone-bone_"]').first()).toBeVisible();
+  }
+});
+
+
+test('editable rig package contains the saved custom hierarchy, weights, and five turnaround SVGs', async ({ page }) => {
+  await openRigWorkspace(page);
+  await page.getByRole('textbox', { name: 'Custom bone name' }).fill('Package Tail');
+  await page.getByRole('button', { name: 'Add custom bone' }).click();
+  await page.getByRole('button', { name: 'Select custom bone Package Tail' }).click();
+
+  const weight = page.getByRole('slider', { name: 'Skin weight arm_l' });
+  await weight.focus();
+  await weight.press('Home');
+  for (let i = 0; i < 13; i += 1) await weight.press('ArrowRight');
+  await expect(weight).toHaveValue('0.65');
+
+  await page.locator('header nav').getByRole('button', { name: 'Export', exact: true }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download Rigged Character ZIP' }).click(),
+  ]);
+  const downloadPath = await download.path();
+  if (!downloadPath) throw new Error('Rig package download did not produce a file path.');
+  const archive = await JSZip.loadAsync(await readFile(downloadPath));
+  const rigPath = Object.keys(archive.files).find((name) => name.endsWith('/rig_and_properties.json'));
+  expect(rigPath).toBeTruthy();
+  const rig = JSON.parse(await archive.file(rigPath!)!.async('string'));
+  expect(rig.character.customBones.some((bone: { name: string }) => bone.name === 'Package Tail')).toBe(true);
+  expect(rig.character.boneWeights.arm_l).toBe(0.65);
+
+  const root = rigPath!.slice(0, -'rig_and_properties.json'.length);
+  const turnaroundFiles = Object.keys(archive.files).filter((name) =>
+    name.startsWith(root + 'views/') && name.endsWith('.svg')
+  );
+  expect(turnaroundFiles).toHaveLength(5);
+  for (const view of ['front', 'three_quarter', 'side', 'back', 'top']) {
+    expect(turnaroundFiles.some((name) => name.endsWith(`_${view}.svg`))).toBe(true);
   }
 });
