@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { AssetRecord, StudioProject, VectorPoint, VectorShape } from '../src/types/studio';
+import type { AnimationTrack, AssetRecord, StudioProject, VectorPoint, VectorShape } from '../src/types/studio';
 import {
   buildPathFromPoints,
   insertPointOnSegment,
@@ -13,7 +13,7 @@ import { createDefaultProject } from '../src/data/presets';
 import { evaluateCharacterAtFrame } from '../src/services/exporter';
 import { evaluateBehaviorTransform, inferBehaviorForAsset } from '../src/services/libraryBehaviors';
 import { detectAssetCategory, convertAssetToSmartComponent } from '../src/services/smartComponent';
-import { deleteObjectsAndAnimationsFromProject } from '../src/services/projectMutations';
+import { collectRetainedMediaReferences, deleteObjectsAndAnimationsFromProject } from '../src/services/projectMutations';
 import { getProjectSyncDecision, serializeProjectForStorage, validateProjectImport, withProjectCloudSaveLock, preserveCloudMediaReferences } from '../src/services/storage';
 
 function asset(overrides: Partial<AssetRecord> = {}): AssetRecord {
@@ -34,9 +34,9 @@ function shape(id: string, layerId = 'layer-a', links: Partial<VectorShape> = {}
   };
 }
 
-function track(id: string, targetKey: string, ownerId?: string) {
+function track(id: string, targetKey: string, ownerId?: string, targetType: AnimationTrack['targetType'] = 'shape') {
   return {
-    id, name: id, targetType: 'shape' as const, targetKey, ownerId,
+    id, name: id, targetType, targetKey, ownerId,
     visible: true, locked: false, color: '#fff',
     keyframes: [
       { id: id + '-0', frame: 0, easing: 'linear' as const, value: 0 },
@@ -252,6 +252,105 @@ test('layer deletion removes its shapes and all animation records targeting thos
   assert.deepEqual(result.project.shapes.map((item) => item.id), ['shape-child', 'shape-other']);
   assert.deepEqual(result.project.tracks.map((item) => item.id), ['track-child', 'track-other']);
   assert.equal(result.project.shapes.find((item) => item.id === 'shape-child')?.parentId, null);
+});
+
+
+test('layer deletion also removes layer-owned animation tracks and keyframes', () => {
+  const input = projectFixture();
+  input.tracks.push(track('track-layer-a', 'layer-a:opacity', 'layer-a', 'layer'));
+  const result = deleteObjectsAndAnimationsFromProject(input, 'layer', ['layer-a']);
+  assert.deepEqual(result.project.tracks.map((item) => item.id), ['track-child', 'track-other']);
+  assert.equal(result.removedTracks, 2);
+  assert.equal(result.removedKeyframes, 4);
+});
+
+test('prop deletion removes prop tracks and clears every surviving parent/follow reference', () => {
+  const input = projectFixture();
+  const prop = (id: string, links: Partial<StudioProject['scene']['props'][number]> = {}): StudioProject['scene']['props'][number] => ({
+    id, assetId: `asset-${id}`, name: id, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, layer: 'mid', ...links,
+  });
+  input.scene = { ...input.scene, props: [prop('prop-a'), prop('prop-child', { parentId: 'prop-a', followGoalId: 'prop-a' }), prop('prop-other')] };
+  input.shapes[1] = { ...input.shapes[1], parentId: 'prop-a', followGoalId: 'prop-a' };
+  input.tracks.push(track('track-prop-a', 'prop-a:position', 'prop-a', 'prop'), track('track-prop-other', 'prop-other:rotation', 'prop-other', 'prop'));
+
+  const result = deleteObjectsAndAnimationsFromProject(input, 'prop', ['prop-a']);
+  assert.deepEqual(result.project.scene.props.map((item) => item.id), ['prop-child', 'prop-other']);
+  assert.equal(result.project.scene.props[0].parentId, null);
+  assert.equal(result.project.scene.props[0].followGoalId, null);
+  assert.equal(result.project.shapes.find((item) => item.id === 'shape-child')?.parentId, null);
+  assert.equal(result.project.shapes.find((item) => item.id === 'shape-child')?.followGoalId, null);
+  assert.deepEqual(result.project.tracks.map((item) => item.id), ['track-a', 'track-child', 'track-other', 'track-prop-other']);
+  assert.equal(result.removedTracks, 1);
+  assert.equal(result.removedKeyframes, 2);
+});
+
+test('media deletion removes owned tracks and only clears the matching audio asset references', () => {
+  const input = projectFixture();
+  const media = (id: string, name: string, kind: 'audio' | 'image', cloudAssetId: string): NonNullable<StudioProject['mediaItems']>[number] => ({
+    id, name, kind, mimeType: kind === 'audio' ? 'audio/wav' : 'image/png', cloudAssetId,
+    visible: true, opacity: 1, x: 0, y: 0, scale: 1,
+  });
+  input.mediaItems = [
+    media('audio-a', 'dialogue.wav', 'audio', 'cloud-a'),
+    media('audio-b', 'dialogue.wav', 'audio', 'cloud-b'),
+    media('image-a', 'still.png', 'image', 'cloud-image'),
+  ];
+  input.audio = {
+    fileName: 'dialogue.wav', durationSec: 3, samplePeaks: [0.2, 0.7], volume: 1, muted: false,
+    dialogueText: 'Hello', markers: [{ id: 'marker-a', timeSec: 0.5, frame: 12, viseme: 'AI', label: 'AI' }],
+    audioUrl: 'blob:dialogue', cloudAssetId: 'cloud-b',
+  };
+  input.tracks.push(
+    track('track-audio-a', 'audio-a:volume', 'audio-a', 'prop'),
+    track('track-audio-b', 'audio-b:volume', 'audio-b', 'prop'),
+    track('track-image', 'image-a:opacity', 'image-a', 'prop'),
+  );
+
+  const firstDelete = deleteObjectsAndAnimationsFromProject(input, 'media', ['audio-a']);
+  assert.deepEqual(firstDelete.project.mediaItems?.map((item) => item.id), ['audio-b', 'image-a']);
+  assert.equal(firstDelete.project.audio.cloudAssetId, 'cloud-b');
+  assert.equal(firstDelete.project.audio.fileName, 'dialogue.wav');
+  assert.deepEqual(firstDelete.project.audio.samplePeaks, [0.2, 0.7]);
+  assert.equal(firstDelete.project.audio.markers.length, 1);
+  assert.deepEqual(firstDelete.project.tracks.map((item) => item.id), ['track-a', 'track-child', 'track-other', 'track-audio-b', 'track-image']);
+
+  const secondDelete = deleteObjectsAndAnimationsFromProject(firstDelete.project, 'media', ['audio-b']);
+  assert.deepEqual(secondDelete.project.mediaItems?.map((item) => item.id), ['image-a']);
+  assert.equal(secondDelete.project.audio.fileName, null);
+  assert.equal(secondDelete.project.audio.durationSec, 0);
+  assert.deepEqual(secondDelete.project.audio.samplePeaks, []);
+  assert.deepEqual(secondDelete.project.audio.markers, []);
+  assert.equal(secondDelete.project.audio.audioUrl, undefined);
+  assert.equal(secondDelete.project.audio.cloudAssetId, undefined);
+  assert.deepEqual(secondDelete.project.tracks.map((item) => item.id), ['track-a', 'track-child', 'track-other', 'track-image']);
+});
+
+test('undo and redo snapshots retain media IDs and cloud assets until no history can restore them', () => {
+  const base = projectFixture();
+  const media = {
+    id: 'media-undo', name: 'undo.wav', kind: 'audio' as const, mimeType: 'audio/wav', cloudAssetId: 'cloud-undo',
+    visible: true, opacity: 1, x: 0, y: 0, scale: 1,
+  };
+  const beforeDelete = {
+    ...base,
+    mediaItems: [media],
+    audio: { ...base.audio, fileName: 'undo.wav', cloudAssetId: 'cloud-undo' },
+  };
+  const afterDelete = {
+    ...beforeDelete,
+    mediaItems: [],
+    audio: { ...beforeDelete.audio, fileName: null, cloudAssetId: undefined },
+  };
+  const retained = collectRetainedMediaReferences([afterDelete, beforeDelete], base.id);
+  assert.ok(retained.mediaIds.has('media-undo'));
+  assert.ok(retained.cloudAssetIds.has('cloud-undo'));
+
+  const released = collectRetainedMediaReferences([afterDelete], base.id);
+  assert.equal(released.mediaIds.size, 0);
+  assert.equal(released.cloudAssetIds.size, 0);
+  const otherProject = { ...beforeDelete, id: 'different-project' };
+  const isolated = collectRetainedMediaReferences([afterDelete, otherProject], base.id);
+  assert.equal(isolated.mediaIds.size, 0, 'another project must not retain this project media');
 });
 
 
