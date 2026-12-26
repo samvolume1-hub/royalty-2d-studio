@@ -171,6 +171,7 @@ export function computeCustomBoneSegments(
 
   const g = computeCharacterGeometry(character.proportions);
   const p = character.pose;
+  const torsoRot = applySkinWeightToRotation(p.torsoRot, character.boneWeights?.torso ?? 1);
   const widthScale = view === 'side' ? 0.56 : view === 'three_quarter' ? 0.88 : 1;
   const shoulderX = g.shoulderOffsetX * widthScale;
   const hipX = g.hipJointOffsetX * widthScale;
@@ -194,19 +195,19 @@ export function computeCustomBoneSegments(
   };
 
   addBase('b_pelvis', { x: 0, y: 0 }, p.pelvisRot, 0);
-  addBase('b_torso', { x: 0, y: 0 }, 180 + p.torsoRot, g.torsoH);
-  addBase('b_neck', base.get('b_torso')!.end, 180 + p.torsoRot + p.neckRot, g.neckH);
-  addBase('b_head', base.get('b_neck')!.end, 180 + p.torsoRot + p.neckRot + p.headRot, g.headH * 0.44);
+  addBase('b_torso', { x: 0, y: 0 }, 180 + torsoRot, g.torsoH);
+  addBase('b_neck', base.get('b_torso')!.end, 180 + torsoRot + p.neckRot, g.neckH);
+  addBase('b_head', base.get('b_neck')!.end, 180 + torsoRot + p.neckRot + p.headRot, g.headH * 0.44);
 
-  const leftShoulder = rotatePoint({ x: -shoulderX, y: -(g.torsoH - 12) }, p.torsoRot);
-  addBase('b_sh_l', leftShoulder, p.torsoRot + p.shoulderLRot, g.upperArmLen);
-  addBase('b_el_l', base.get('b_sh_l')!.end, p.torsoRot + p.shoulderLRot + p.elbowLRot, g.forearmLen);
-  addBase('b_wr_l', base.get('b_el_l')!.end, p.torsoRot + p.shoulderLRot + p.elbowLRot + p.wristLRot, 22);
+  const leftShoulder = rotatePoint({ x: -shoulderX, y: -(g.torsoH - 12) }, torsoRot);
+  addBase('b_sh_l', leftShoulder, torsoRot + p.shoulderLRot, g.upperArmLen);
+  addBase('b_el_l', base.get('b_sh_l')!.end, torsoRot + p.shoulderLRot + p.elbowLRot, g.forearmLen);
+  addBase('b_wr_l', base.get('b_el_l')!.end, torsoRot + p.shoulderLRot + p.elbowLRot + p.wristLRot, 22);
 
-  const rightShoulder = rotatePoint({ x: shoulderX, y: -(g.torsoH - 12) }, p.torsoRot);
-  addBase('b_sh_r', rightShoulder, p.torsoRot + p.shoulderRRot, g.upperArmLen);
-  addBase('b_el_r', base.get('b_sh_r')!.end, p.torsoRot + p.shoulderRRot + p.elbowRRot, g.forearmLen);
-  addBase('b_wr_r', base.get('b_el_r')!.end, p.torsoRot + p.shoulderRRot + p.elbowRRot + p.wristRRot, 22);
+  const rightShoulder = rotatePoint({ x: shoulderX, y: -(g.torsoH - 12) }, torsoRot);
+  addBase('b_sh_r', rightShoulder, torsoRot + p.shoulderRRot, g.upperArmLen);
+  addBase('b_el_r', base.get('b_sh_r')!.end, torsoRot + p.shoulderRRot + p.elbowRRot, g.forearmLen);
+  addBase('b_wr_r', base.get('b_el_r')!.end, torsoRot + p.shoulderRRot + p.elbowRRot + p.wristRRot, 22);
 
   addBase('b_hip_l', { x: -hipX, y: 0 }, p.hipLRot, g.thighLen);
   addBase('b_kn_l', base.get('b_hip_l')!.end, p.hipLRot + p.kneeLRot, g.shinLen);
@@ -530,6 +531,15 @@ export function normalizeSkinWeights(weights: Record<string, number>): Record<st
     result[k] = clamp(Number.isFinite(v) ? v : 0, 0, 1);
   }
   return result;
+}
+
+/**
+ * Apply a normalized skin influence to a joint's local rotation.
+ * A weight of 0 leaves the region undeformed; 1 applies the full pose.
+ */
+export function applySkinWeightToRotation(rotation: number, weight: number): number {
+  const influence = clamp(Number.isFinite(weight) ? weight : 1, 0, 1);
+  return Number((rotation * influence).toFixed(4));
 }
 
 /**
