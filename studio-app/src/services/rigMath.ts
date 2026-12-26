@@ -502,7 +502,8 @@ export function resolveParentFollowOffset(
   visited = new Set<string>()
 ): { dx: number; dy: number; dRot: number } {
   if (visited.has(id)) return { dx: 0, dy: 0, dRot: 0 };
-  visited.add(id);
+  const branchVisited = new Set(visited);
+  branchVisited.add(id);
   const item = refsById.get(id);
   if (!item) return { dx: 0, dy: 0, dRot: 0 };
 
@@ -510,21 +511,30 @@ export function resolveParentFollowOffset(
   let dy = 0;
   let dRot = 0;
 
-  if (item.parentId && refsById.has(item.parentId)) {
-    const p = refsById.get(item.parentId)!;
-    const pKf = evaluateObjectTransformAtFrame(tracks, p.id, p.baseX, p.baseY, p.baseRot, frame);
-    const pChain = resolveParentFollowOffset(p.id, refsById, tracks, frame, visited);
-    dx += pKf.dx + pChain.dx;
-    dy += pKf.dy + pChain.dy;
-    dRot += pKf.dRot + pChain.dRot;
+  if (item.parentId && item.parentId !== id && refsById.has(item.parentId)) {
+    const parent = refsById.get(item.parentId)!;
+    const parentFrame = evaluateObjectTransformAtFrame(tracks, parent.id, parent.baseX, parent.baseY, parent.baseRot, frame);
+    const parentChain = resolveParentFollowOffset(parent.id, refsById, tracks, frame, new Set(branchVisited));
+    const parentRotation = parentFrame.dRot + parentChain.dRot;
+    const radians = (parentRotation * Math.PI) / 180;
+    const relativeX = item.baseX - parent.baseX;
+    const relativeY = item.baseY - parent.baseY;
+    const rotatedX = relativeX * Math.cos(radians) - relativeY * Math.sin(radians);
+    const rotatedY = relativeX * Math.sin(radians) + relativeY * Math.cos(radians);
+
+    dx += parentFrame.dx + parentChain.dx + rotatedX - relativeX;
+    dy += parentFrame.dy + parentChain.dy + rotatedY - relativeY;
+    dRot += parentRotation;
   }
 
-  if (item.followGoalId && refsById.has(item.followGoalId)) {
-    const g = refsById.get(item.followGoalId)!;
+  if (item.followGoalId && item.followGoalId !== id && item.followGoalId !== item.parentId && refsById.has(item.followGoalId)) {
+    const goal = refsById.get(item.followGoalId)!;
     const strength = clamp(item.followStrength ?? 0.5, 0, 1);
-    const gKf = evaluateObjectTransformAtFrame(tracks, g.id, g.baseX, g.baseY, g.baseRot, frame);
-    dx += (gKf.x - item.baseX) * strength;
-    dy += (gKf.y - item.baseY) * strength;
+    const goalFrame = evaluateObjectTransformAtFrame(tracks, goal.id, goal.baseX, goal.baseY, goal.baseRot, frame);
+    const goalChain = resolveParentFollowOffset(goal.id, refsById, tracks, frame, new Set(branchVisited));
+    dx += (goalFrame.dx + goalChain.dx) * strength;
+    dy += (goalFrame.dy + goalChain.dy) * strength;
+    dRot += (goalFrame.dRot + goalChain.dRot) * strength;
   }
 
   return { dx, dy, dRot };
