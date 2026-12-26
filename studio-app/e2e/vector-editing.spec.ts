@@ -263,3 +263,24 @@ test('Fill tool changes a closed vector shape fill without altering its geometry
   await expect(shape).toHaveAttribute('fill', '#2A7FFF');
   expect(await shape.getAttribute('d')).toBe(beforePath);
 });
+
+
+test('Fill tool can target the interior of a closed path whose current fill is none', async ({ page }) => {
+  await page.goto('/');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <rect x="10" y="10" width="80" height="80" fill="none" stroke="#181A1D" stroke-width="2" />
+  </svg>`;
+  await page.locator('input[type="file"][accept*=".svg"]').setInputFiles({
+    name: 'T5-unfilled-rectangle.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(svg),
+  });
+
+  await expect(page.getByText(/Imported 1 editable vector shape\(s\)/)).toBeVisible();
+  const stage = page.locator('.checker-bg svg').first();
+  const shape = stage.locator('path').last();
+  await expect(shape).toHaveAttribute('fill', 'none');
+  await page.keyboard.press('g');
+  await shape.click({ position: { x: 35, y: 35 } });
+  await expect(shape).toHaveAttribute('fill', '#D6B64C');
+});
