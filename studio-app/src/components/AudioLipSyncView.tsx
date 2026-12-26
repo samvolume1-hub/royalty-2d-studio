@@ -226,7 +226,7 @@ export const AudioLipSyncView: React.FC<AudioLipSyncViewProps> = ({
             >
               <option value="">Unlinked / session import</option>
               {(project.mediaItems || []).filter((item) => item.kind === 'audio').map((item) => (
-                <option key={item.id} value={item.id}>{item.name}</option>
+                <option key={item.id} value={item.id}>{item.name} · {item.id.slice(-6)}</option>
               ))}
             </select>
           </label>
