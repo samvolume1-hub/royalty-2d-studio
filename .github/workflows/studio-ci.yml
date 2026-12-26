@@ -67,3 +67,15 @@ jobs:
           T4_PREVIEW_URL: https://royalty-2d-studio-t4-preview.onrender.com
       - name: Production build
         run: npm run build
+      - name: Wait for production to serve this commit
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: node scripts/wait-for-production-deploy.mjs
+        env:
+          STUDIO_BASE_URL: https://royalty-2d-studio.onrender.com
+          EXPECTED_COMMIT: ${{ github.sha }}
+      - name: Live production project-scoped asset deletion isolation
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: npm run test:e2e:cloud:assets
+        env:
+          STUDIO_BASE_URL: https://royalty-2d-studio.onrender.com
+          TEST_PROJECT_SCOPED_DELETE: 'true'
