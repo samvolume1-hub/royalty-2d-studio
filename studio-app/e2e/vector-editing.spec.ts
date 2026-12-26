@@ -323,7 +323,8 @@ test('Eyedropper samples solid vector fills and falls back to stroke color', asy
     buffer: Buffer.from(svg),
   });
   await expect(page.getByText(/Imported 1 editable vector shape\(s\)/)).toBeVisible();
-  const importedShape = stage.locator('path').last();
+  const importedShape = stage.locator('path[stroke="#123456"]').last();
+  await expect(importedShape).toHaveAttribute('fill', 'none');
   await importedShape.click({ position: { x: 35, y: 35 } });
   await expect(page.locator('input[title="Active Draw Color"]')).toHaveValue('#123456');
 });
