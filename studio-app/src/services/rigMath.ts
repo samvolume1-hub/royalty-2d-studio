@@ -527,7 +527,14 @@ export function resolveParentFollowOffset(
     dRot += parentRotation;
   }
 
-  if (item.followGoalId && item.followGoalId !== id && item.followGoalId !== item.parentId && refsById.has(item.followGoalId)) {
+  const parentChainIds = new Set<string>();
+  let ancestorId = item.parentId;
+  while (ancestorId && !parentChainIds.has(ancestorId)) {
+    parentChainIds.add(ancestorId);
+    ancestorId = refsById.get(ancestorId)?.parentId;
+  }
+
+  if (item.followGoalId && item.followGoalId !== id && !parentChainIds.has(item.followGoalId) && refsById.has(item.followGoalId)) {
     const goal = refsById.get(item.followGoalId)!;
     const strength = clamp(item.followStrength ?? 0.5, 0, 1);
     const goalFrame = evaluateObjectTransformAtFrame(tracks, goal.id, goal.baseX, goal.baseY, goal.baseRot, frame);
