@@ -587,7 +587,7 @@ test('scene props inherit animated transforms from vector shapes and respect mid
   await page.getByTestId('workspace-tab-scene').click();
   await expect(page.getByTestId('workspace-tab-scene')).toHaveAttribute('data-active', 'true');
   const child = page.locator('[data-scene-prop-id="t8-cross-type-child"]').first();
-  await expect(child).toBeVisible();
+  await expect(child).toHaveAttribute('transform', /translate\\(120, 80\\)/);
   await expect(child).toHaveAttribute('transform', /translate\(120, 80\)/);
 
   const layerOrder = await page.locator('[data-scene-prop-id]').evaluateAll((elements) =>
