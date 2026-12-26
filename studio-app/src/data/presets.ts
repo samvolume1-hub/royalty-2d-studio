@@ -604,8 +604,13 @@ export function stripDeletedBaseCharacters(project: StudioProject): { project: S
     (ec) => !DELETED_BASE_CHARACTER_IDS.has(ec.id) && !DELETED_BASE_MASTER_IDS.has(ec.masterId)
   );
   const extrasChanged = filteredExtras.length !== (project.scene.extraCharacters || []).length;
+  const retainedExtraIds = new Set(filteredExtras.map((character) => character.id));
+  const filteredCharacterAudio = Object.fromEntries(
+    Object.entries(project.characterAudio || {}).filter(([characterId]) => retainedExtraIds.has(characterId))
+  );
+  const audioBindingsChanged = Object.keys(filteredCharacterAudio).length !== Object.keys(project.characterAudio || {}).length;
 
-  if (!isDeletedMain && !hasLegacyCharLayer && !extrasChanged) {
+  if (!isDeletedMain && !hasLegacyCharLayer && !extrasChanged && !audioBindingsChanged) {
     return { project, changed: false };
   }
 
@@ -629,6 +634,7 @@ export function stripDeletedBaseCharacters(project: StudioProject): { project: S
       scene: extrasChanged
         ? { ...project.scene, extraCharacters: filteredExtras }
         : project.scene,
+      characterAudio: audioBindingsChanged ? filteredCharacterAudio : project.characterAudio,
     },
   };
 }
