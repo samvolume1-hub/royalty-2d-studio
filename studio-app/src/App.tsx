@@ -1645,6 +1645,7 @@ export default function App() {
       easing: 'step' as EasingType,
       value: m.viseme,
     }));
+    const newTrackId = `trk_lipsync_${activeCharacterId}_${Date.now()}`;
     mutateProject((prev) => {
       const others = prev.tracks.filter((track) => {
         if (track.targetType !== 'viseme') return true;
@@ -1657,7 +1658,7 @@ export default function App() {
         tracks: [
           ...others,
           {
-            id: `trk_lipsync_${activeCharacterId}_${Date.now()}`,
+            id: newTrackId,
             name: `${activeCharacter.name} Audio Lip-Sync`,
             targetType: 'viseme',
             targetKey: 'viseme',
@@ -1670,6 +1671,7 @@ export default function App() {
         ],
       };
     });
+    setSelectedTrackId(newTrackId);
     notify(`Synced ${kfs.length} viseme keyframes for ${activeCharacter.name}.`, 'info');
   };
 
@@ -2164,11 +2166,11 @@ export default function App() {
               onApplyMotionPreset={(presetId) => {
                 const preset = MOTION_PRESETS.find((mp) => mp.id === presetId);
                 if (!preset) return;
+                const replacementTracks = (JSON.parse(JSON.stringify(preset.tracks)) as AnimationTrack[]).map((track) => ({
+                  ...track,
+                  ...(activeCharacterId === project.character.id ? { characterId: undefined } : { characterId: activeCharacterId }),
+                }));
                 mutateProject((p) => {
-                  const replacementTracks = (JSON.parse(JSON.stringify(preset.tracks)) as AnimationTrack[]).map((track) => ({
-                    ...track,
-                    ...(activeCharacterId === p.character.id ? { characterId: undefined } : { characterId: activeCharacterId }),
-                  }));
                   const preservedTracks = p.tracks.filter((track) => {
                     const isCharacterTrack = track.targetType === 'bone' || track.targetType === 'morph' || track.targetType === 'viseme';
                     if (!isCharacterTrack) return true;
@@ -2182,13 +2184,16 @@ export default function App() {
                     tracks: [...preservedTracks, ...replacementTracks],
                   };
                 });
+                setSelectedTrackId(replacementTracks[0]?.id ?? null);
                 setSelectedKeyframes([]);
                 setSelectedKeyframeId(null);
                 setCurrentFrame(1);
                 setIsPlaying(true);
                 notify(`Applied motion preset: ${preset.name} to ${activeCharacter.name}.`, 'info');
               }}
-              onAddTrack={(targetKey, name, targetType) =>
+              onAddTrack={(targetKey, name, targetType) => {
+                const timestamp = Date.now();
+                const newTrackId = `trk_${activeCharacterId}_${timestamp}`;
                 mutateProject((p) => {
                   const character = getSceneCharacterById(p, activeCharacterId);
                   const initialValue = targetType === 'bone'
@@ -2198,13 +2203,12 @@ export default function App() {
                       : targetType === 'viseme'
                         ? character?.viseme ?? 'Rest'
                         : 0;
-                  const timestamp = Date.now();
                   return {
                     ...p,
                     tracks: [
                       ...p.tracks,
                       {
-                        id: `trk_${activeCharacterId}_${timestamp}`,
+                        id: newTrackId,
                         name,
                         targetType,
                         targetKey,
@@ -2218,8 +2222,9 @@ export default function App() {
                       },
                     ],
                   };
-                })
-              }
+                });
+                setSelectedTrackId(newTrackId);
+              }}
               onDeleteTrack={(tid) => {
                 mutateProject((p) => ({ ...p, tracks: p.tracks.filter((t) => t.id !== tid) }));
                 setSelectedKeyframes((prev) => prev.filter((item) => item.trackId !== tid));
