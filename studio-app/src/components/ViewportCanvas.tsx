@@ -1211,6 +1211,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
       opacity: s.opacity,
       transform: behTransform,
       style: behEval?.filterCss ? { filter: behEval.filterCss } : undefined,
+      pointerEvents: activeTool === 'fill' ? 'all' : undefined,
       className:
         activeTool === 'select' || activeTool === 'move'
           ? 'cursor-move'
