@@ -1857,7 +1857,7 @@ export default function App() {
                         <button type="button" disabled={historyPast.length === 0} onClick={() => { handleUndo(); setOpenMenu(null); }} className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#383D44] disabled:opacity-40"><span>Undo</span><span className="text-[#7D8590] font-mono text-[10px]">Ctrl+Z</span></button>
                         <button type="button" disabled={historyFuture.length === 0} onClick={() => { handleRedo(); setOpenMenu(null); }} className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#383D44] disabled:opacity-40"><span>Redo</span><span className="text-[#7D8590] font-mono text-[10px]">Ctrl+Shift+Z</span></button>
                         <div className="my-1 border-t border-[#3E434B]" />
-                        <button type="button" onClick={() => { mutateProject((p) => ({ ...p, character: { ...p.character, pose: { ...DEFAULT_POSE } } })); setOpenMenu(null); }} className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#383D44]">Reset Character Pose</button>
+                        <button type="button" onClick={() => { mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({ ...character, pose: { ...DEFAULT_POSE } }))); setOpenMenu(null); }} className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#383D44]">Reset Character Pose</button>
                       </>
                     )}
                     {menuId === 'view' && (
