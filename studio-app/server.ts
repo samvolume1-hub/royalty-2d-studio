@@ -152,6 +152,7 @@ async function startServer() {
     res.json({
       ok: true,
       service: 'royalty-2d-studio',
+      version: process.env.RENDER_GIT_COMMIT || process.env.GITHUB_SHA || null,
       aiConfigured: hasKey,
       timestamp: new Date().toISOString(),
     });

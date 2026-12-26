@@ -324,6 +324,7 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
   const wav = makeSilentWav();
   const contexts: BrowserContext[] = [];
   let projectId: string | undefined;
+  let otherProjectId: string | undefined;
   let failedAssetId: string | undefined;
   let mediaAssetId: string | undefined;
   let mediaDownloadUrl: string | undefined;
@@ -422,6 +423,10 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
 
     const localProject = await readLocalProject(pageA, projectId!);
     expect(localProject, 'the imported project must remain available in local IndexedDB').toBeTruthy();
+    await expect.poll(async () => {
+      const local = await readLocalProject(pageA, projectId!) as { mediaItems?: Array<{ cloudAssetId?: string }> } | undefined;
+      return local?.mediaItems?.some((item) => item.cloudAssetId === mediaAssetId) ?? false;
+    }, { timeout: 30_000 }).toBe(true);
 
     // Verify the application's own local-first autosave publishes the media reference.
     // Do not write directly through the test API: that would bypass the behavior under test.
@@ -433,6 +438,21 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     const savedProject = (await listProjects(api)).find((project) => project.id === projectId);
     expect(savedProject?.mediaItems?.some((item) => item.cloudAssetId === mediaAssetId)).toBe(true);
 
+    // Verify cross-project deletion only after the owning project has durably claimed this media asset.
+    if (process.env.TEST_PROJECT_SCOPED_DELETE === 'true') {
+      otherProjectId = await createProject(pageA, api, `T3-Other-${suffix}`);
+      expect(otherProjectId).not.toBe(projectId);
+      const crossProjectDelete = await api.delete(
+        `${baseURL}/api/cloud/projects/${encodeURIComponent(otherProjectId)}/assets/${encodeURIComponent(mediaAssetId!)}`,
+      );
+      expect(crossProjectDelete.ok(), 'project-scoped asset deletion should be available').toBe(true);
+      expect((await crossProjectDelete.json()).deleted).toBe(false);
+      expect((await listAssets(api)).some((asset) => asset.id === mediaAssetId)).toBe(true);
+      const removeOtherProject = await api.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(otherProjectId)}`);
+      expect(removeOtherProject.ok()).toBe(true);
+      otherProjectId = undefined;
+    }
+
     // Browser B starts with an empty profile and hydrates the media from its signed download URL.
     const contextB = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     contexts.push(contextB);
@@ -442,6 +462,16 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     await expect(pageB.getByText(audioFileName, { exact: true })).toBeVisible();
     const hydratedAudioSrc = await pageB.locator('audio[controls]:visible').evaluate((element) => (element as HTMLAudioElement).src);
     expect(hydratedAudioSrc.startsWith('blob:')).toBe(true);
+
+    if (process.env.TEST_PROJECT_SCOPED_DELETE === 'true') {
+      const ownProjectDelete = await api.delete(
+        `${baseURL}/api/cloud/projects/${encodeURIComponent(projectId!)}/assets/${encodeURIComponent(mediaAssetId!)}`,
+      );
+      expect(ownProjectDelete.ok(), 'the owning project must be able to delete its own media asset').toBe(true);
+      expect((await ownProjectDelete.json()).deleted).toBe(true);
+      await expect.poll(async () => (await listAssets(api)).some((asset) => asset.id === mediaAssetId)).toBe(false);
+      expect((await api.get(mediaDownloadUrl!)).status()).toBe(404);
+    }
 
     // Delete the disposable project; the server must remove its media object and metadata.
     await pageB.getByTitle('Projects Manager').click();
@@ -494,6 +524,9 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     await api.delete(`${baseURL}/api/cloud/assets/${encodeURIComponent(expiryAssetId!)}`);
     await expect.poll(async () => (await listAssets(api)).some((asset) => asset.id === expiryAssetId)).toBe(false);
   } finally {
+    if (otherProjectId) {
+      await api.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(otherProjectId)}`).catch(() => undefined);
+    }
     if (projectId) {
       await api.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(projectId)}`).catch(() => undefined);
     }

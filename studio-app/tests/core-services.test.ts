@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { AssetRecord, StudioProject, VectorPoint, VectorShape } from '../src/types/studio';
+import type { AnimationTrack, AssetRecord, StudioProject, VectorPoint, VectorShape } from '../src/types/studio';
 import {
   buildPathFromPoints,
   insertPointOnSegment,
@@ -8,12 +8,12 @@ import {
   parsePathDataToPoints,
   togglePointSmooth,
 } from '../src/services/vectorNodes';
-import { applyEasing, applySkinWeightToRotation, computeCustomBoneSegments, normalizeSkinWeights, smoothSkinWeights, solveTwoBoneIK } from '../src/services/rigMath';
+import { applyEasing, applySkinWeightToRotation, computeCustomBoneSegments, normalizeSkinWeights, resolveParentFollowOffset, smoothSkinWeights, solveTwoBoneIK, type TransformableRef } from '../src/services/rigMath';
 import { createDefaultProject } from '../src/data/presets';
-import { evaluateCharacterAtFrame } from '../src/services/exporter';
+import { evaluateCharacterAtFrame, serializeProjectForExport } from '../src/services/exporter';
 import { evaluateBehaviorTransform, inferBehaviorForAsset } from '../src/services/libraryBehaviors';
-import { detectAssetCategory, convertAssetToSmartComponent } from '../src/services/smartComponent';
-import { deleteObjectsAndAnimationsFromProject } from '../src/services/projectMutations';
+import { buildGroundedSceneProp, detectAssetCategory, convertAssetToSmartComponent, getGroundedPropCenterY } from '../src/services/smartComponent';
+import { collectRetainedMediaReferences, deleteObjectsAndAnimationsFromProject } from '../src/services/projectMutations';
 import { getProjectSyncDecision, serializeProjectForStorage, validateProjectImport, withProjectCloudSaveLock, preserveCloudMediaReferences } from '../src/services/storage';
 
 function asset(overrides: Partial<AssetRecord> = {}): AssetRecord {
@@ -34,9 +34,9 @@ function shape(id: string, layerId = 'layer-a', links: Partial<VectorShape> = {}
   };
 }
 
-function track(id: string, targetKey: string, ownerId?: string) {
+function track(id: string, targetKey: string, ownerId?: string, targetType: AnimationTrack['targetType'] = 'shape') {
   return {
-    id, name: id, targetType: 'shape' as const, targetKey, ownerId,
+    id, name: id, targetType, targetKey, ownerId,
     visible: true, locked: false, color: '#fff',
     keyframes: [
       { id: id + '-0', frame: 0, easing: 'linear' as const, value: 0 },
@@ -223,6 +223,115 @@ test('library behavior inference and evaluation are deterministic', () => {
   assert.notEqual(first.dRot, 0);
 });
 
+test('parented props inherit translation and rotate their local offset around the parent', () => {
+  const refs = new Map<string, TransformableRef>([
+    ['parent', { id: 'parent', baseX: 10, baseY: 20, baseRot: 0 }],
+    ['child', { id: 'child', baseX: 20, baseY: 20, baseRot: 0, parentId: 'parent' }],
+  ]);
+  const animated = (id: string, targetKey: string, ownerId: string, value: number) => ({
+    ...track(id, targetKey, ownerId, 'prop'),
+    keyframes: [
+      { id: `${id}-0`, frame: 0, easing: 'linear' as const, value: 0 },
+      { id: `${id}-10`, frame: 10, easing: 'linear' as const, value },
+    ],
+  });
+  const result = resolveParentFollowOffset('child', refs, [
+    animated('parent-x', 'parent:x', 'parent', 30),
+    animated('parent-rotation', 'parent:rotation', 'parent', 90),
+  ], 10);
+  assert.ok(Math.abs(result.dx - 10) < 0.0001);
+  assert.ok(Math.abs(result.dy - 10) < 0.0001);
+  assert.equal(result.dRot, 90);
+});
+
+test('follow goals apply target movement deltas proportionally without snapping to its absolute position', () => {
+  const refs = new Map<string, TransformableRef>([
+    ['follower', { id: 'follower', baseX: 100, baseY: 50, baseRot: 0, followGoalId: 'goal', followStrength: 0.5 }],
+    ['goal', { id: 'goal', baseX: 20, baseY: 30, baseRot: 0 }],
+  ]);
+  const animated = (id: string, targetKey: string, value: number) => ({
+    ...track(id, targetKey, 'goal', 'prop'),
+    keyframes: [
+      { id: `${id}-0`, frame: 0, easing: 'linear' as const, value: targetKey.endsWith(':rotation') ? 0 : Number(targetKey.endsWith(':x') ? 20 : 30) },
+      { id: `${id}-10`, frame: 10, easing: 'linear' as const, value },
+    ],
+  });
+  const result = resolveParentFollowOffset('follower', refs, [
+    animated('goal-x', 'goal:x', 40),
+    animated('goal-y', 'goal:y', 50),
+    animated('goal-rotation', 'goal:rotation', 90),
+  ], 10);
+  assert.equal(result.dx, 10);
+  assert.equal(result.dy, 10);
+  assert.equal(result.dRot, 45);
+});
+
+test('a follow goal already inherited through the parent chain is not applied twice', () => {
+  const refs = new Map<string, TransformableRef>([
+    ['grandparent', { id: 'grandparent', baseX: 0, baseY: 0, baseRot: 0 }],
+    ['parent', { id: 'parent', baseX: 10, baseY: 0, baseRot: 0, parentId: 'grandparent' }],
+    ['child', { id: 'child', baseX: 20, baseY: 0, baseRot: 0, parentId: 'parent', followGoalId: 'grandparent', followStrength: 1 }],
+  ]);
+  const grandparentX = {
+    ...track('grandparent-x', 'grandparent:x', 'grandparent', 'prop'),
+    keyframes: [
+      { id: 'grandparent-x-0', frame: 0, easing: 'linear' as const, value: 0 },
+      { id: 'grandparent-x-10', frame: 10, easing: 'linear' as const, value: 20 },
+    ],
+  };
+  const result = resolveParentFollowOffset('child', refs, [grandparentX], 10);
+  assert.equal(result.dx, 20);
+  assert.equal(result.dy, 0);
+});
+
+test('parent/follow cycles terminate safely without non-finite offsets', () => {
+  const refs = new Map<string, TransformableRef>([
+    ['a', { id: 'a', baseX: 0, baseY: 0, baseRot: 0, parentId: 'b', followGoalId: 'b' }],
+    ['b', { id: 'b', baseX: 10, baseY: 5, baseRot: 0, parentId: 'a', followGoalId: 'a' }],
+  ]);
+  const result = resolveParentFollowOffset('a', refs, [], 10);
+  assert.ok(Number.isFinite(result.dx));
+  assert.ok(Number.isFinite(result.dy));
+  assert.ok(Number.isFinite(result.dRot));
+});
+
+test('smart component placement grounds the full prop height and preserves explicit unglue state', () => {
+  const oak = asset({
+    name: 'Oak tree',
+    category: 'environments',
+    dimensions: { width: 100, height: 200 },
+    behavior: inferBehaviorForAsset({ name: 'Oak tree', category: 'environments', subcategory: 'nature', tags: ['tree'], vfxType: undefined }),
+  });
+  const grounded = buildGroundedSceneProp(oak, 400, true);
+  const unglued = buildGroundedSceneProp(oak, 400, false);
+  const halfHeight = Math.round((oak.dimensions.height * (oak.behavior?.autoScale || 1)) / 2);
+  assert.equal(grounded.width, 100);
+  assert.equal(grounded.height, 200);
+  assert.equal(grounded.y + halfHeight, 400);
+  assert.equal(getGroundedPropCenterY(400, 100, 200, 1, 1, 0), 300);
+  assert.equal(getGroundedPropCenterY(400, 100, 200, 1, 1, 90), 350);
+  assert.equal(grounded.grounded, true);
+  assert.equal(grounded.unglued, false);
+  assert.equal(unglued.y + halfHeight, 400);
+  assert.equal(unglued.grounded, false);
+  assert.equal(unglued.unglued, true);
+
+  const cloudBehavior = inferBehaviorForAsset({ name: 'Cloud', category: 'environments', subcategory: 'sky', tags: ['cloud'], vfxType: undefined });
+  const cloud = buildGroundedSceneProp(asset({ name: 'Cloud', category: 'environments', dimensions: { width: 100, height: 100 }, behavior: cloudBehavior }), 400, true);
+  assert.equal(cloud.y, -160);
+  assert.equal(cloud.grounded, false);
+  assert.equal(cloud.unglued, true);
+});
+
+test('library VFX assets infer active particle behaviors', () => {
+  const fire = inferBehaviorForAsset({ name: 'Campfire', category: 'vfx', subcategory: 'fire', tags: ['flame'], vfxType: 'fire' });
+  const explosion = inferBehaviorForAsset({ name: 'Explosion burst', category: 'vfx', subcategory: 'explosion', tags: ['blast'], vfxType: 'explosion' });
+  assert.equal(fire.type, 'fire_fx');
+  assert.equal(fire.enabled, true);
+  assert.equal(explosion.type, 'explosion_fx');
+  assert.equal(explosion.enabled, true);
+});
+
 test('smart component conversion classifies assets and retains conversion metadata', () => {
   assert.equal(detectAssetCategory('Red sports car'), 'vehicles');
   const converted = convertAssetToSmartComponent(asset({ name: 'Oak tree' }));
@@ -252,6 +361,110 @@ test('layer deletion removes its shapes and all animation records targeting thos
   assert.deepEqual(result.project.shapes.map((item) => item.id), ['shape-child', 'shape-other']);
   assert.deepEqual(result.project.tracks.map((item) => item.id), ['track-child', 'track-other']);
   assert.equal(result.project.shapes.find((item) => item.id === 'shape-child')?.parentId, null);
+});
+
+
+test('layer deletion also removes layer-owned animation tracks and keyframes', () => {
+  const input = projectFixture();
+  input.tracks.push(track('track-layer-a', 'layer-a:opacity', 'layer-a', 'layer'));
+  const result = deleteObjectsAndAnimationsFromProject(input, 'layer', ['layer-a']);
+  assert.deepEqual(result.project.tracks.map((item) => item.id), ['track-child', 'track-other']);
+  assert.equal(result.removedTracks, 2);
+  assert.equal(result.removedKeyframes, 4);
+});
+
+test('prop deletion removes prop tracks and clears every surviving parent/follow reference', () => {
+  const input = projectFixture();
+  const prop = (id: string, links: Partial<StudioProject['scene']['props'][number]> = {}): StudioProject['scene']['props'][number] => ({
+    id, assetId: `asset-${id}`, name: id, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, layer: 'mid', ...links,
+  });
+  input.scene = { ...input.scene, props: [prop('prop-a'), prop('prop-child', { parentId: 'prop-a', followGoalId: 'prop-a' }), prop('prop-other')] };
+  input.shapes[1] = { ...input.shapes[1], parentId: 'prop-a', followGoalId: 'prop-a' };
+  input.tracks.push(track('track-prop-a', 'prop-a:position', 'prop-a', 'prop'), track('track-prop-other', 'prop-other:rotation', 'prop-other', 'prop'));
+
+  const result = deleteObjectsAndAnimationsFromProject(input, 'prop', ['prop-a']);
+  assert.deepEqual(result.project.scene.props.map((item) => item.id), ['prop-child', 'prop-other']);
+  assert.equal(result.project.scene.props[0].parentId, null);
+  assert.equal(result.project.scene.props[0].followGoalId, null);
+  assert.equal(result.project.shapes.find((item) => item.id === 'shape-child')?.parentId, null);
+  assert.equal(result.project.shapes.find((item) => item.id === 'shape-child')?.followGoalId, null);
+  assert.deepEqual(result.project.tracks.map((item) => item.id), ['track-a', 'track-child', 'track-other', 'track-prop-other']);
+  assert.equal(result.removedTracks, 1);
+  assert.equal(result.removedKeyframes, 2);
+});
+
+test('media deletion removes owned tracks and only clears the matching audio asset references', () => {
+  const input = projectFixture();
+  const media = (id: string, name: string, kind: 'audio' | 'image', cloudAssetId: string): NonNullable<StudioProject['mediaItems']>[number] => ({
+    id, name, kind, mimeType: kind === 'audio' ? 'audio/wav' : 'image/png', cloudAssetId,
+    visible: true, opacity: 1, x: 0, y: 0, scale: 1,
+  });
+  input.mediaItems = [
+    media('audio-a', 'dialogue.wav', 'audio', 'cloud-a'),
+    media('audio-b', 'dialogue.wav', 'audio', 'cloud-b'),
+    media('image-a', 'still.png', 'image', 'cloud-image'),
+  ];
+  input.audio = {
+    fileName: 'dialogue.wav', durationSec: 3, samplePeaks: [0.2, 0.7], volume: 1, muted: false,
+    dialogueText: 'Hello', markers: [{ id: 'marker-a', timeSec: 0.5, frame: 12, viseme: 'AI', label: 'AI' }],
+    audioUrl: 'blob:dialogue', cloudAssetId: 'cloud-b', mediaItemId: 'audio-b',
+  };
+  input.tracks.push(
+    track('track-audio-a', 'audio-a:volume', 'audio-a', 'prop'),
+    track('track-audio-b', 'audio-b:volume', 'audio-b', 'prop'),
+    track('track-image', 'image-a:opacity', 'image-a', 'prop'),
+  );
+
+  const firstDelete = deleteObjectsAndAnimationsFromProject(input, 'media', ['audio-a']);
+  assert.deepEqual(firstDelete.project.mediaItems?.map((item) => item.id), ['audio-b', 'image-a']);
+  assert.deepEqual(firstDelete.project.pendingMediaAssetDeletes, [{ mediaId: 'audio-a', cloudAssetId: 'cloud-a' }]);
+  assert.equal(firstDelete.project.audio.cloudAssetId, 'cloud-b');
+  assert.equal(firstDelete.project.audio.fileName, 'dialogue.wav');
+  assert.deepEqual(firstDelete.project.audio.samplePeaks, [0.2, 0.7]);
+  assert.equal(firstDelete.project.audio.markers.length, 1);
+  assert.deepEqual(firstDelete.project.tracks.map((item) => item.id), ['track-a', 'track-child', 'track-other', 'track-audio-b', 'track-image']);
+
+  const secondDelete = deleteObjectsAndAnimationsFromProject(firstDelete.project, 'media', ['audio-b']);
+  assert.deepEqual(secondDelete.project.mediaItems?.map((item) => item.id), ['image-a']);
+  assert.deepEqual(secondDelete.project.pendingMediaAssetDeletes, [
+    { mediaId: 'audio-a', cloudAssetId: 'cloud-a' },
+    { mediaId: 'audio-b', cloudAssetId: 'cloud-b' },
+  ]);
+  assert.equal(secondDelete.project.audio.fileName, null);
+  assert.equal(secondDelete.project.audio.durationSec, 0);
+  assert.deepEqual(secondDelete.project.audio.samplePeaks, []);
+  assert.deepEqual(secondDelete.project.audio.markers, []);
+  assert.equal(secondDelete.project.audio.audioUrl, undefined);
+  assert.equal(secondDelete.project.audio.cloudAssetId, undefined);
+  assert.deepEqual(secondDelete.project.tracks.map((item) => item.id), ['track-a', 'track-child', 'track-other', 'track-image']);
+});
+
+test('undo and redo snapshots retain media IDs and cloud assets until no history can restore them', () => {
+  const base = projectFixture();
+  const media = {
+    id: 'media-undo', name: 'undo.wav', kind: 'audio' as const, mimeType: 'audio/wav', cloudAssetId: 'cloud-undo',
+    visible: true, opacity: 1, x: 0, y: 0, scale: 1,
+  };
+  const beforeDelete = {
+    ...base,
+    mediaItems: [media],
+    audio: { ...base.audio, fileName: 'undo.wav', cloudAssetId: 'cloud-undo' },
+  };
+  const afterDelete = {
+    ...beforeDelete,
+    mediaItems: [],
+    audio: { ...beforeDelete.audio, fileName: null, cloudAssetId: undefined },
+  };
+  const retained = collectRetainedMediaReferences([afterDelete, beforeDelete], base.id);
+  assert.ok(retained.mediaIds.has('media-undo'));
+  assert.ok(retained.cloudAssetIds.has('cloud-undo'));
+
+  const released = collectRetainedMediaReferences([afterDelete], base.id);
+  assert.equal(released.mediaIds.size, 0);
+  assert.equal(released.cloudAssetIds.size, 0);
+  const otherProject = { ...beforeDelete, id: 'different-project' };
+  const isolated = collectRetainedMediaReferences([afterDelete, otherProject], base.id);
+  assert.equal(isolated.mediaIds.size, 0, 'another project must not retain this project media');
 });
 
 
@@ -327,6 +540,21 @@ test('storage serialization strips transient blob URLs without mutating the live
   assert.equal(stored.mediaItems?.[0].objectUrl, undefined);
   assert.equal(input.audio.audioUrl, 'blob:temporary-audio');
   assert.equal(input.mediaItems[0].objectUrl, 'blob:temporary-image');
+});
+
+test('internal media deletion tombstones persist locally but never cross project import/export boundaries', () => {
+  const input = projectFixture();
+  input.pendingMediaAssetDeletes = [{ mediaId: 'deleted-media', cloudAssetId: 'private-cloud-asset' }];
+
+  const stored = serializeProjectForStorage(input);
+  assert.deepEqual(stored.pendingMediaAssetDeletes, input.pendingMediaAssetDeletes);
+
+  const exported = JSON.parse(serializeProjectForExport(input)) as StudioProject;
+  assert.equal(exported.pendingMediaAssetDeletes, undefined);
+
+  const imported = validateProjectImport(input);
+  assert.equal(imported.ok, true);
+  assert.deepEqual(imported.project?.pendingMediaAssetDeletes, []);
 });
 
 test('project import validation accepts a minimally valid project and rejects malformed data', () => {

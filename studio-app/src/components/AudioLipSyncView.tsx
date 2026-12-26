@@ -206,7 +206,7 @@ export const AudioLipSyncView: React.FC<AudioLipSyncViewProps> = ({
             type="button"
             title="Reset audio markers and preview"
             onClick={() => {
-              onUpdateAudio({ markers: [], fileName: null, durationSec: 0, samplePeaks: [] });
+              onUpdateAudio({ markers: [], fileName: null, durationSec: 0, samplePeaks: [], audioUrl: undefined, cloudAssetId: undefined, mediaItemId: undefined });
               onPreviewViseme('Rest');
               onNotify('Reset audio & lip-sync parameters to default.', 'info');
             }}

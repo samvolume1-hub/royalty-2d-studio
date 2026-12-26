@@ -289,7 +289,6 @@ router.delete('/projects/:projectId/assets/:id', async (req, res) => {
   }
 });
 
-
 router.get('/projects/:id/versions', async (req, res) => {
   if (!ready(res)) return;
   try {

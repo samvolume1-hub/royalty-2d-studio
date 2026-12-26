@@ -130,6 +130,21 @@ export async function readPendingLocalMedia(): Promise<OfflineMediaRecord[]> {
   }
 }
 
+export async function listLocalMediaForProject(projectId: string): Promise<OfflineMediaRecord[]> {
+  const db = await openMediaDb();
+  try {
+    return await new Promise<OfflineMediaRecord[]>((resolve, reject) => {
+      const tx = db.transaction(STORE_MEDIA, 'readonly');
+      const request = tx.objectStore(STORE_MEDIA).getAll();
+      request.onsuccess = () => resolve((request.result as OfflineMediaRecord[]).filter((record) => record.projectId === projectId));
+      request.onerror = () => reject(request.error || new Error('Unable to list local project media.'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+
 export async function deleteLocalMediaBlob(id: string): Promise<void> {
   const db = await openMediaDb();
   try {

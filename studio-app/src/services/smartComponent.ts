@@ -104,6 +104,21 @@ export function convertAssetToSmartComponent(asset: AssetRecord, defaultLayerId 
  * Places an AssetRecord onto the scene stage, applying its library rules, auto-behavior,
  * smart scaling, and grounding so it NEVER floats accidentally (unless explicitly unglued).
  */
+export function getGroundedPropCenterY(
+  groundY: number,
+  width: number,
+  height: number,
+  scaleX = 1,
+  scaleY = 1,
+  rotation = 0
+): number {
+  const halfWidth = (Math.abs(width * scaleX)) / 2;
+  const halfHeight = (Math.abs(height * scaleY)) / 2;
+  const radians = (rotation * Math.PI) / 180;
+  const verticalExtent = Math.abs(Math.sin(radians)) * halfWidth + Math.abs(Math.cos(radians)) * halfHeight;
+  return Math.round((groundY - verticalExtent) * 1000) / 1000;
+}
+
 export function buildGroundedSceneProp(
   asset: AssetRecord,
   groundY: number,
@@ -127,8 +142,9 @@ export function buildGroundedSceneProp(
   const grounded = autoGround && rule.groundByDefault && !isFloatingAllowed;
 
   // Approximate prop height so its bottom sits cleanly on groundY (no floating!)
-  const halfH = Math.round(((asset.dimensions?.height || 140) * scale) / 2);
-  const y = grounded ? groundY - halfH * 0.5 : isFloatingAllowed ? -160 : groundY - halfH * 0.5;
+  const width = asset.dimensions?.width || 200;
+  const height = asset.dimensions?.height || 180;
+  const y = isFloatingAllowed ? -160 : getGroundedPropCenterY(groundY, width, height, scale, scale, 0);
 
   return {
     id: `sp_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
@@ -137,6 +153,8 @@ export function buildGroundedSceneProp(
     category,
     x: offsetX,
     y,
+    width,
+    height,
     scale,
     rotation: 0,
     opacity: 1,

@@ -452,6 +452,8 @@ export interface ScenePropInstance {
   name: string;
   x: number;
   y: number;
+  width?: number;
+  height?: number;
   scale: number;
   rotation: number;
   opacity: number;
@@ -547,6 +549,7 @@ export interface AudioState {
   markers: AudioMarker[];
   audioUrl?: string;
   cloudAssetId?: string;
+  mediaItemId?: string;
 }
 
 export interface ProjectSettings {
@@ -573,6 +576,11 @@ export interface ProjectSettings {
   autoConvertLibraryAssets?: boolean;
 }
 
+export interface PendingMediaAssetDeletion {
+  mediaId: string;
+  cloudAssetId?: string;
+}
+
 export interface StudioProject {
   id: string;
   schemaVersion: number;
@@ -587,6 +595,7 @@ export interface StudioProject {
   scene: SceneState;
   audio: AudioState;
   mediaItems?: ImportedMediaItem[];
+  pendingMediaAssetDeletes?: PendingMediaAssetDeletion[];
 }
 
 export interface FloatingPanelRect {

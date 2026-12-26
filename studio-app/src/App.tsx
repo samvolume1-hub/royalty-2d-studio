@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createCloudProjectVersion, uploadCloudFile } from './services/cloud';
+import { createCloudProjectVersion, deleteCloudProjectAsset, uploadCloudFile } from './services/cloud';
 import { deleteLocalMediaBlob, markLocalMediaUploaded, saveLocalMediaBlob } from './services/offlineMedia';
-import { deleteObjectsAndAnimationsFromProject } from './services/projectMutations';
+import { collectRetainedMediaReferences, deleteObjectsAndAnimationsFromProject } from './services/projectMutations';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   AccessoryId,
@@ -147,8 +147,13 @@ const TOOLS: Array<{ id: ToolId; label: string; icon: React.ComponentType<{ clas
 
 export default function App() {
   const [project, setProject] = useState<StudioProject>(() => createDefaultProject());
+  const projectRef = useRef(project);
   const [historyPast, setHistoryPast] = useState<StudioProject[]>([]);
   const [historyFuture, setHistoryFuture] = useState<StudioProject[]>([]);
+
+  useEffect(() => {
+    projectRef.current = project;
+  }, [project]);
   const [workspace, setWorkspace] = useState<WorkspaceMode>('character');
   const [activeView, setActiveView] = useState<TurnaroundView>('front');
   const [activeTool, setActiveTool] = useState<ToolId>('select');
@@ -195,6 +200,7 @@ export default function App() {
 
   // Save state & toast
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'dirty' | 'local'>('saved');
+  const [projectHydrated, setProjectHydrated] = useState(false);
   const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'warning' | 'error' } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -211,8 +217,30 @@ export default function App() {
   }, []);
 
   const persistProject = useCallback(async (projectToSave: StudioProject) => {
+    const startingUpdatedAt = projectRef.current.id === projectToSave.id ? projectRef.current.updatedAt : null;
+    const isStillCurrent = () =>
+      projectRef.current.id === projectToSave.id && projectRef.current.updatedAt === startingUpdatedAt;
     const result = await saveProjectToDb(projectToSave);
-    setSaveStatus(!result.ok ? 'dirty' : result.warning ? 'local' : 'saved');
+    if (!isStillCurrent()) return result;
+    if (!result.ok || result.warning) {
+      setSaveStatus(!result.ok ? 'dirty' : 'local');
+      return result;
+    }
+
+    // Undo can restore a media item whose upload was paused by a deletion tombstone.
+    // Once its project reference is safely saved, retry pending local media uploads.
+    if ((projectToSave.mediaItems || []).some((media) => !media.cloudAssetId)) {
+      const sync = await syncPendingProjects();
+      const refreshed = await loadProjectFromDb(projectToSave.id);
+      if (!isStillCurrent()) return result;
+      if (refreshed) {
+        projectRef.current = refreshed;
+        setProject(refreshed);
+      }
+      setSaveStatus(sync.pending > 0 || sync.failed > 0 ? 'local' : 'saved');
+    } else {
+      setSaveStatus('saved');
+    }
     return result;
   }, []);
 
@@ -241,6 +269,7 @@ export default function App() {
           setSaveStatus(pendingSyncCount > 0 ? 'local' : 'saved');
         }
       }
+      if (mounted) setProjectHydrated(true);
     })();
     return () => {
       mounted = false;
@@ -252,11 +281,18 @@ export default function App() {
   useEffect(() => {
     const retryPendingCloudSync = async () => {
       setSaveStatus((current) => current === 'local' ? 'saving' : current);
+      const activeProjectId = projectRef.current.id;
+      const activeUpdatedAt = projectRef.current.updatedAt;
       const result = await syncPendingProjects();
-      if (result.pending === 0 && result.synced > 0) {
+      const refreshed = await loadProjectFromDb(activeProjectId);
+      if (refreshed && projectRef.current.id === activeProjectId && projectRef.current.updatedAt === activeUpdatedAt && result.pending === 0 && result.failed === 0) {
+        projectRef.current = refreshed;
+        setProject(refreshed);
+      }
+      if (result.pending === 0 && result.failed === 0) {
         setSaveStatus((current) => current === 'dirty' ? current : 'saved');
-        notify('Cloud sync restored. Your local changes are now backed up.', 'info');
-      } else if (result.pending > 0) {
+        if (result.synced > 0) notify('Cloud sync restored. Your local changes are now backed up.', 'info');
+      } else if (result.pending > 0 || result.failed > 0) {
         setSaveStatus((current) => current === 'dirty' ? current : 'local');
         if (result.conflicts > 0) {
           notify('A newer cloud version exists. Your local copy is preserved on this device; the cloud copy was not overwritten.', 'warning');
@@ -289,6 +325,60 @@ export default function App() {
     }, 1200);
     return () => window.clearTimeout(timer);
   }, [project, saveStatus, notify]);
+
+  // Media asset tombstones are persisted with the project. Keep them while undo/redo
+  // history can restore the media; once history is gone, delete the cloud object and
+  // local Blob, then remove the tombstone from the saved project.
+  useEffect(() => {
+    if (!projectHydrated || saveStatus !== 'saved' || !(project.pendingMediaAssetDeletes || []).length) return;
+    const retained = collectRetainedMediaReferences([project, ...historyPast, ...historyFuture], project.id);
+    let cancelled = false;
+
+    const cleanupDeletedMedia = async () => {
+      const completedMediaIds = new Set<string>();
+      for (const deletion of project.pendingMediaAssetDeletes || []) {
+        if (cancelled) return;
+        if (retained.mediaIds.has(deletion.mediaId) || (deletion.cloudAssetId && retained.cloudAssetIds.has(deletion.cloudAssetId))) continue;
+
+        try {
+          if (deletion.cloudAssetId) await deleteCloudProjectAsset(deletion.cloudAssetId, project.id);
+          await deleteLocalMediaBlob(deletion.mediaId);
+          completedMediaIds.add(deletion.mediaId);
+        } catch {
+          if (!cancelled) notify('A deleted media asset is still awaiting safe cleanup. It will be retried on the next save or reload.', 'warning');
+        }
+      }
+
+      if (cancelled || completedMediaIds.size === 0) return;
+      const latestProject = projectRef.current;
+      if (latestProject.id !== project.id) return;
+      const nextProject: StudioProject = {
+        ...latestProject,
+        pendingMediaAssetDeletes: (latestProject.pendingMediaAssetDeletes || []).filter((item) => !completedMediaIds.has(item.mediaId)),
+        updatedAt: new Date().toISOString(),
+      };
+      const saved = await persistProject(nextProject);
+      if (!saved.ok) {
+        notify('Media files were cleaned, but the project cleanup record could not be saved yet.', 'warning');
+        return;
+      }
+      const latest = projectRef.current;
+      if (latest.id === project.id) {
+        const cleanedProject: StudioProject = {
+          ...latest,
+          updatedAt: latest.updatedAt === project.updatedAt ? nextProject.updatedAt : latest.updatedAt,
+          pendingMediaAssetDeletes: (latest.pendingMediaAssetDeletes || []).filter((item) => !completedMediaIds.has(item.mediaId)),
+        };
+        projectRef.current = cleanedProject;
+        setProject(cleanedProject);
+      }
+    };
+
+    void cleanupDeletedMedia().catch(() => {
+      if (!cancelled) notify('Media cleanup could not finish. Referenced media and undo history were preserved.', 'warning');
+    });
+    return () => { cancelled = true; };
+  }, [projectHydrated, project.id, project.mediaItems, project.audio.cloudAssetId, project.pendingMediaAssetDeletes, historyPast, historyFuture, saveStatus, notify, persistProject]);
 
   // Mutator with Undo/Redo snapshot history
   const mutateProject = useCallback((updater: (prev: StudioProject) => StudioProject, pushHistory = true) => {
@@ -1307,6 +1397,7 @@ export default function App() {
               samplePeaks: peaks,
               audioUrl,
               cloudAssetId,
+              mediaItemId: audioItemId,
               muted: false,
             },
             mediaItems: [...(p.mediaItems || []), audioItem],
@@ -1703,6 +1794,7 @@ export default function App() {
           <input
             type="text"
             aria-label="Project name"
+            data-testid="active-project-name"
             value={project.name}
             onChange={(e) => mutateProject((p) => ({ ...p, name: e.target.value }), false)}
             className="hidden xl:block w-40 border border-transparent bg-transparent px-1.5 py-0.5 text-[11px] text-[#B8BDC4] hover:border-[#3E434B] focus:border-[#D6B64C] focus:bg-[#1E2126] focus:text-[#F4F5F6]"
@@ -1710,11 +1802,13 @@ export default function App() {
         </div>
 
         {/* Center: Workspace Mode Tabs */}
-        <nav className="flex items-center gap-0.5 overflow-x-auto mx-2">
+        <nav data-testid="workspace-tabs" className="flex items-center gap-0.5 overflow-x-auto mx-2">
           {WORKSPACES.map((ws) => (
             <button
               key={ws.id}
               type="button"
+              data-testid={`workspace-tab-${ws.id}`}
+              data-active={workspace === ws.id ? 'true' : 'false'}
               onClick={() => setWorkspace(ws.id)}
               className={`px-2.5 py-1 text-[11px] font-medium whitespace-nowrap shrink-0 border-b-2 transition-colors ${
                 workspace === ws.id
@@ -2112,7 +2206,7 @@ export default function App() {
                   return { ...p, mediaItems: updatedItems, audio: nextAudio };
                 }, false);
               }}
-              onDeleteMediaItem={(id) => { void deleteLocalMediaBlob(id); deleteObjectsAndAnimations('media', [id]); }}
+              onDeleteMediaItem={(id) => deleteObjectsAndAnimations('media', [id])}
               onSwitchToSelectPoints={() => {
                 setWorkspace('draw');
                 setActiveTool('select_points');

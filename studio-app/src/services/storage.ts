@@ -1,5 +1,5 @@
 import { AssetRecord, PanelLayout, StudioProject } from '../types/studio';
-import { deleteCloudAsset, deleteCloudProject, getCloudAssetDownloadUrl, listCloudAssets, listCloudProjects, saveCloudProject, uploadCloudAsset } from './cloud';
+import { deleteCloudAsset, deleteCloudProject, deleteCloudProjectAsset, getCloudAssetDownloadUrl, listCloudAssets, listCloudProjects, saveCloudProject, uploadCloudAsset } from './cloud';
 import { deleteLocalMediaBlob, deleteLocalMediaForProject, markLocalMediaMetadataSaved, readPendingLocalMedia, restoreLocalMediaUrls, uploadPendingLocalMedia } from './offlineMedia';
 
 const DB_NAME = 'Royalty2DStudioDB';
@@ -372,8 +372,10 @@ async function runPendingProjectsSync(): Promise<{ synced: number; pending: numb
         const project = await readProjectLocally(media.projectId);
         if (!project) continue;
         const mediaItem = project.mediaItems?.find((item) => item.id === media.id);
+        const pendingDeletion = project.pendingMediaAssetDeletes?.some((item) => item.mediaId === media.id);
+        if (pendingDeletion) continue;
         if (!mediaItem) {
-          if (media.cloudAssetId) await deleteCloudAsset(media.cloudAssetId).catch(() => undefined);
+          if (media.cloudAssetId) await deleteCloudProjectAsset(media.cloudAssetId, media.projectId);
           await deleteLocalMediaBlob(media.id);
           continue;
         }
@@ -802,6 +804,8 @@ export function validateProjectImport(data: unknown): { ok: boolean; project?: S
     ok: true,
     project: {
       ...(obj as StudioProject),
+      // Internal cloud-cleanup tombstones must never be imported from user files.
+      pendingMediaAssetDeletes: [],
       schemaVersion: obj.schemaVersion || 1,
       updatedAt: new Date().toISOString(),
     },
