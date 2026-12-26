@@ -1522,8 +1522,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   className="w-full border border-[#3E434B] bg-[#1E2126] px-2 py-1.5 text-[10px] text-[#F4F5F6]"
                 >
                   <option value="">No audio source</option>
-                  {(project.audio.mediaItemId || project.audio.markers.length > 0) && (
-                    <option value={project.audio.mediaItemId || '__project_audio__'}>
+                  {(project.audio.mediaItemId || project.audio.markers.length > 0 || char.audioMediaItemId === '__project_audio__') && (
+                    <option value={char.audioMediaItemId === '__project_audio__' ? '__project_audio__' : (project.audio.mediaItemId || '__project_audio__')}>
                       {project.audio.fileName || 'Current project audio'}
                     </option>
                   )}
