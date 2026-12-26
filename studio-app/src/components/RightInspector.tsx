@@ -1481,6 +1481,35 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <p className="text-[9px] leading-relaxed text-[#8C939E]">Select a character to edit its own appearance, bones, weights and animation. The primary character cannot be deleted.</p>
             </div>
 
+            <div className="border border-[#3E434B] bg-[#22252A] p-2 space-y-2">
+              <div className="text-[10.5px] font-semibold text-[#F4F5F6]">Selected Character Placement</div>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1 text-[9px] text-[#9AA2AE]">
+                  Scene X
+                  <input
+                    data-testid="scene-character-position-x"
+                    type="number"
+                    step="1"
+                    value={char.pose.rootX}
+                    onChange={(event) => onUpdatePose({ rootX: Number(event.target.value) })}
+                    className="w-full border border-[#3E434B] bg-[#1E2126] px-2 py-1 text-[10px] text-[#F4F5F6]"
+                  />
+                </label>
+                <label className="space-y-1 text-[9px] text-[#9AA2AE]">
+                  Scene Y
+                  <input
+                    data-testid="scene-character-position-y"
+                    type="number"
+                    step="1"
+                    value={char.pose.rootY}
+                    onChange={(event) => onUpdatePose({ rootY: Number(event.target.value) })}
+                    className="w-full border border-[#3E434B] bg-[#1E2126] px-2 py-1 text-[10px] text-[#F4F5F6]"
+                  />
+                </label>
+              </div>
+              <p className="text-[9px] text-[#8C939E]">Each character keeps its own scene position and root animation.</p>
+            </div>
+
             <label className="block space-y-1">
               <span className="text-[10.5px] font-semibold text-[#B8BDC4]">Environment Backdrop</span>
               <select
