@@ -628,20 +628,20 @@ function multiplySvgMatrices(left: SvgTransformMatrix, right: SvgTransformMatrix
 /** Parses SVG transform lists in document order; null means the transform is unsafe to approximate. */
 export function parseSvgTransform(transform: string): SvgTransformMatrix | null {
   if (!transform.trim()) return { ...SVG_IDENTITY_MATRIX };
-  const commandPattern = /([a-zA-Z]+)\\s*\\(([^)]*)\\)/g;
-  const numberPattern = /[-+]?(?:\\d*\\.\\d+|\\d+\\.?\\d*)(?:[eE][-+]?\\d+)?/g;
+  const commandPattern = /([a-zA-Z]+)\s*\(([^)]*)\)/g;
+  const numberPattern = /[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g;
   let cursor = 0;
   let found = false;
   let matrix = { ...SVG_IDENTITY_MATRIX };
   let match: RegExpExecArray | null;
 
   while ((match = commandPattern.exec(transform)) !== null) {
-    if (!/^[\\s,]*$/.test(transform.slice(cursor, match.index))) return null;
+    if (!/^[\s,]*$/.test(transform.slice(cursor, match.index))) return null;
     found = true;
     cursor = commandPattern.lastIndex;
     const rawValues = match[2];
     const values = (rawValues.match(numberPattern) || []).map(Number);
-    if (rawValues.replace(numberPattern, '').replace(/[\\s,]/g, '') !== '' || values.some((value) => !Number.isFinite(value))) return null;
+    if (rawValues.replace(numberPattern, '').replace(/[\s,]/g, '') !== '' || values.some((value) => !Number.isFinite(value))) return null;
 
     const name = match[1];
     let next: SvgTransformMatrix;
@@ -674,7 +674,7 @@ export function parseSvgTransform(transform: string): SvgTransformMatrix | null 
     matrix = multiplySvgMatrices(matrix, next);
   }
 
-  if (!found || !/^[\\s,]*$/.test(transform.slice(cursor))) return null;
+  if (!found || !/^[\s,]*$/.test(transform.slice(cursor))) return null;
   return matrix;
 }
 
