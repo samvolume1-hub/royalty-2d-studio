@@ -367,12 +367,12 @@
 - Smart-component grounding used half of the computed half-height, allowing props to sink below the ground line.
 
 **Implementation underway**
-- Persist media deletion tombstones in the project. Keep the local/cloud asset while undo/redo snapshots can restore it; after history is gone (including after reload), delete the exact cloud asset and local Blob, then remove the tombstone.
+- Persist media deletion tombstones in the project. Keep the local/cloud asset while undo/redo snapshots can restore it; after history is gone (including after reload), delete the local Blob and use a server-side project-scoped endpoint for the cloud object, preventing cross-project or shared-library deletion.
 - Prevent pending offline uploads from recreating media that has a deletion tombstone. Strip internal tombstones from user project imports and JSON exports.
 - Clear audio waveform, URL, markers, cloud asset, and media identity when its exact audio media item is deleted.
 - Correct parent-relative rotation, follow-goal movement deltas, and full-height ground placement.
 - Add deterministic tests for prop/layer/media cascade deletion, undo references, hierarchy/follow transforms, grounding/ungluing, smart behavior, VFX inference, and internal tombstone boundaries.
-- Add real-browser tests for prop/media deletion through undo/redo/reload and persisted VFX rendering.
+- Add real-browser tests for prop/media deletion through undo/redo/reload, cross-project asset-deletion isolation, grounded/unglued prop rendering, and persisted VFX rendering.
 
 **Verification boundary:** This is not VERIFIED. Exact-head TypeScript, unit/service tests, all browser interactions, cloud lifecycle regressions, production build, and post-deploy disposable-project acceptance must pass before T8 can close.
 
