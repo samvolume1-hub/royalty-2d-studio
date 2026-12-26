@@ -113,7 +113,8 @@ router.get('/projects', async (_req, res) => {
   if (!ready(res)) return;
   try {
     const rows = await sql!`
-      SELECT project_data, created_at, updated_at
+      SELECT project_data, created_at,
+             to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at
       FROM public.studio_projects
       WHERE owner_id = ${ownerId}::uuid
       ORDER BY updated_at DESC
@@ -166,7 +167,7 @@ router.put('/projects', async (req, res) => {
           (${values.projectUuid}::uuid, ${ownerId}::uuid, ${values.projectName}, ${values.schemaVersion},
            ${values.projectData}::jsonb, ${values.updatedAt}::timestamptz, now())
         ON CONFLICT (owner_id, id) DO NOTHING
-        RETURNING updated_at
+        RETURNING to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at
       `;
     } else {
       // Advance the CAS token in the database, not with a millisecond JS timestamp.
@@ -185,7 +186,7 @@ router.put('/projects', async (req, res) => {
             project_data = jsonb_set(
               ${values.projectData}::jsonb,
               '{updatedAt}',
-              to_jsonb(next_revision.value::text)
+              to_jsonb(to_char(next_revision.value AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))
             ),
             updated_at = next_revision.value,
             last_synced_at = now()
@@ -193,7 +194,7 @@ router.put('/projects', async (req, res) => {
         WHERE owner_id = ${ownerId}::uuid
           AND id = ${values.projectUuid}::uuid
           AND updated_at = ${expectedUpdatedAt}::timestamptz
-        RETURNING public.studio_projects.updated_at
+        RETURNING to_char(public.studio_projects.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at
       `;
     }
 
