@@ -56,6 +56,9 @@ try {
   if (!validUpdate.response.ok || !validUpdate.data.ok || !validUpdate.data.updatedAt) {
     throw new Error(`Valid revision update failed: HTTP ${validUpdate.response.status} ${JSON.stringify(validUpdate.data)}`);
   }
+  if (typeof firstRevision !== 'string' || validUpdate.data.updatedAt <= firstRevision) {
+    throw new Error(`A successful cloud update must advance its CAS revision: ${firstRevision} -> ${validUpdate.data.updatedAt}`);
+  }
 
   const staleUpdate = await request('/api/cloud/projects', {
     method: 'PUT',
