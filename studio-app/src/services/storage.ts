@@ -372,6 +372,8 @@ async function runPendingProjectsSync(): Promise<{ synced: number; pending: numb
         const project = await readProjectLocally(media.projectId);
         if (!project) continue;
         const mediaItem = project.mediaItems?.find((item) => item.id === media.id);
+        const pendingDeletion = project.pendingMediaAssetDeletes?.some((item) => item.mediaId === media.id);
+        if (pendingDeletion) continue;
         if (!mediaItem) {
           if (media.cloudAssetId) await deleteCloudAsset(media.cloudAssetId).catch(() => undefined);
           await deleteLocalMediaBlob(media.id);
