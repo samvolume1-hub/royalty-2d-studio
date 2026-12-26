@@ -540,7 +540,7 @@ export function evaluateCharacterAtFrame(
   const projectAudioId = project.audio.mediaItemId || '__project_audio__';
   const usesProjectAudio = baseCharacter.audioMediaItemId === undefined
     ? isPrimaryCharacter
-    : baseCharacter.audioMediaItemId === projectAudioId;
+    : baseCharacter.audioMediaItemId === projectAudioId || baseCharacter.audioMediaItemId === '__project_audio__';
   if (usesProjectAudio && project.audio.markers.length > 0 && frame > 0) {
     const active = [...project.audio.markers]
       .sort((a, b) => a.frame - b.frame)
