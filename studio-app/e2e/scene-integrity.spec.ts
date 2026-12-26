@@ -250,8 +250,9 @@ async function seedSceneGrounding(page: Page, projectName: string): Promise<stri
       if (!project) throw new Error('Test project was not found in IndexedDB.');
       project.settings.groundY = 200;
       const prop = (id: string, x: number, y: number, rotation: number, grounded: boolean) => ({
-        id, assetId: id, name: id, x, y, width: 100, height: 200, scale: 1, rotation, opacity: 1, layer: 'mid',
-        grounded, unglued: !grounded,
+        id, assetId: id, name: id, x, y, width: 100, height: 200,
+        svgContent: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 200"><rect width="100" height="200" fill="#ffffff" /></svg>',
+        scale: 1, rotation, opacity: 1, layer: 'mid', grounded, unglued: !grounded,
       });
       project.scene.props = [
         prop('t8-grounded-prop', 0, 15, 0, true),
@@ -364,8 +365,9 @@ test('media deletion remains undoable, then removes cloud and local media after 
 
   await page.getByTestId('right-inspector').getByTestId('inspector-tab-layers').click();
   await expect(page.getByTestId('right-inspector').getByTestId('inspector-tab-layers')).toHaveAttribute('data-active', 'true');
-  await expect(page.getByText('undo-dialogue.wav', { exact: true })).toBeVisible();
-  await page.getByTitle('Remove media item').click();
+  await expect(page.getByTestId('right-inspector')).toHaveAttribute('data-media-items-count', '1');
+  await expect(page.getByTestId('media-item-t8-undo-audio-media')).toHaveAttribute('data-media-name', 'undo-dialogue.wav');
+  await page.getByTestId('delete-media-t8-undo-audio-media').click();
   await expect.poll(() => cloud.projects.get(projectId)?.mediaItems?.length).toBe(0);
   expect(cloud.deletedAssets).toEqual([]);
   expect(cloud.projects.get(projectId)?.pendingMediaAssetDeletes).toEqual([{ mediaId: 't8-undo-audio-media', cloudAssetId: 't8-undo-audio-cloud-asset' }]);
@@ -414,8 +416,9 @@ test('scene prop deletion cascades tracks and links through undo, redo, and relo
   await page.getByTestId('workspace-tab-scene').click();
   await page.getByTestId('right-inspector').getByTestId('inspector-tab-scene').click();
   await expect(page.getByTestId('right-inspector').getByTestId('inspector-tab-scene')).toHaveAttribute('data-active', 'true');
-  await expect(page.getByText('Scene Props (2)', { exact: true })).toBeVisible();
-  await page.getByTitle('Delete prop & its animations').first().click();
+  await expect(page.getByTestId('right-inspector')).toHaveAttribute('data-scene-props-count', '2');
+  await expect(page.getByTestId('scene-props-header')).toHaveAttribute('data-count', '2');
+  await page.getByTestId('delete-prop-t8-parent-prop').click();
 
   await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(1);
   let saved = await readStoredProject(page, projectName);
@@ -461,6 +464,9 @@ test('scene VFX settings persist and render the selected particle overlay', asyn
 
   await page.getByTestId('workspace-tab-scene').click();
   await expect(page.getByTestId('workspace-tab-scene')).toHaveAttribute('data-active', 'true');
+  const viewport = page.getByTestId('viewport-canvas-root');
+  await expect(viewport).toHaveAttribute('data-workspace', 'scene');
+  await expect(viewport).toHaveAttribute('data-active-vfx', 'rain');
   const particleCanvas = page.getByTestId('particle-vfx-canvas');
   await expect(particleCanvas).toBeVisible();
   await expect(particleCanvas).toHaveAttribute('data-effect', 'rain');
