@@ -67,6 +67,19 @@ async function drawZigzag(page: Page, originX: number, originY: number): Promise
   await page.mouse.up();
 }
 
+async function drawGradualCurve(page: Page, originX: number, originY: number): Promise<void> {
+  const offsets = Array.from({ length: 31 }, (_, index) => [
+    index * 10,
+    Math.sin(index / 4) * 20,
+  ]);
+  await page.mouse.move(originX, originY);
+  await page.mouse.down();
+  for (const [dx, dy] of offsets.slice(1)) {
+    await page.mouse.move(originX + dx, originY + dy, { steps: 1 });
+  }
+  await page.mouse.up();
+}
+
 async function setRangeValue(locator: ReturnType<Page['locator']>, value: number): Promise<void> {
   await locator.evaluate((element, nextValue) => {
     const input = element as HTMLInputElement;
@@ -118,19 +131,19 @@ test('Lazy Draw radius reduces freehand points and smoothing produces Bézier ge
   expect(bounds).not.toBeNull();
 
   await page.getByTitle('Vector Pencil (N)').click();
-  await drawZigzag(page, bounds!.x + 110, bounds!.y + 160);
+  await drawGradualCurve(page, bounds!.x + 80, bounds!.y + 160);
   await saveProject(page);
   await expect.poll(async () => (await readProjectShapes(page, projectName)).length).toBe(1);
 
   await page.getByLabel('Lazy Draw').check();
   const radius = page.locator('label').filter({ hasText: 'Radius' }).locator('input[type="range"]');
   const smooth = page.locator('label').filter({ hasText: 'Smooth' }).locator('input[type="range"]');
-  await setRangeValue(radius, 40);
+  await setRangeValue(radius, 80);
   await setRangeValue(smooth, 0.9);
-  await expect(radius).toHaveValue('40');
+  await expect(radius).toHaveValue('80');
   await expect(smooth).toHaveValue('0.9');
 
-  await drawZigzag(page, bounds!.x + 390, bounds!.y + 160);
+  await drawGradualCurve(page, bounds!.x + 250, bounds!.y + 160);
   await saveProject(page);
   await expect.poll(async () => (await readProjectShapes(page, projectName)).length).toBe(2);
 
