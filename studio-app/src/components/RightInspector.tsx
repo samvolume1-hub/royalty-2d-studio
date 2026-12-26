@@ -150,6 +150,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   const char = project.character;
   const allBones: BoneDef[] = [...BASE_BONES, ...(char.customBones || [])];
   const selectedBone = allBones.find((b) => b.poseKey === selectedBoneKey || b.id === selectedBoneKey) || BASE_BONES[1];
+  const selectedBoneIsCustom = (char.customBones || []).some((bone) => bone.id === selectedBone.id);
+  const customBonePose = char.customBonePose ?? {};
+  const selectedBoneRotation = selectedBoneIsCustom
+    ? customBonePose[selectedBone.id] ?? 0
+    : char.pose[selectedBone.poseKey];
   const selectedShape = project.shapes.find((s) => s.id === selectedShapeId);
   const selectedProp = project.scene.props.find((p) => p.id === selectedPropId);
   const autoBeh: CharacterAutoBehavior = {
@@ -938,14 +943,23 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <div className="border border-[#3E434B] bg-[#22252A] p-2 space-y-2">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-medium text-[#D6B64C]">{selectedBone.name}</span>
-                <span className="font-mono text-[10px] tabular-nums">{char.pose[selectedBone.poseKey].toFixed(1)}°</span>
+                <span className="font-mono text-[10px] tabular-nums">{selectedBoneRotation.toFixed(1)}°</span>
               </div>
               <input
                 type="range"
+                aria-label="Selected bone rotation"
                 min={selectedBone.minDeg}
                 max={selectedBone.maxDeg}
-                value={char.pose[selectedBone.poseKey]}
-                onChange={(e) => onUpdatePose({ [selectedBone.poseKey]: Number(e.target.value) })}
+                value={selectedBoneRotation}
+                disabled={selectedBone.locked}
+                onChange={(e) => {
+                  const value = Number(e.target.value);
+                  if (selectedBoneIsCustom) {
+                    onUpdateCharacter({ customBonePose: { ...customBonePose, [selectedBone.id]: value } });
+                  } else {
+                    onUpdatePose({ [selectedBone.poseKey]: value });
+                  }
+                }}
                 className="w-full"
               />
             </div>
@@ -1034,6 +1048,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <div className="flex gap-1">
                 <input
                   type="text"
+                  aria-label="Custom bone name"
                   value={newBoneName}
                   onChange={(e) => setNewBoneName(e.target.value)}
                   className="flex-1 border border-[#3E434B] bg-[#1E2126] px-1.5 py-1 text-[10px]"
@@ -1041,6 +1056,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 />
                 <button
                   type="button"
+                  aria-label="Add custom bone"
                   onClick={() => {
                     const b: BoneDef = {
                       id: `bone_${Date.now()}`,
@@ -1054,7 +1070,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       locked: false,
                       visible: true,
                     };
-                    onUpdateCharacter({ customBones: [...(char.customBones || []), b] });
+                    onUpdateCharacter({
+                      customBones: [...(char.customBones || []), b],
+                      customBonePose: { ...customBonePose, [b.id]: 0 },
+                    });
+                    onSelectBone(b.id);
                     onNotify(`Added custom bone "${b.name}" parented to ${selectedBone.name}.`, 'info');
                   }}
                   className="bg-[#D6B64C] px-2 py-1 text-[#181A1D] font-semibold"
@@ -1062,18 +1082,38 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   + Bone
                 </button>
               </div>
-              {(char.customBones || []).map((cb) => (
-                <div key={cb.id} className="flex items-center justify-between border border-[#3E434B] bg-[#202226] px-1.5 py-1">
-                  <span className="truncate">{cb.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => onUpdateCharacter({ customBones: char.customBones.filter((x) => x.id !== cb.id) })}
-                    className="text-[#E07A5F] hover:text-red-300"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
+              {(char.customBones || []).map((cb) => {
+                const parentName = allBones.find((bone) => bone.id === cb.parentId)?.name ?? 'Root';
+                return (
+                  <div key={cb.id} className="flex items-center justify-between gap-1 border border-[#3E434B] bg-[#202226] px-1.5 py-1">
+                    <button
+                      type="button"
+                      aria-label={`Select custom bone ${cb.name}`}
+                      onClick={() => onSelectBone(cb.id)}
+                      className={`min-w-0 flex-1 text-left ${selectedBoneKey === cb.id ? 'text-[#D6B64C]' : 'text-[#B8BDC4]'}`}
+                    >
+                      <span className="block truncate">{cb.name}</span>
+                      <span className="block truncate text-[9px] text-[#8E949E]">↳ {parentName} · {(customBonePose[cb.id] ?? 0).toFixed(0)}°</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete custom bone ${cb.name}`}
+                      onClick={() => {
+                        const remaining = (char.customBones || [])
+                          .filter((bone) => bone.id !== cb.id)
+                          .map((bone) => bone.parentId === cb.id ? { ...bone, parentId: cb.parentId } : bone);
+                        const nextPose = { ...customBonePose };
+                        delete nextPose[cb.id];
+                        onUpdateCharacter({ customBones: remaining, customBonePose: nextPose });
+                        if (selectedBoneKey === cb.id) onSelectBone(cb.parentId ?? 'torsoRot');
+                      }}
+                      className="text-[#E07A5F] hover:text-red-300"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
 
             {/* Skin Weight Controls */}
@@ -1114,7 +1154,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     const drv: SmartBoneDriver = {
                       id: `sbd_${Date.now()}`,
                       name: `${selectedBone.name} → Smile`,
-                      sourceBoneKey: selectedBone.poseKey,
+                      sourceBoneKey: selectedBoneIsCustom ? selectedBone.id : selectedBone.poseKey,
                       triggerMinDeg: 0,
                       triggerMaxDeg: 45,
                       targetMorphKey: 'smile',
