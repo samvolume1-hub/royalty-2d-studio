@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createCloudProjectVersion, deleteCloudAsset, uploadCloudFile } from './services/cloud';
+import { createCloudProjectVersion, deleteCloudProjectAsset, uploadCloudFile } from './services/cloud';
 import { deleteLocalMediaBlob, markLocalMediaUploaded, saveLocalMediaBlob } from './services/offlineMedia';
 import { collectRetainedMediaReferences, deleteObjectsAndAnimationsFromProject } from './services/projectMutations';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -341,7 +341,7 @@ export default function App() {
         if (retained.mediaIds.has(deletion.mediaId) || (deletion.cloudAssetId && retained.cloudAssetIds.has(deletion.cloudAssetId))) continue;
 
         try {
-          if (deletion.cloudAssetId) await deleteCloudAsset(deletion.cloudAssetId);
+          if (deletion.cloudAssetId) await deleteCloudProjectAsset(deletion.cloudAssetId, project.id);
           await deleteLocalMediaBlob(deletion.mediaId);
           completedMediaIds.add(deletion.mediaId);
         } catch {
