@@ -1729,6 +1729,8 @@ export default function App() {
 
   return (
     <div
+      data-project-hydrated={projectHydrated ? 'true' : 'false'}
+      data-project-id={project.id}
       className="flex h-screen w-screen flex-col bg-[#202226] text-[#F4F5F6] overflow-hidden"
       onClick={() => openMenu && setOpenMenu(null)}
     >
