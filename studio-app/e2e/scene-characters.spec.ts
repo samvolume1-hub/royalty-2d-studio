@@ -17,6 +17,11 @@ test('scene roster selects, edits, and deletes an independent character rig', as
   const extraId = extraRowTestId!.replace('scene-character-row-', '');
   await expect(inspector).toHaveAttribute('data-active-character-id', extraId);
 
+  await page.getByTestId('inspector-tab-layers').click();
+  const showCharacter = page.getByRole('button', { name: 'Show Character Rig' });
+  if (await showCharacter.count()) await showCharacter.click();
+  await page.getByTestId('inspector-tab-scene').click();
+
   // Select the primary first so the extra is rendered as a selectable scene instance.
   await page.getByTestId(`scene-character-row-${primaryId}`).click();
   await expect(inspector).toHaveAttribute('data-active-character-id', primaryId!);
