@@ -214,7 +214,7 @@ export const AudioLipSyncView: React.FC<AudioLipSyncViewProps> = ({
                 onUpdateAudio({
                   fileName: media.name,
                   durationSec: media.durationSec || 0,
-                  samplePeaks: [],
+                  samplePeaks: media.samplePeaks || [],
                   markers: [],
                   audioUrl,
                   cloudAssetId: media.cloudAssetId,
