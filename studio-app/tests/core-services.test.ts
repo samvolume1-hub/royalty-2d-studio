@@ -266,6 +266,24 @@ test('follow goals apply target movement deltas proportionally without snapping 
   assert.equal(result.dRot, 45);
 });
 
+test('a follow goal already inherited through the parent chain is not applied twice', () => {
+  const refs = new Map<string, TransformableRef>([
+    ['grandparent', { id: 'grandparent', baseX: 0, baseY: 0, baseRot: 0 }],
+    ['parent', { id: 'parent', baseX: 10, baseY: 0, baseRot: 0, parentId: 'grandparent' }],
+    ['child', { id: 'child', baseX: 20, baseY: 0, baseRot: 0, parentId: 'parent', followGoalId: 'grandparent', followStrength: 1 }],
+  ]);
+  const grandparentX = {
+    ...track('grandparent-x', 'grandparent:x', 'grandparent', 'prop'),
+    keyframes: [
+      { id: 'grandparent-x-0', frame: 0, easing: 'linear' as const, value: 0 },
+      { id: 'grandparent-x-10', frame: 10, easing: 'linear' as const, value: 20 },
+    ],
+  };
+  const result = resolveParentFollowOffset('child', refs, [grandparentX], 10);
+  assert.equal(result.dx, 20);
+  assert.equal(result.dy, 0);
+});
+
 test('parent/follow cycles terminate safely without non-finite offsets', () => {
   const refs = new Map<string, TransformableRef>([
     ['a', { id: 'a', baseX: 0, baseY: 0, baseRot: 0, parentId: 'b', followGoalId: 'b' }],
