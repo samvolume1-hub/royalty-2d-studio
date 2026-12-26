@@ -566,6 +566,7 @@ export function createBlankCharacter(): CharacterSpec {
     },
     protectFace: true,
     customBones: [],
+    customBonePose: {},
     autoBehavior: { ...DEFAULT_CHARACTER_AUTO_BEHAVIOR },
     smartBoneDrivers: [
       {
