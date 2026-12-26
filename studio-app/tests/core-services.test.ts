@@ -12,7 +12,7 @@ import { applyEasing, applySkinWeightToRotation, computeCustomBoneSegments, norm
 import { createDefaultProject } from '../src/data/presets';
 import { evaluateCharacterAtFrame, serializeProjectForExport } from '../src/services/exporter';
 import { evaluateBehaviorTransform, inferBehaviorForAsset } from '../src/services/libraryBehaviors';
-import { buildGroundedSceneProp, detectAssetCategory, convertAssetToSmartComponent } from '../src/services/smartComponent';
+import { buildGroundedSceneProp, detectAssetCategory, convertAssetToSmartComponent, getGroundedPropCenterY } from '../src/services/smartComponent';
 import { collectRetainedMediaReferences, deleteObjectsAndAnimationsFromProject } from '../src/services/projectMutations';
 import { getProjectSyncDecision, serializeProjectForStorage, validateProjectImport, withProjectCloudSaveLock, preserveCloudMediaReferences } from '../src/services/storage';
 
@@ -308,6 +308,8 @@ test('smart component placement grounds the full prop height and preserves expli
   assert.equal(grounded.width, 100);
   assert.equal(grounded.height, 200);
   assert.equal(grounded.y + halfHeight, 400);
+  assert.equal(getGroundedPropCenterY(400, 100, 200, 1, 1, 0), 300);
+  assert.equal(getGroundedPropCenterY(400, 100, 200, 1, 1, 90), 350);
   assert.equal(grounded.grounded, true);
   assert.equal(grounded.unglued, false);
   assert.equal(unglued.y + halfHeight, 400);
