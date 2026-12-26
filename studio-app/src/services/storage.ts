@@ -42,8 +42,9 @@ export function preserveCloudMediaReferences(
   const audio = sameAudio && !incoming.audio.cloudAssetId && existing.audio.cloudAssetId
     ? { ...incoming.audio, cloudAssetId: existing.audio.cloudAssetId }
     : incoming.audio;
+  const incomingCharacterAudio = incoming.characterAudio ?? existing.characterAudio;
   const characterAudio = Object.fromEntries(
-    Object.entries(incoming.characterAudio || {}).map(([characterId, audioState]) => {
+    Object.entries(incomingCharacterAudio || {}).map(([characterId, audioState]) => {
       const previous = existing.characterAudio?.[characterId];
       const sameAudio = audioState.mediaItemId
         ? audioState.mediaItemId === previous?.mediaItemId
