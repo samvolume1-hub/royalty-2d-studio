@@ -218,7 +218,10 @@ export default function App() {
 
   const persistProject = useCallback(async (projectToSave: StudioProject) => {
     const startingUpdatedAt = projectRef.current.id === projectToSave.id ? projectRef.current.updatedAt : null;
+    const isStillCurrent = () =>
+      projectRef.current.id === projectToSave.id && projectRef.current.updatedAt === startingUpdatedAt;
     const result = await saveProjectToDb(projectToSave);
+    if (!isStillCurrent()) return result;
     if (!result.ok || result.warning) {
       setSaveStatus(!result.ok ? 'dirty' : 'local');
       return result;
@@ -229,11 +232,8 @@ export default function App() {
     if ((projectToSave.mediaItems || []).some((media) => !media.cloudAssetId)) {
       const sync = await syncPendingProjects();
       const refreshed = await loadProjectFromDb(projectToSave.id);
-      if (
-        refreshed &&
-        projectRef.current.id === projectToSave.id &&
-        projectRef.current.updatedAt === startingUpdatedAt
-      ) {
+      if (!isStillCurrent()) return result;
+      if (refreshed) {
         projectRef.current = refreshed;
         setProject(refreshed);
       }
@@ -282,9 +282,10 @@ export default function App() {
     const retryPendingCloudSync = async () => {
       setSaveStatus((current) => current === 'local' ? 'saving' : current);
       const activeProjectId = projectRef.current.id;
+      const activeUpdatedAt = projectRef.current.updatedAt;
       const result = await syncPendingProjects();
       const refreshed = await loadProjectFromDb(activeProjectId);
-      if (refreshed && projectRef.current.id === activeProjectId && result.pending === 0 && result.failed === 0) {
+      if (refreshed && projectRef.current.id === activeProjectId && projectRef.current.updatedAt === activeUpdatedAt && result.pending === 0 && result.failed === 0) {
         projectRef.current = refreshed;
         setProject(refreshed);
       }
