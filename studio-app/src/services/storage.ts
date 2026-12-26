@@ -324,7 +324,7 @@ export async function getPendingProjectSyncCount(): Promise<number> {
 }
 
 /** Retry only projects durably queued after a successful local IndexedDB save. */
-export async function syncPendingProjects(): Promise<{ synced: number; pending: number; failed: number; conflicts: number }> {
+async function runPendingProjectsSync(): Promise<{ synced: number; pending: number; failed: number; conflicts: number }> {
   let synced = 0;
   let failed = 0;
   let conflicts = 0;
@@ -393,7 +393,8 @@ export async function syncPendingProjects(): Promise<{ synced: number; pending: 
         };
         const saved = await saveProjectToDb(updatedProject);
         if (!saved.ok) throw new Error(saved.error || 'Unable to save media cloud reference.');
-        synced += 1;
+        // A local save with a cloud warning is still pending; do not report it as synced.
+        if (!saved.warning) synced += 1;
       } catch {
         failed += 1;
       }
@@ -427,6 +428,11 @@ export async function syncPendingProjects(): Promise<{ synced: number; pending: 
   }
 
   return { synced, pending: await getPendingProjectSyncCount(), failed, conflicts };
+}
+
+// A single cross-tab sync lock prevents duplicate retries of the same IndexedDB media queue.
+export function syncPendingProjects(): Promise<{ synced: number; pending: number; failed: number; conflicts: number }> {
+  return withProjectCloudSaveLock('__pending-project-sync__', runPendingProjectsSync);
 }
 
 export async function saveProjectToDb(project: StudioProject): Promise<{ ok: boolean; error?: string; warning?: string }> {
