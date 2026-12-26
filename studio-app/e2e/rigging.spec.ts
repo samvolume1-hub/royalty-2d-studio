@@ -106,7 +106,7 @@ test('custom rig hierarchy survives reload and renders across turnaround views',
 
   const customBones = page.locator('[data-testid^="custom-bone-bone_"]');
   for (const view of ['Front', '3/4', 'Side', 'Back']) {
-    await page.getByRole('button', { name: view, exact: true }).click();
+    await page.getByRole('button', { name: view, exact: true }).first().click();
     await expect(customBones.first()).toBeVisible();
   }
   await page.getByRole('button', { name: 'Top', exact: true }).click();
