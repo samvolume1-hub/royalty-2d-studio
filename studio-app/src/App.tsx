@@ -1783,6 +1783,7 @@ export default function App() {
           <button
             type="button"
             onClick={handleManualSave}
+            data-testid="manual-save-button"
             className="flex items-center gap-1 bg-[#D6B64C] px-2.5 py-1 text-[10.5px] font-semibold text-[#181A1D] hover:bg-[#E5C965]"
             title={saveStatus === 'local' ? 'Saved on this device; cloud sync pending' : 'Save to this device and the shared cloud workspace'}
           >
@@ -2546,6 +2547,7 @@ export default function App() {
       {/* Subtle Toast Banner */}
       {toast && (
         <div
+          data-testid="studio-toast"
           className={`fixed bottom-3 right-3 z-50 border px-3 py-2 text-[11px] shadow-lg ${
             toast.tone === 'error'
               ? 'border-[#E07A5F] bg-[#2D1F1D] text-[#F4F5F6]'
