@@ -4,11 +4,19 @@ import JSZip from 'jszip';
 
 async function openRigWorkspace(page: import('@playwright/test').Page) {
   await page.goto('/');
+  // Wait for IndexedDB/cloud hydration before reading or changing layer visibility.
+  // Otherwise the helper can inspect the starter project and miss the restored layer state.
+  await expect(page.locator('[data-project-hydrated="true"]')).toBeVisible({ timeout: 60_000 });
   await page.locator('header nav').getByRole('button', { name: 'Rig', exact: true }).click();
-  await page.getByRole('button', { name: 'Layers', exact: true }).last().click();
-  const showCharacter = page.getByRole('button', { name: 'Show Character Rig' });
-  if (await showCharacter.count()) await showCharacter.click();
-  await page.getByRole('button', { name: 'Rig', exact: true }).last().click();
+  await page.getByTestId('inspector-tab-layers').click();
+  const characterToggle = page.getByRole('button', { name: /^(Show|Hide) Character Rig$/ });
+  await expect(characterToggle).toBeVisible({ timeout: 15_000 });
+  if (await characterToggle.getAttribute('aria-label') === 'Show Character Rig') {
+    await characterToggle.click();
+    await expect(characterToggle).toHaveAttribute('aria-label', 'Hide Character Rig');
+  }
+  await page.getByTestId('inspector-tab-rig').click();
+  await expect(page.locator('#rig_bones_overlay')).toBeVisible();
 }
 
 test('IK/FK mode switches enable and disable the matching live IK target', async ({ page }) => {
