@@ -181,7 +181,7 @@ export const AudioLipSyncView: React.FC<AudioLipSyncViewProps> = ({
         <div>
           <h2 className="text-[15px] font-semibold text-[#F4F5F6]">Audio & Lip-Sync Studio</h2>
           <p className="text-[11.5px] text-[#9AA2AE]">
-            Import dialogue audio, inspect the waveform, place Preston Blair viseme markers, and bake them into the animation timeline.
+            Import a session-only preview or choose a project audio asset for a durable, character-specific source; place viseme markers and bake them into the timeline.
           </p>
         </div>
         <div className="flex items-center gap-2">
