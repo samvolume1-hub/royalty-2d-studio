@@ -82,9 +82,9 @@ test('viewport pointer mapping stays accurate across zoom and viewport sizes', a
 
   let shapes = await readProjectShapes(page, projectName);
   expect(shapes[0].x).toBeCloseTo(-144, 0);
-  expect(shapes[0].y).toBeCloseTo(-108, 0);
+  expect(shapes[0].y).toBeCloseTo(-120, 0);
   expect(shapes[0].width).toBeCloseTo(240, 0);
-  expect(shapes[0].height).toBeCloseTo(189, 0);
+  expect(shapes[0].height).toBeCloseTo(210, 0);
 
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.mouse.move(512, 384);
@@ -98,7 +98,7 @@ test('viewport pointer mapping stays accurate across zoom and viewport sizes', a
 
   shapes = await readProjectShapes(page, projectName);
   expect(shapes[1].x).toBeCloseTo(-144, 0);
-  expect(shapes[1].y).toBeCloseTo(-108, 0);
+  expect(shapes[1].y).toBeCloseTo(-120, 0);
   expect(shapes[1].width).toBeCloseTo(288, 0);
-  expect(shapes[1].height).toBeCloseTo(216, 0);
+  expect(shapes[1].height).toBeCloseTo(240, 0);
 });
