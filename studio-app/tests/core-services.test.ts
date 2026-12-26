@@ -10,7 +10,7 @@ import {
 } from '../src/services/vectorNodes';
 import { applyEasing, applySkinWeightToRotation, computeCustomBoneSegments, normalizeSkinWeights, resolveParentFollowOffset, smoothSkinWeights, solveTwoBoneIK, type TransformableRef } from '../src/services/rigMath';
 import { createDefaultProject } from '../src/data/presets';
-import { evaluateCharacterAtFrame } from '../src/services/exporter';
+import { evaluateCharacterAtFrame, serializeProjectForExport } from '../src/services/exporter';
 import { evaluateBehaviorTransform, inferBehaviorForAsset } from '../src/services/libraryBehaviors';
 import { buildGroundedSceneProp, detectAssetCategory, convertAssetToSmartComponent } from '../src/services/smartComponent';
 import { collectRetainedMediaReferences, deleteObjectsAndAnimationsFromProject } from '../src/services/projectMutations';
@@ -518,6 +518,21 @@ test('storage serialization strips transient blob URLs without mutating the live
   assert.equal(stored.mediaItems?.[0].objectUrl, undefined);
   assert.equal(input.audio.audioUrl, 'blob:temporary-audio');
   assert.equal(input.mediaItems[0].objectUrl, 'blob:temporary-image');
+});
+
+test('internal media deletion tombstones persist locally but never cross project import/export boundaries', () => {
+  const input = projectFixture();
+  input.pendingMediaAssetDeletes = [{ mediaId: 'deleted-media', cloudAssetId: 'private-cloud-asset' }];
+
+  const stored = serializeProjectForStorage(input);
+  assert.deepEqual(stored.pendingMediaAssetDeletes, input.pendingMediaAssetDeletes);
+
+  const exported = JSON.parse(serializeProjectForExport(input)) as StudioProject;
+  assert.equal(exported.pendingMediaAssetDeletes, undefined);
+
+  const imported = validateProjectImport(input);
+  assert.equal(imported.ok, true);
+  assert.deepEqual(imported.project?.pendingMediaAssetDeletes, []);
 });
 
 test('project import validation accepts a minimally valid project and rejects malformed data', () => {
