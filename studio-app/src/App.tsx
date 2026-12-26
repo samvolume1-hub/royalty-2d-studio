@@ -318,8 +318,12 @@ export default function App() {
           continue;
         }
 
-        // A snapshot in the undo/redo stack is still a valid reference.
-        if (retained.mediaIds.has(record.id) || (record.cloudAssetId && retained.cloudAssetIds.has(record.cloudAssetId))) continue;
+        // A snapshot in the undo/redo stack is still a valid reference. Keep
+        // pending uploads paused while the current project is in the deleted state.
+        if (retained.mediaIds.has(record.id) || (record.cloudAssetId && retained.cloudAssetIds.has(record.cloudAssetId))) {
+          if (!record.deletionPending) await markLocalMediaPendingDeletion(record.id);
+          continue;
+        }
 
         if (record.cloudAssetId) {
           try {
