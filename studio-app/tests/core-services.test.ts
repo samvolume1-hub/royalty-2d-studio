@@ -8,7 +8,7 @@ import {
   parsePathDataToPoints,
   togglePointSmooth,
 } from '../src/services/vectorNodes';
-import { applyEasing, computeCustomBoneSegments, normalizeSkinWeights, solveTwoBoneIK } from '../src/services/rigMath';
+import { applyEasing, applySkinWeightToRotation, computeCustomBoneSegments, normalizeSkinWeights, solveTwoBoneIK } from '../src/services/rigMath';
 import { createDefaultProject } from '../src/data/presets';
 import { evaluateCharacterAtFrame } from '../src/services/exporter';
 import { evaluateBehaviorTransform, inferBehaviorForAsset } from '../src/services/libraryBehaviors';
@@ -120,6 +120,14 @@ test('baked character frame evaluation applies enabled Smart Bone drivers', () =
   const frame = evaluateCharacterAtFrame(project, 1);
   assert.equal(frame.morphs.smile, 0.4);
   assert.equal(frame.morphs.browRaise, project.character.morphs.browRaise);
+});
+
+test('skin weights scale joint rotation and clamp invalid influences', () => {
+  assert.equal(applySkinWeightToRotation(40, 1), 40);
+  assert.equal(applySkinWeightToRotation(40, 0.5), 20);
+  assert.equal(applySkinWeightToRotation(-30, 0), 0);
+  assert.equal(applySkinWeightToRotation(20, 2), 20);
+  assert.equal(applySkinWeightToRotation(20, Number.NaN), 20);
 });
 
 test('custom bones inherit parent transforms and keep independent local rotations', () => {
