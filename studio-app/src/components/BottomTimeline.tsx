@@ -786,6 +786,7 @@ export const BottomTimeline: React.FC<BottomTimelineProps> = ({
             onClick={() => onAddKeyframeAtCurrent(selectedTrackId || undefined)}
             className="flex items-center gap-1 border border-[#3E434B] bg-[#30343A] px-1.5 py-0.5 text-[10px] text-[#F4F5F6] hover:bg-[#383D44]"
             title="Insert keyframe at current frame"
+            disabled={Boolean(activeTrack?.locked)}
           >
             <Diamond className="h-3 w-3 text-[#D6B64C]" />
             Key
@@ -1081,6 +1082,7 @@ export const BottomTimeline: React.FC<BottomTimelineProps> = ({
                       className="p-0.5 text-[#7D8590] hover:text-[#D6B64C]"
                       title={`Add keyframe at frame ${currentFrame}`}
                       aria-label={`Add keyframe to ${track.name} at frame ${currentFrame}`}
+                      disabled={track.locked}
                     >
                       <Plus className="h-2.5 w-2.5" />
                     </button>
