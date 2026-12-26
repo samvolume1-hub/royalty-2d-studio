@@ -260,7 +260,7 @@ test('Fill tool changes a closed vector shape fill without altering its geometry
   await page.keyboard.press('g');
   await shape.click({ position: { x: 30, y: 25 } });
 
-  await expect(shape).toHaveAttribute('fill', '#2A7FFF');
+  await expect(shape).toHaveAttribute('fill', '#2a7fff');
   expect(await shape.getAttribute('d')).toBe(beforePath);
 });
 
