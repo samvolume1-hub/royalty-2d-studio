@@ -603,6 +603,127 @@ export function parsePathDataToPoints(d: string): { points: VectorPoint[]; close
   return { points, closed, unsupportedCommands: [...new Set(unsupportedCommands)] };
 }
 
+export interface SvgTransformMatrix {
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  e: number;
+  f: number;
+}
+
+const SVG_IDENTITY_MATRIX: SvgTransformMatrix = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+
+function multiplySvgMatrices(left: SvgTransformMatrix, right: SvgTransformMatrix): SvgTransformMatrix {
+  return {
+    a: left.a * right.a + left.c * right.b,
+    b: left.b * right.a + left.d * right.b,
+    c: left.a * right.c + left.c * right.d,
+    d: left.b * right.c + left.d * right.d,
+    e: left.a * right.e + left.c * right.f + left.e,
+    f: left.b * right.e + left.d * right.f + left.f,
+  };
+}
+
+/** Parses SVG transform lists in document order; null means the transform is unsafe to approximate. */
+export function parseSvgTransform(transform: string): SvgTransformMatrix | null {
+  if (!transform.trim()) return { ...SVG_IDENTITY_MATRIX };
+  const commandPattern = /([a-zA-Z]+)\\s*\\(([^)]*)\\)/g;
+  const numberPattern = /[-+]?(?:\\d*\\.\\d+|\\d+\\.?\\d*)(?:[eE][-+]?\\d+)?/g;
+  let cursor = 0;
+  let found = false;
+  let matrix = { ...SVG_IDENTITY_MATRIX };
+  let match: RegExpExecArray | null;
+
+  while ((match = commandPattern.exec(transform)) !== null) {
+    if (!/^[\\s,]*$/.test(transform.slice(cursor, match.index))) return null;
+    found = true;
+    cursor = commandPattern.lastIndex;
+    const rawValues = match[2];
+    const values = (rawValues.match(numberPattern) || []).map(Number);
+    if (rawValues.replace(numberPattern, '').replace(/[\\s,]/g, '') !== '' || values.some((value) => !Number.isFinite(value))) return null;
+
+    const name = match[1];
+    let next: SvgTransformMatrix;
+    if (name === 'matrix' && values.length === 6) {
+      next = { a: values[0], b: values[1], c: values[2], d: values[3], e: values[4], f: values[5] };
+    } else if (name === 'translate' && (values.length === 1 || values.length === 2)) {
+      next = { ...SVG_IDENTITY_MATRIX, e: values[0], f: values[1] || 0 };
+    } else if (name === 'scale' && (values.length === 1 || values.length === 2)) {
+      next = { a: values[0], b: 0, c: 0, d: values[1] ?? values[0], e: 0, f: 0 };
+    } else if (name === 'rotate' && (values.length === 1 || values.length === 3)) {
+      const angle = values[0] * Math.PI / 180;
+      const cosine = Math.cos(angle);
+      const sine = Math.sin(angle);
+      const rotation: SvgTransformMatrix = { a: cosine, b: sine, c: -sine, d: cosine, e: 0, f: 0 };
+      if (values.length === 3) {
+        const toCenter = { ...SVG_IDENTITY_MATRIX, e: values[1], f: values[2] };
+        const fromCenter = { ...SVG_IDENTITY_MATRIX, e: -values[1], f: -values[2] };
+        next = multiplySvgMatrices(multiplySvgMatrices(toCenter, rotation), fromCenter);
+      } else {
+        next = rotation;
+      }
+    } else if (name === 'skewX' && values.length === 1) {
+      next = { a: 1, b: 0, c: Math.tan(values[0] * Math.PI / 180), d: 1, e: 0, f: 0 };
+    } else if (name === 'skewY' && values.length === 1) {
+      next = { a: 1, b: Math.tan(values[0] * Math.PI / 180), c: 0, d: 1, e: 0, f: 0 };
+    } else {
+      return null;
+    }
+
+    matrix = multiplySvgMatrices(matrix, next);
+  }
+
+  if (!found || !/^[\\s,]*$/.test(transform.slice(cursor))) return null;
+  return matrix;
+}
+
+export function applySvgTransformToPoint(point: VectorPoint, matrix: SvgTransformMatrix): VectorPoint {
+  const apply = (x: number, y: number) => ({
+    x: matrix.a * x + matrix.c * y + matrix.e,
+    y: matrix.b * x + matrix.d * y + matrix.f,
+  });
+  const anchor = apply(point.x, point.y);
+  const result: VectorPoint = { ...point, ...anchor };
+  if (point.cx1 !== undefined && point.cy1 !== undefined) Object.assign(result, apply(point.cx1, point.cy1), { cx1: apply(point.cx1, point.cy1).x, cy1: apply(point.cx1, point.cy1).y });
+  if (point.cx2 !== undefined && point.cy2 !== undefined) {
+    const handle = apply(point.cx2, point.cy2);
+    result.cx2 = handle.x;
+    result.cy2 = handle.y;
+  }
+  return result;
+}
+
+function getUniformSvgScale(matrix: SvgTransformMatrix): number | null {
+  const xScale = Math.hypot(matrix.a, matrix.b);
+  const yScale = Math.hypot(matrix.c, matrix.d);
+  const dot = matrix.a * matrix.c + matrix.b * matrix.d;
+  const tolerance = 1e-8 * Math.max(1, xScale, yScale);
+  if (xScale <= tolerance || Math.abs(xScale - yScale) > tolerance || Math.abs(dot) > tolerance * Math.max(1, xScale, yScale)) return null;
+  return (xScale + yScale) / 2;
+}
+
+function getElementSvgTransform(element: Element, root: Element): SvgTransformMatrix | null {
+  const ancestors: Element[] = [];
+  let current: Element | null = element;
+  while (current) {
+    ancestors.unshift(current);
+    if (current === root) break;
+    current = current.parentElement;
+  }
+  if (ancestors[0] !== root) return null;
+
+  let matrix = { ...SVG_IDENTITY_MATRIX };
+  for (const ancestor of ancestors) {
+    const transform = ancestor.getAttribute('transform');
+    if (!transform) continue;
+    const parsed = parseSvgTransform(transform);
+    if (!parsed) return null;
+    matrix = multiplySvgMatrices(matrix, parsed);
+  }
+  return matrix;
+}
+
 /**
  * Parses sanitized SVG markup into centered, node-editable `VectorShape` objects.
  */
@@ -634,7 +755,7 @@ export function parseSvgToVectorShapes(safeSvg: string, layerId: string): Vector
   const cx = vbX + vbW / 2;
   const cy = vbY + vbH / 2;
 
-  const transformPt = (p: VectorPoint): VectorPoint => ({
+  const normalizePoint = (p: VectorPoint): VectorPoint => ({
     x: (p.x - cx) * scale,
     y: (p.y - cy) * scale,
     ...(p.cx1 !== undefined ? { cx1: (p.cx1 - cx) * scale } : {}),
@@ -650,6 +771,11 @@ export function parseSvgToVectorShapes(safeSvg: string, layerId: string): Vector
 
   nodes.forEach((el, idx) => {
     const tag = el.tagName.toLowerCase();
+    const elementTransform = getElementSvgTransform(el, root);
+    if (!elementTransform) {
+      hasUnsupportedGeometry = true;
+      return;
+    }
     const fillAttr = el.getAttribute('fill');
     const strokeAttr = el.getAttribute('stroke');
     const strokeWAttr = el.getAttribute('stroke-width');
@@ -659,6 +785,13 @@ export function parseSvgToVectorShapes(safeSvg: string, layerId: string): Vector
     const stroke = strokeAttr || (fill === 'none' ? '#F4F5F6' : 'none');
     const strokeWidth = strokeWAttr ? Math.max(0.5, parseFloat(strokeWAttr) * Math.max(0.4, scale)) : stroke !== 'none' ? 2 : 0;
     const opacity = opacityAttr ? Math.max(0.05, Math.min(1, parseFloat(opacityAttr))) : 1;
+    const uniformScale = getUniformSvgScale(elementTransform);
+    if (stroke !== 'none' && uniformScale === null) {
+      // The node model stores a scalar stroke width; non-uniform/skewed transforms
+      // would distort strokes in ways that cannot be represented faithfully.
+      hasUnsupportedGeometry = true;
+      return;
+    }
 
     let rawPoints: VectorPoint[] = [];
     let closed = false;
@@ -708,7 +841,7 @@ export function parseSvgToVectorShapes(safeSvg: string, layerId: string): Vector
     }
 
     if (rawPoints.length < 2) return;
-    const points = rawPoints.map(transformPt);
+    const points = rawPoints.map((point) => normalizePoint(applySvgTransformToPoint(point, elementTransform)));
     const bounds = getPointsBounds(points);
     shapes.push({
       id: `imp_vec_${now}_${idx}`,
@@ -722,7 +855,7 @@ export function parseSvgToVectorShapes(safeSvg: string, layerId: string): Vector
       rotation: 0,
       fill,
       stroke,
-      strokeWidth,
+      strokeWidth: strokeWidth * (uniformScale ?? 1),
       opacity,
       points,
       closed,
