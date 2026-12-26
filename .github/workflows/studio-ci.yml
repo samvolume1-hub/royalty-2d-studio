@@ -55,6 +55,7 @@ jobs:
         run: npm run test:e2e:cloud:assets
         env:
           STUDIO_BASE_URL: https://royalty-2d-studio.onrender.com
+          TEST_PROJECT_SCOPED_DELETE: 'true'
       - name: Live production rigging acceptance (disposable project)
         if: github.event_name == 'pull_request'
         run: npm run test:e2e:cloud:rigging
