@@ -804,6 +804,8 @@ export function validateProjectImport(data: unknown): { ok: boolean; project?: S
     ok: true,
     project: {
       ...(obj as StudioProject),
+      // Internal cloud-cleanup tombstones must never be imported from user files.
+      pendingMediaAssetDeletes: [],
       schemaVersion: obj.schemaVersion || 1,
       updatedAt: new Date().toISOString(),
     },
