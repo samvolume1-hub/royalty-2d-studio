@@ -52,6 +52,15 @@ async function installCloudMock(page: Page): Promise<CloudMock> {
       });
     }
 
+    if (/^\/projects\/[^/]+\/assets\/[^/]+$/.test(pathname) && method === 'DELETE') {
+      mock.deletedAssets.push(decodeURIComponent(pathname.split('/').pop() || ''));
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, deleted: true }),
+      });
+    }
+
     if (pathname.startsWith('/assets/') && method === 'DELETE') {
       mock.deletedAssets.push(decodeURIComponent(pathname.split('/').pop() || ''));
       return route.fulfill({
