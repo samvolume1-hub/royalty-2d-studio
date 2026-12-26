@@ -385,6 +385,7 @@ test('media deletion remains undoable, then removes cloud and local media after 
 
   await page.reload();
   await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
+  await waitForActiveProject(page, projectName);
   await expect.poll(() => cloud.deletedAssets).toEqual(['t8-undo-audio-cloud-asset']);
   await expect.poll(async () => await readOfflineMediaRecord(page, 't8-undo-audio-media')).toBeNull();
   await expect.poll(() => cloud.projects.get(projectId)?.pendingMediaAssetDeletes?.length || 0).toBe(0);
@@ -406,6 +407,7 @@ test('scene prop deletion cascades tracks and links through undo, redo, and relo
   const projectId = await seedSceneProps(page, projectName);
   await page.reload();
   await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
+  await waitForActiveProject(page, projectName);
   await saveProject(page);
   await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(2);
 
@@ -453,6 +455,7 @@ test('scene VFX settings persist and render the selected particle overlay', asyn
   const projectId = await seedSceneVfx(page, projectName);
   await page.reload();
   await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
+  await waitForActiveProject(page, projectName);
   await saveProject(page);
   await expect.poll(() => cloud.projects.get(projectId)?.scene?.activeVfx).toBe('rain');
 
@@ -477,6 +480,7 @@ test('grounded props stay on the floor through rotation while unglued props rema
   const projectId = await seedSceneGrounding(page, projectName);
   await page.reload();
   await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
+  await waitForActiveProject(page, projectName);
   await saveProject(page);
   await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(3);
 
@@ -570,6 +574,7 @@ test('scene props inherit animated transforms from vector shapes and respect mid
   const projectId = await seedCrossTypeSceneLinks(page, projectName);
   await page.reload();
   await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
+  await waitForActiveProject(page, projectName);
   await saveProject(page);
   await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(3);
 
