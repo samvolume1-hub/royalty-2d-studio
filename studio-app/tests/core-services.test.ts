@@ -8,7 +8,7 @@ import {
   parsePathDataToPoints,
   togglePointSmooth,
 } from '../src/services/vectorNodes';
-import { applyEasing, normalizeSkinWeights, solveTwoBoneIK } from '../src/services/rigMath';
+import { applyEasing, computeCustomBoneSegments, normalizeSkinWeights, solveTwoBoneIK } from '../src/services/rigMath';
 import { createDefaultProject } from '../src/data/presets';
 import { evaluateCharacterAtFrame } from '../src/services/exporter';
 import { evaluateBehaviorTransform, inferBehaviorForAsset } from '../src/services/libraryBehaviors';
@@ -120,6 +120,50 @@ test('baked character frame evaluation applies enabled Smart Bone drivers', () =
   const frame = evaluateCharacterAtFrame(project, 1);
   assert.equal(frame.morphs.smile, 0.4);
   assert.equal(frame.morphs.browRaise, project.character.morphs.browRaise);
+});
+
+test('custom bones inherit parent transforms and keep independent local rotations', () => {
+  const project = createDefaultProject();
+  const character = {
+    ...project.character,
+    customBones: [
+      {
+        id: 'custom-upper',
+        name: 'Custom Upper',
+        parentId: 'b_sh_l',
+        poseKey: 'torsoRot' as const,
+        length: 20,
+        minDeg: -90,
+        maxDeg: 90,
+        color: '#D6B64C',
+        visible: true,
+      },
+      {
+        id: 'custom-tip',
+        name: 'Custom Tip',
+        parentId: 'custom-upper',
+        poseKey: 'torsoRot' as const,
+        length: 12,
+        minDeg: -90,
+        maxDeg: 90,
+        color: '#D6B64C',
+        visible: true,
+      },
+    ],
+    customBonePose: { 'custom-upper': 30, 'custom-tip': -15 },
+  };
+
+  const segments = computeCustomBoneSegments(character);
+  assert.equal(segments.length, 2);
+  assert.equal(segments[0].angle, character.pose.torsoRot + character.pose.shoulderLRot + 30);
+  assert.deepEqual(segments[1].start, segments[0].end);
+  assert.equal(segments[1].angle, segments[0].angle - 15);
+
+  const neutral = computeCustomBoneSegments({
+    ...character,
+    customBonePose: { 'custom-upper': 0, 'custom-tip': 0 },
+  });
+  assert.notDeepEqual(neutral[0].end, segments[0].end);
 });
 
 test('library behavior inference and evaluation are deterministic', () => {
