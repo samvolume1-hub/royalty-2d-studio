@@ -306,6 +306,11 @@ export const ParticleCanvas: React.FC<ParticleCanvasProps> = ({
   return (
     <canvas
       ref={canvasRef}
+      data-testid="particle-vfx-canvas"
+      data-effect={effect}
+      data-intensity={intensity}
+      data-wind={wind}
+      aria-hidden="true"
       className="pointer-events-none absolute inset-0 h-full w-full"
     />
   );
