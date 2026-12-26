@@ -1794,6 +1794,7 @@ export default function App() {
           <input
             type="text"
             aria-label="Project name"
+            data-testid="active-project-name"
             value={project.name}
             onChange={(e) => mutateProject((p) => ({ ...p, name: e.target.value }), false)}
             className="hidden xl:block w-40 border border-transparent bg-transparent px-1.5 py-0.5 text-[11px] text-[#B8BDC4] hover:border-[#3E434B] focus:border-[#D6B64C] focus:bg-[#1E2126] focus:text-[#F4F5F6]"
