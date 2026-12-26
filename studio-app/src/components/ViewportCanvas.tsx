@@ -931,8 +931,8 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
         return;
       }
       const geom = computeCharacterGeometry(evaluatedCharacter.proportions);
-      const lx = pt.x - evaluatedCharacter.pose.rootX;
-      const ly = pt.y - (48 + evaluatedCharacter.pose.rootY);
+      const lx = pt.x - (workspace === 'scene' ? evaluatedCharacter.pose.rootX : 0);
+      const ly = pt.y - (48 + (workspace === 'scene' ? evaluatedCharacter.pose.rootY : 0));
 
       if (ikDrag === 'arm_l') {
         const res = solveTwoBoneIK(-geom.shoulderOffsetX, -(geom.torsoH - 12), lx, ly, geom.upperArmLen, geom.forearmLen, 1);
@@ -1721,7 +1721,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
     ];
 
     return (
-      <g className="editor-only-overlay" transform={`translate(${p.rootX}, ${48 + p.rootY})`}>
+      <g className="editor-only-overlay" transform={`translate(${workspace === 'scene' ? p.rootX : 0}, ${48 + (workspace === 'scene' ? p.rootY : 0)})`}>
         {handles.filter((h) => evaluatedCharacter.ikEnabled?.[h.id] !== false).map((h) => (
           <g
             key={h.id}
