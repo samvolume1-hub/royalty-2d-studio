@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { env } from 'node:process';
 import JSZip from 'jszip';
@@ -23,15 +23,6 @@ async function listCloudProjects(api: APIRequestContext): Promise<CloudProject[]
   return Array.isArray(payload.projects) ? payload.projects as CloudProject[] : [];
 }
 
-async function openRigWorkspace(page: Page): Promise<void> {
-  await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible({ timeout: 60_000 });
-  await page.locator('header nav').getByRole('button', { name: 'Rig', exact: true }).click();
-  await page.getByRole('button', { name: 'Layers', exact: true }).last().click();
-  const showCharacter = page.getByRole('button', { name: 'Show Character Rig' });
-  if (await showCharacter.count()) await showCharacter.click();
-  await page.getByRole('button', { name: 'Rig', exact: true }).last().click();
-}
 
 function isProjectSave(response: { url(): string; request(): { method(): string } }): boolean {
   return new URL(response.url()).pathname === '/api/cloud/projects'
