@@ -2171,7 +2171,14 @@ export default function App() {
                 if (!preset) return;
                 const replacementTracks = (JSON.parse(JSON.stringify(preset.tracks)) as AnimationTrack[]).map((track) => ({
                   ...track,
+                  id: `${activeCharacterId}_${track.id}`,
+                  name: `${activeCharacter.name}: ${track.name}`,
                   ...(activeCharacterId === project.character.id ? { characterId: undefined } : { characterId: activeCharacterId }),
+                  ownerId: activeCharacterId,
+                  keyframes: track.keyframes.map((keyframe) => ({
+                    ...keyframe,
+                    id: `${activeCharacterId}_${keyframe.id}`,
+                  })),
                 }));
                 mutateProject((p) => {
                   const preservedTracks = p.tracks.filter((track) => {
