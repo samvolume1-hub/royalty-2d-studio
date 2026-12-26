@@ -854,7 +854,7 @@ export const BottomTimeline: React.FC<BottomTimelineProps> = ({
                     max={endFrame}
                     value={activeKf.frame}
                     aria-label="Selected keyframe frame"
-                    onChange={(e) => {}
+                    onChange={(e) => {
                       const nextF = clamp(Math.round(Number(e.target.value) || startFrame), startFrame, endFrame);
                       onUpdateKeyframe?.(activeTrack.id, activeKf.id, { frame: nextF });
                       onChangeFrame(nextF);
