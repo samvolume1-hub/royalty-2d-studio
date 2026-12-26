@@ -8,6 +8,26 @@ export interface CascadeDeleteResult {
   removedKeyframes: number;
 }
 
+export interface RetainedMediaReferences {
+  mediaIds: Set<string>;
+  cloudAssetIds: Set<string>;
+}
+
+/** Collects media references still reachable from the active project and its undo/redo snapshots. */
+export function collectRetainedMediaReferences(projects: StudioProject[], projectId: string): RetainedMediaReferences {
+  const mediaIds = new Set<string>();
+  const cloudAssetIds = new Set<string>();
+  for (const snapshot of projects) {
+    if (snapshot.id !== projectId) continue;
+    for (const media of snapshot.mediaItems || []) {
+      mediaIds.add(media.id);
+      if (media.cloudAssetId) cloudAssetIds.add(media.cloudAssetId);
+    }
+    if (snapshot.audio?.cloudAssetId) cloudAssetIds.add(snapshot.audio.cloudAssetId);
+  }
+  return { mediaIds, cloudAssetIds };
+}
+
 /**
  * Removes project objects and their dependent animation/link records.
  * Kept pure so cascade behavior can be tested without mounting React.
@@ -81,12 +101,24 @@ export function deleteObjectsAndAnimationsFromProject(
   let nextMedia = project.mediaItems;
   let nextAudio = project.audio;
   if (kind === 'media') {
-    const removedAudioNames = new Set(
-      (project.mediaItems || []).filter((media) => idSet.has(media.id) && media.kind === 'audio').map((media) => media.name)
-    );
+    const removedMedia = (project.mediaItems || []).filter((media) => idSet.has(media.id));
     nextMedia = (project.mediaItems || []).filter((media) => !idSet.has(media.id));
-    if (project.audio.fileName && removedAudioNames.has(project.audio.fileName)) {
-      nextAudio = { ...project.audio, fileName: null, samplePeaks: [], audioUrl: undefined, durationSec: 0 };
+    const removesCurrentAudio = removedMedia.some((media) => {
+      if (media.kind !== 'audio') return false;
+      return project.audio.cloudAssetId
+        ? media.cloudAssetId === project.audio.cloudAssetId
+        : media.name === project.audio.fileName;
+    });
+    if (removesCurrentAudio) {
+      nextAudio = {
+        ...project.audio,
+        fileName: null,
+        durationSec: 0,
+        samplePeaks: [],
+        markers: [],
+        audioUrl: undefined,
+        cloudAssetId: undefined,
+      };
     }
   }
 
