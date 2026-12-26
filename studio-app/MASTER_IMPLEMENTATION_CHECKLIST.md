@@ -26,7 +26,7 @@
 | T2. Verify cloud project lifecycle across clean browser/device contexts | [x] VERIFIED | PR #22 merged; live project lifecycle passed again in PR #23, #24, and #25 CI with PR-only execution |
 | T3. Verify cloud asset upload, download, hydration, and deletion | [x] VERIFIED | PR #26 merged as `606a5787`; live asset lifecycle passed (2/2); database contains no T3 fixtures; all four private storage buckets are empty |
 | T4. Verify offline/local-first behavior and conflict/retry safety | [x] VERIFIED | PR #28 merged as `d9734fed`; live isolated-preview CAS and full regression suite passed; production deployment is live |
-| T5. Audit and test core drawing/vector editing | [ ] NOT STARTED | Pending |
+| T5. Audit and test core drawing/vector editing | [x] VERIFIED | PRs #30–#39; full acceptance, live cloud gates, and production deployment evidence recorded below |
 | T6. Audit and test timeline/keyframe/curve editing; implement true Bézier tangents | [ ] NOT STARTED | Pending |
 | T7. Audit and test character rigging, IK/FK, weights, smart bones, turnarounds | [ ] NOT STARTED | Pending |
 | T8. Audit and test scene composition, hierarchy, behaviors, cascade deletion | [ ] NOT STARTED | Pending |
@@ -266,6 +266,33 @@
 - Verify no accidental raster flattening of native vector strokes.
 **Acceptance:** representative drawings remain editable after save/reload and export; pointer/keyboard interactions work at supported viewport sizes.
 
+### T5 verification record — 2026-12-26 (PRs #30–#39)
+
+**Result:** VERIFIED. The complete T5 drawing/vector acceptance checklist is covered by implementation and real-browser tests. The latest production deployment, `dep-dcnkaih5efls73drdl7g`, is `live` on merge commit `b0b0046cc26a01588f65fbae66695969277eedff` at https://royalty-2d-studio.onrender.com.
+
+**Delivered and verified**
+- SVG import safety: unsupported path commands and multiple subpaths are preserved as sanitized SVG instead of being partially converted and silently losing geometry (PR #30).
+- SVG transforms: inherited and element transforms for translate, scale, rotate, skew, and matrix are applied to editable anchors and Bézier handles; unsafe stroke cases use the intact sanitized-SVG fallback (PR #31).
+- Fill and Eyedropper: Fill updates closed vector geometry without changing its nodes and can fill a closed path whose current fill is none; Eyedropper samples solid fill and falls back to stroke color (PRs #32–#33).
+- Primitive drawing: Line, Rectangle, Ellipse, and Polygon create the expected editable node counts and preserve open/closed path state (PR #34).
+- Freehand and Pen: Pencil and Brush preserve distinct stroke styles; Lazy Draw reduces recorded points while retaining a longer curve; smoothing creates Bézier geometry; Pen commits editable open curves and closed paths with Bézier handles (PR #35).
+- Node editing: individual and Shift multi-selection, moving multiple anchors together, and safe point deletion are verified; existing vector tests cover point insertion and Bézier handle editing (PR #36 plus existing vector-editing E2E).
+- Auto-Merge: disabled mode does not merge; a 6px threshold rejects a 20px gap; a 36px threshold merges an 18px gap (PR #37).
+- Shape operations and history: Select All, Invert, and None; Group/Ungroup; Align Left; Duplicate with unique editable IDs; Bring Forward/Send Backward; Undo/Redo after duplication and deletion are verified (PR #38). The test exposed and fixed a callback conflict that had caused Select All to collapse back to one selected shape.
+- Persistence and viewport: editable nodes and Bézier handles survive save/reload/JSON export; a hydration wait removes a timing race in the export test. Pointer mapping is verified at 110% and 91% zoom across 1440×900 and 1024×768 viewports with subpixel tolerance (PR #39).
+- Native vector strokes remain editable; no raster flattening was introduced.
+
+**PR and CI evidence**
+- PR #30 merged as `a155ddeab3b27c68efac1a76073b2b7f5e93707b`; PR #31 as `fa64f6254980fec53eabd5788a60d0390f21f19c`.
+- PR #32 Fill merged as `3cb5672d42d56ade7ff15c30a9ac4008d3794149`; PR #33 Eyedropper as `cad7f101c8d1aa7c3b4cfb7a75be71e3daf5d9e0`.
+- PRs #34–#39 added the remaining browser acceptance coverage and the Select All fix; all were merged after their exact tested revisions passed the required checks.
+- Final PR #39 CI run `51897476372` passed on the exact PR head `e9e8f4008b2d726dfd9af771b2c31926e5fda305`: TypeScript, unit/service regression, real-browser interactions, live cloud project lifecycle, live cloud asset lifecycle, isolated-preview CAS, and production build. Source/workspace checks run `51897476309` also passed.
+- Post-merge main CI run `51898064318` passed TypeScript, unit/service regression, real-browser interactions, and production build. Live cloud lifecycle and CAS are intentionally PR-only and passed in the final PR gate.
+- Render confirmed deployment `dep-dcnkaih5efls73drdl7g` as `live`; logs confirm the server is listening and the primary production URL is available.
+- The isolated T4 preview initially failed its health wait. Redeploying that staging preview restored health; the CAS test then passed. The production service and production database were not changed by this workaround.
+
+**Known boundary:** T5 verifies the drawing/vector scope listed above. Timeline curve tangents, character rigging, scene composition, audio/lip-sync, native media exports, interchange bridges, and raster reconstruction remain in their separately numbered tasks below.
+
 ### T6 — Timeline, keyframes, and true Bézier tangents
 - Verify track creation/rename/visibility/lock/delete; keyframe add, drag-retime, copy/paste, duplicate, nudge, edit, easing, and playback evaluation.
 - Upgrade the curve editor from preset-only graph manipulation to draggable cubic Bézier tangent handles (cp1/cp2), with stable interpolation and clear handle semantics.
@@ -340,4 +367,4 @@
 - No live destructive tests have been run as part of this initial inspection.
 
 ## Current task
-**T5 — Drawing and vector editing** is IN PROGRESS on `feat/t5-drawing-vector-audit`. Begin with focused vector-engine tests and real-browser interaction coverage. Keep changes incremental; preserve editable vector nodes and verify save/reload/export before altering drawing behavior.
+**T5 — Drawing and vector editing** is VERIFIED on `main` at `b0b0046cc26a01588f65fbae66695969277eedff`; the production Render deployment is LIVE. **Next task: T6 — Timeline, keyframes, and true Bézier tangents.** Start with a read-only audit of timeline tracks, keyframe editing, curve graph controls, runtime evaluation, and baked-frame rendering before changing interpolation behavior.
