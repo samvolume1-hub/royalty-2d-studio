@@ -8,20 +8,24 @@ const request = async (path, init = {}) => {
   });
   const text = await response.text();
   let data;
-  try { data = text ? JSON.parse(text) : {}; } catch { throw new Error(`Non-JSON response from ${path}: HTTP ${response.status}`); }
+  try { data = text ? JSON.parse(text) : {}; } catch { throw new Error(`Non-JSON response from ${path}: HTTP ${response.status}: ${text.slice(0, 500)}`); }
   return { response, data };
 };
 let created = false;
 try {
   let healthy = false;
+  let lastHealthFailure = 'No health-check response was received.';
   for (let attempt = 0; attempt < 24; attempt += 1) {
     try {
-      const health = await request('/api/health');
+      const health = await request('/api/health', { signal: AbortSignal.timeout(8000) });
       if (health.response.ok && health.data.ok) { healthy = true; break; }
-    } catch {}
+      lastHealthFailure = `HTTP ${health.response.status}: ${JSON.stringify(health.data).slice(0, 500)}`;
+    } catch (error) {
+      lastHealthFailure = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    }
     await new Promise(resolve => setTimeout(resolve, 5000));
   }
-  if (!healthy) throw new Error('T4 preview did not become healthy within 2 minutes.');
+  if (!healthy) throw new Error(`T4 preview did not become healthy within 2 minutes. Last health-check result: ${lastHealthFailure}`);
 
   const status = await request('/api/cloud/status');
   if (!status.response.ok || !status.data.databaseConnected) {
