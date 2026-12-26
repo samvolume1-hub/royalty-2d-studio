@@ -685,7 +685,11 @@ export function applySvgTransformToPoint(point: VectorPoint, matrix: SvgTransfor
   });
   const anchor = apply(point.x, point.y);
   const result: VectorPoint = { ...point, ...anchor };
-  if (point.cx1 !== undefined && point.cy1 !== undefined) Object.assign(result, apply(point.cx1, point.cy1), { cx1: apply(point.cx1, point.cy1).x, cy1: apply(point.cx1, point.cy1).y });
+  if (point.cx1 !== undefined && point.cy1 !== undefined) {
+    const handle = apply(point.cx1, point.cy1);
+    result.cx1 = handle.x;
+    result.cy1 = handle.y;
+  }
   if (point.cx2 !== undefined && point.cy2 !== undefined) {
     const handle = apply(point.cx2, point.cy2);
     result.cx2 = handle.x;
