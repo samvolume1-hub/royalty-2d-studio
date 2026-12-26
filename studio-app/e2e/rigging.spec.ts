@@ -43,7 +43,8 @@ test('custom bones can be independently selected, posed, and saved across reload
   await expect(rotation).toHaveValue('1');
   await expect(customBoneRow).toContainText('1°');
 
-  await page.getByTitle('Save to this device and the shared cloud workspace').click();
+  await page.getByTestId('manual-save-button').click();
+  await expect(page.getByTestId('studio-toast')).toContainText(/Saved .* to this device|Saved locally/);
   await page.reload();
   await openRigWorkspace(page);
 
@@ -102,7 +103,8 @@ test('custom rig hierarchy survives reload and renders across turnaround views',
   await openRigWorkspace(page);
   await page.getByRole('textbox', { name: 'Custom bone name' }).fill('Turnaround Tail');
   await page.getByRole('button', { name: 'Add custom bone' }).click();
-  await page.getByTitle('Save to this device and the shared cloud workspace').click();
+  await page.getByTestId('manual-save-button').click();
+  await expect(page.getByTestId('studio-toast')).toContainText(/Saved .* to this device|Saved locally/);
 
   const customBones = page.locator('[data-testid^="custom-bone-bone_"]');
   for (const view of ['Front', '3/4', 'Side', 'Back']) {
@@ -111,10 +113,8 @@ test('custom rig hierarchy survives reload and renders across turnaround views',
   }
   await page.getByRole('button', { name: 'Top', exact: true }).click();
   await expect(customBones).toHaveCount(0);
-  // Return to a character-facing view before saving; the Top view hides rig editing controls.
+  // View changes do not modify the project; the persisted hierarchy is verified after reload.
   await page.getByRole('button', { name: 'Front', exact: true }).first().click();
-
-  await page.getByTitle('Save to this device and the shared cloud workspace').click();
   await page.reload();
   await openRigWorkspace(page);
   for (const view of ['Front', 'Side', 'Back']) {
