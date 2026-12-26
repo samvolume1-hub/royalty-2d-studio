@@ -1149,6 +1149,13 @@ export default function App() {
     [project, currentFrame]
   );
 
+  const evaluatedExtraCharacters = useMemo(
+    () => (project.scene.extraCharacters || []).map((character) =>
+      evaluateCharacterAtFrame(project, currentFrame, character.id)
+    ),
+    [project, currentFrame]
+  );
+
   const prevGhostCharacter = useMemo(
     () =>
       project.settings.showOnionSkin && currentFrame > project.settings.startFrame
@@ -2288,6 +2295,7 @@ export default function App() {
                   <ViewportCanvas
                     project={project}
                     evaluatedCharacter={evaluatedCharacter}
+                    evaluatedExtraCharacters={evaluatedExtraCharacters}
                     prevGhostCharacter={prevGhostCharacter}
                     nextGhostCharacter={nextGhostCharacter}
                     workspace={workspace}
