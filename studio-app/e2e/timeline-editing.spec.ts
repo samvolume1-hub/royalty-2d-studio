@@ -95,7 +95,10 @@ test('timeline tracks can be created, renamed, hidden, locked, and deleted', asy
 
   await page.getByRole('button', { name: 'Lock T6 Test Track' }).click();
   await expect(page.getByRole('button', { name: 'Unlock T6 Test Track' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Add keyframe to T6 Test Track at frame/ })).toBeDisabled();
+  await expect(page.getByTitle('Insert keyframe at current frame')).toBeDisabled();
   await page.getByRole('button', { name: 'Unlock T6 Test Track' }).click();
+  await expect(page.getByTitle('Insert keyframe at current frame')).toBeEnabled();
 
   await page.getByRole('button', { name: 'Delete T6 Test Track track and keyframes' }).click();
   await expect(page.getByText('Tracks (0)', { exact: true })).toBeVisible();
