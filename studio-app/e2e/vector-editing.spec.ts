@@ -231,3 +231,29 @@ test('SVG import preserves the original asset when a transform cannot preserve s
   });
   expect(retained).toBe(true);
 });
+
+
+test('Fill tool changes a closed vector shape fill without altering its geometry', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTitle('Vector Rectangle').click();
+  const stage = page.locator('.checker-bg svg').first();
+  const bounds = await stage.boundingBox();
+  expect(bounds).not.toBeNull();
+  const x = bounds!.x + Math.min(150, bounds!.width * 0.28);
+  const y = bounds!.y + Math.min(130, bounds!.height * 0.28);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 100, y + 75, { steps: 5 });
+  await page.mouse.up();
+
+  const shape = stage.locator('path').last();
+  await expect(shape).toHaveAttribute('fill', '#D6B64C');
+  const beforePath = await shape.getAttribute('d');
+
+  await page.locator('input[title="Active Draw Color"]').fill('#2A7FFF');
+  await page.getByTitle('Fill Tool (G)').click();
+  await shape.click({ position: { x: 30, y: 25 } });
+
+  await expect(shape).toHaveAttribute('fill', '#2A7FFF');
+  expect(await shape.getAttribute('d')).toBe(beforePath);
+});
