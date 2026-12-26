@@ -195,3 +195,39 @@ test('SVG import applies inherited group and element transforms to editable geom
   ]);
 });
 
+
+
+test('SVG import preserves the original asset when a transform cannot preserve stroked geometry', async ({ page }) => {
+  await page.goto('/');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <path d="M 10 10 L 80 80" transform="scale(2 1)" fill="none" stroke="#000000" stroke-width="4" />
+  </svg>`;
+  await page.locator('input[type="file"][accept*=".svg"]').setInputFiles({
+    name: 'T5-nonuniform-stroke.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(svg),
+  });
+
+  await expect(page.getByText(/Preserved "T5-nonuniform-stroke.svg" as a complete SVG scene asset/)).toBeVisible();
+  await expect(page.getByText('2 pts', { exact: true })).toHaveCount(0);
+
+  await page.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').first().click();
+  const retained = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioDB', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const projects = await new Promise<Array<{ scene?: { props?: Array<{ name: string; svgContent?: string }> } }>>((resolve, reject) => {
+      const tx = db.transaction('projects', 'readonly');
+      const request = tx.objectStore('projects').getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return projects.some((project) => project.scene?.props?.some((prop) =>
+      prop.name === 'T5-nonuniform-stroke.svg' && prop.svgContent?.includes('transform="scale(2 1)"')
+    ));
+  });
+  expect(retained).toBe(true);
+});
