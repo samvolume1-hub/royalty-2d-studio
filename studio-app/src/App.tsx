@@ -680,9 +680,14 @@ export default function App() {
     if (!source) return;
     const newId = `scene_char_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
     const nextNumber = (projectRef.current.scene.extraCharacters || []).length + 2;
+    const sourceTrack = projectRef.current.tracks.find((track) => {
+      const isCharacterTrack = track.targetType === 'bone' || track.targetType === 'morph' || track.targetType === 'viseme';
+      if (!isCharacterTrack) return false;
+      return track.characterId ? track.characterId === activeCharacterId : activeCharacterId === projectRef.current.character.id;
+    });
     mutateProject((prev) => cloneSceneCharacter(prev, activeCharacterId, newId, `${source.name} ${nextNumber}`));
     setSelectedCharacterId(newId);
-    setSelectedTrackId(null);
+    setSelectedTrackId(sourceTrack ? `${newId}_${sourceTrack.id}` : null);
     setSelectedKeyframeId(null);
     setSelectedKeyframes([]);
     setSelectedBoneKey('torsoRot');
