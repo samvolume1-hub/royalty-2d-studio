@@ -86,6 +86,17 @@ test('shape operations duplicate, group, ungroup, align, and reorder editable ve
 
   await page.getByTitle('Select All (Ctrl+A)').click();
   await expect(page.getByText(/3 sel/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Invert', exact: true }).click();
+  await expect(page.getByText(/0 sel/)).toBeVisible();
+  await page.getByTitle('Select All (Ctrl+A)').click();
+  await expect(page.getByText(/3 sel/)).toBeVisible();
+
+  await page.getByTitle('Deselect All (Esc)').click();
+  await expect(page.getByText(/0 sel/)).toBeVisible();
+  await page.getByTitle('Select All (Ctrl+A)').click();
+  await expect(page.getByText(/3 sel/)).toBeVisible();
+
   await page.getByRole('button', { name: 'Group', exact: true }).click();
   await saveProject(page);
   shapes = await readProjectShapes(page, projectName);
