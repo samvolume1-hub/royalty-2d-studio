@@ -357,7 +357,8 @@ test('media deletion remains undoable, then removes cloud and local media after 
   await saveProject(page);
   await expect.poll(() => cloud.projects.get(projectId)?.mediaItems?.length).toBe(1);
 
-  await page.getByRole('button', { name: 'Layers', exact: true }).last().click();
+  await page.getByTestId('right-inspector').getByTestId('inspector-tab-layers').click();
+  await expect(page.getByTestId('right-inspector').getByTestId('inspector-tab-layers')).toHaveAttribute('data-active', 'true');
   await expect(page.getByText('undo-dialogue.wav', { exact: true })).toBeVisible();
   await page.getByTitle('Remove media item').click();
   await expect.poll(() => cloud.projects.get(projectId)?.mediaItems?.length).toBe(0);
@@ -403,8 +404,9 @@ test('scene prop deletion cascades tracks and links through undo, redo, and relo
   await saveProject(page);
   await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(2);
 
-  await page.getByTestId('workspace-tabs').getByRole('button', { name: 'Scene', exact: true }).click();
-  await page.getByTestId('right-inspector').getByRole('button', { name: 'Scene', exact: true }).click();
+  await page.getByTestId('workspace-tab-scene').click();
+  await page.getByTestId('right-inspector').getByTestId('inspector-tab-scene').click();
+  await expect(page.getByTestId('right-inspector').getByTestId('inspector-tab-scene')).toHaveAttribute('data-active', 'true');
   await expect(page.getByText('Scene Props (2)', { exact: true })).toBeVisible();
   await page.getByTitle('Delete prop & its animations').first().click();
 
@@ -449,7 +451,8 @@ test('scene VFX settings persist and render the selected particle overlay', asyn
   await saveProject(page);
   await expect.poll(() => cloud.projects.get(projectId)?.scene?.activeVfx).toBe('rain');
 
-  await page.getByRole('button', { name: 'Scene', exact: true }).first().click();
+  await page.getByTestId('workspace-tab-scene').click();
+  await expect(page.getByTestId('workspace-tab-scene')).toHaveAttribute('data-active', 'true');
   const particleCanvas = page.getByTestId('particle-vfx-canvas');
   await expect(particleCanvas).toBeVisible();
   await expect(particleCanvas).toHaveAttribute('data-effect', 'rain');
@@ -470,9 +473,10 @@ test('grounded props stay on the floor through rotation while unglued props rema
   await page.reload();
   await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
   await saveProject(page);
-  await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(4);
+  await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(3);
 
-  await page.getByRole('button', { name: 'Scene', exact: true }).first().click();
+  await page.getByTestId('workspace-tab-scene').click();
+  await expect(page.getByTestId('workspace-tab-scene')).toHaveAttribute('data-active', 'true');
   const grounded = page.locator('[data-scene-prop-id="t8-grounded-prop"]').first();
   const rotated = page.locator('[data-scene-prop-id="t8-rotated-grounded-prop"]').first();
   const unglued = page.locator('[data-scene-prop-id="t8-unglued-prop"]').first();
@@ -512,6 +516,7 @@ async function seedCrossTypeSceneLinks(page: Page, projectName: string): Promise
       }];
       const prop = (id: string, layer: 'bg' | 'mid' | 'fg', links: Record<string, unknown> = {}) => ({
         id, assetId: id, name: id, x: 100, y: 80, width: 100, height: 100,
+        svgContent: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#ffffff" /></svg>',
         scale: 1, rotation: 0, opacity: 1, layer, grounded: false, unglued: true, ...links,
       });
       project.scene.props = [
@@ -561,9 +566,10 @@ test('scene props inherit animated transforms from vector shapes and respect mid
   await page.reload();
   await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
   await saveProject(page);
-  await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(3);
+  await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(4);
 
-  await page.getByTestId('workspace-tabs').getByRole('button', { name: 'Scene', exact: true }).click();
+  await page.getByTestId('workspace-tab-scene').click();
+  await expect(page.getByTestId('workspace-tab-scene')).toHaveAttribute('data-active', 'true');
   const child = page.locator('[data-scene-prop-id="t8-cross-type-child"]').first();
   await expect(child).toBeVisible();
   await expect(child).toHaveAttribute('transform', /translate\(120, 80\)/);
