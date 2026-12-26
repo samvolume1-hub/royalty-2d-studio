@@ -582,7 +582,7 @@ test('scene props inherit animated transforms from vector shapes and respect mid
   await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
   await waitForActiveProject(page, projectName);
   await saveProject(page);
-  await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(3);
+  await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(4);
 
   await page.getByTestId('workspace-tab-scene').click();
   await expect(page.getByTestId('workspace-tab-scene')).toHaveAttribute('data-active', 'true');
