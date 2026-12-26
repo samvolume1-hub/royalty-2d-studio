@@ -26,8 +26,8 @@
 | T2. Verify cloud project lifecycle across clean browser/device contexts | [x] VERIFIED | PR #22 merged; live project lifecycle passed again in PR #23, #24, and #25 CI with PR-only execution |
 | T3. Verify cloud asset upload, download, hydration, and deletion | [x] VERIFIED | PR #26 merged as `606a5787`; live asset lifecycle passed (2/2); database contains no T3 fixtures; all four private storage buckets are empty |
 | T4. Verify offline/local-first behavior and conflict/retry safety | [x] VERIFIED | PR #28 merged as `d9734fed`; live isolated-preview CAS and full regression suite passed; production deployment is live |
-| T5. Audit and test core drawing/vector editing | [ ] NOT STARTED | Pending |
-| T6. Audit and test timeline/keyframe/curve editing; implement true Bézier tangents | [ ] NOT STARTED | Pending |
+| T5. Audit and test core drawing/vector editing | [x] VERIFIED | PR #39 merged as `b0b0046`; full PR CI and post-merge main CI passed; Render deployment is live |
+| T6. Audit and test timeline/keyframe/curve editing; implement true Bézier tangents | [~] IN PROGRESS | Existing timeline and Bézier implementation audited; add deterministic math and real-browser acceptance coverage |
 | T7. Audit and test character rigging, IK/FK, weights, smart bones, turnarounds | [ ] NOT STARTED | Pending |
 | T8. Audit and test scene composition, hierarchy, behaviors, cascade deletion | [ ] NOT STARTED | Pending |
 | T9. Implement independent multi-character scene rigs and animation | [ ] NOT STARTED | Pending |
@@ -265,6 +265,27 @@
 - Verify points/handles remain editable; Add/Delete point, Close Shape, Auto-Merge, Lazy Draw, smoothing, grouping, ordering, duplicate, align, undo/redo (where exposed), and SVG import sanitization.
 - Verify no accidental raster flattening of native vector strokes.
 **Acceptance:** representative drawings remain editable after save/reload and export; pointer/keyboard interactions work at supported viewport sizes.
+
+### T5 verification record — 2026-12-26 (PR #39)
+
+**Result:** VERIFIED. All T5 acceptance areas now have real-browser coverage, and the complete verification passed on the exact PR head before merge. The post-merge main workflow also passed and the production deployment is live.
+
+**Verified interactions:**
+- Line, rectangle, ellipse, and polygon drawing create editable vector geometry.
+- Pencil, brush, Lazy Draw, smoothing, and Pen open/closed path workflows.
+- Node selection, multi-selection, movement, addition, deletion, and editable Bézier handles.
+- Auto-Merge enabled/disabled behavior and configured threshold.
+- Duplicate, group, ungroup, align, reorder, undo, and redo.
+- Fill on painted and unpainted closed paths without geometry loss; Eyedropper samples fill and stroke colors.
+- SVG sanitization, unsupported-geometry fallback, inherited transforms, and editable geometry persistence.
+- Save/reload/JSON export preserves editable vector points and handles.
+- Pointer-to-stage coordinates verified at 110% and 91% zoom across 1440×900 and 1024×768 viewports.
+
+**Evidence:**
+- PR #39 merged as `b0b0046cc26a01588f65fbae66695969277eedff`.
+- Exact-head full CI run `51897476372`: TypeScript, unit/service tests, browser E2E, live cloud project lifecycle, live cloud asset lifecycle, isolated-preview CAS, and production build all succeeded.
+- Post-merge main CI run `51898064318` succeeded.
+- Render deployment `dep-dcnkaih5efls73drdl7g` is LIVE on commit `b0b0046cc26a01588f65fbae66695969277eedff`; server startup was confirmed in application logs.
 
 ### T6 — Timeline, keyframes, and true Bézier tangents
 - Verify track creation/rename/visibility/lock/delete; keyframe add, drag-retime, copy/paste, duplicate, nudge, edit, easing, and playback evaluation.
