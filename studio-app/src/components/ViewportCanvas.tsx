@@ -2425,7 +2425,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                         key={ec.id}
                         data-testid={`scene-viewport-character-${ec.id}`}
                         data-character-id={ec.id}
-                        onClick={() => onSelectSceneCharacter?.(ec.id)}
+                        onClickCapture={() => onSelectSceneCharacter?.(ec.id)}
                         style={{ cursor: onSelectSceneCharacter ? 'pointer' : 'default' }}
                         transform="translate(0, 48)"
                       >
