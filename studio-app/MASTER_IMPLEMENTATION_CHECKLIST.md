@@ -28,7 +28,7 @@
 | T4. Verify offline/local-first behavior and conflict/retry safety | [x] VERIFIED | PR #28 merged as `d9734fed`; live isolated-preview CAS and full regression suite passed; production deployment is live |
 | T5. Audit and test core drawing/vector editing | [x] VERIFIED | PR #39 merged as `b0b0046`; full PR CI and post-merge main CI passed; Render deployment is live |
 | T6. Audit and test timeline/keyframe/curve editing; implement true Bézier tangents | [x] VERIFIED | PR #41 merged as `f6f2eec`; exact-head full CI passed; Render deployment is LIVE |
-| T7. Audit and test character rigging, IK/FK, weights, smart bones, turnarounds | [~] IN PROGRESS | PRs #43, #45, and #46 are merged; rigging implementation and automated acceptance coverage are in place. Production deploy is LIVE on `8ec3720`; remaining gate: manual live-production rig edit/save/reopen/rig-package acceptance. |
+| T7. Audit and test character rigging, IK/FK, weights, smart bones, turnarounds | [x] VERIFIED | PRs #43, #45, #46, and #48 are merged. Live production rig acceptance passed on the deployed T7 implementation; exact-head CI run `51964724464` passed the full suite, live cloud lifecycle, production rigging test, T4 CAS, and production build. |
 | T8. Audit and test scene composition, hierarchy, behaviors, cascade deletion | [ ] NOT STARTED | Pending |
 | T9. Implement independent multi-character scene rigs and animation | [ ] NOT STARTED | Pending |
 | T10. Audit audio import, waveform, lip-sync, visemes, and playback/export sync | [ ] NOT STARTED | Pending |
@@ -345,10 +345,12 @@
 - Browser tests cover visible deformation, local save/reopen, protected-face behavior, custom-bone rendering across turnaround views, and editable rig ZIP contents including custom pose, weights, protection state, and five turnaround SVGs.
 - PR #46 merged into `main` as `8ec372042a716fb9bba68f95325168605a5f385a`.
 
-**Remaining T7 acceptance gate**
-- Exact-head PR CI passed; post-merge main CI passed TypeScript, unit/service regression, real-browser interaction tests, and production build.
-- Render deployment `dep-dcns6drbc2fs73fki4o0` is LIVE on the exact merge commit; Render logs confirm successful build, server startup, and live announcement.
-- Still required: manual live-production acceptance of rig editing, weight adjustment, save/reopen, and editable rig package export. Do not mark T7 VERIFIED until this real production interaction is confirmed.
+**T7 production acceptance — PR #48**
+- Added a real-browser acceptance test against `https://royalty-2d-studio.onrender.com`, using a uniquely named disposable cloud project and exact-ID cleanup.
+- Verified IK/FK target switching; custom-bone parent hierarchy and independent pose; visible arm-weight deformation; Protect Face disabling head-weight editing while preserving the stored weight and enforcing full effective head influence; cloud save/reload; and editable rig ZIP contents including the custom bone, pose, weights, protection state, and all five turnaround SVGs.
+- PR #48 merged into `main` as `f191cefa7da14264365192ac500351ee1d821819`; tested exact head `8206093f0abda8399e3a8e4a8f4acd4a61f57fb8`.
+- Exact-head CI run `51964724464` succeeded: TypeScript, unit/service regression tests, 35 real-browser tests, live cloud project lifecycle, live cloud asset lifecycle, live production rigging acceptance, isolated T4 compare-and-swap verification, and production build. Source/workspace check run `51964724458` also succeeded.
+- The live acceptance test completed against the deployed T7 implementation on production commit `8ec372042a716fb9bba68f95325168605a5f385a`; it created and removed only its disposable test project. No existing project or asset was edited.
 
 ### T8 — Scene composition and integrity
 - Verify scene props, parenting/follow links, ground/unglue behavior, smart components, library auto-behaviors, VFX, layers, and cascade deletion.
@@ -413,4 +415,4 @@
 - No live destructive tests have been run as part of this initial inspection.
 
 ## Current task
-**T5 — Drawing and vector editing** is VERIFIED on `main` at `b0b0046cc26a01588f65fbae66695969277eedff`. **T6 — Timeline, keyframes, and Bézier tangents** is VERIFIED on `main` at `f6f2eec6bda96d35dc6c50aada806e6f99a32af6`. **T7 — Character rigging** remains IN PROGRESS on `main` at `8ec372042a716fb9bba68f95325168605a5f385a`; implementation, PR CI, production deployment, and automated rig acceptance coverage are complete. Next: finish manual live-production rig editing, save/reopen, and editable rig package acceptance before opening T8.
+**T5 — Drawing and vector editing** is VERIFIED on `main` at `b0b0046cc26a01588f65fbae66695969277eedff`. **T6 — Timeline, keyframes, and Bézier tangents** is VERIFIED on `main` at `f6f2eec6bda96d35dc6c50aada806e6f99a32af6`. **T7 — Character rigging** is VERIFIED on `main` after PR #48 (`f191cefa7da14264365192ac500351ee1d821819`); live production rig editing, persistence, protection behavior, and editable rig-package acceptance all passed. Next: T8 — Scene composition and integrity.
