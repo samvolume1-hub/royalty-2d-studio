@@ -106,7 +106,7 @@ test('keyframes support add, edit, easing, drag-retime, nudge, duplicate, copy/p
   await createProject(page, 'T6 Keyframe Operations');
   await addBoneTrack(page);
 
-  await page.getByRole('textbox', { name: 'Current frame' }).fill('12');
+  await page.getByRole('spinbutton', { name: 'Current frame' }).fill('12');
   await page.getByRole('button', { name: 'Add keyframe to Head Rotation at frame 12' }).click();
   let key = page.locator('button[title^="F12 · Val 0"]');
   await expect(key).toBeVisible();
@@ -133,7 +133,7 @@ test('keyframes support add, edit, easing, drag-retime, nudge, duplicate, copy/p
   await expect(page.locator('button[title^="F16 · Val 25 · bezier"]')).toBeVisible();
 
   await page.getByTitle('Copy selected keyframe(s)').click();
-  await page.getByRole('textbox', { name: 'Current frame' }).fill('25');
+  await page.getByRole('spinbutton', { name: 'Current frame' }).fill('25');
   await page.getByTitle(/^Paste 1 copied keyframe/).click();
   await expect(page.locator('button[title^="F25 · Val 25 · bezier"]')).toBeVisible();
 
@@ -149,9 +149,9 @@ test('cubic Bézier tangent handles are draggable and survive save/reload', asyn
   await createProject(page, projectName);
   await addBoneTrack(page);
 
-  await page.getByRole('textbox', { name: 'Current frame' }).fill('12');
+  await page.getByRole('spinbutton', { name: 'Current frame' }).fill('12');
   await page.getByRole('button', { name: 'Add keyframe to Head Rotation at frame 12' }).click();
-  await page.getByRole('textbox', { name: 'Current frame' }).fill('24');
+  await page.getByRole('spinbutton', { name: 'Current frame' }).fill('24');
   await page.getByRole('button', { name: 'Add keyframe to Head Rotation at frame 24' }).click();
 
   const key = page.locator('button[title^="F12 · Val 0"]');
