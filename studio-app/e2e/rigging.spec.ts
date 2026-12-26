@@ -57,18 +57,18 @@ test('skin weights deform matching limbs and persist across reload', async ({ pa
   const arm = page.getByTestId('skin-deform-arm_l');
   await expect(weight).toHaveValue('0.9');
   await expect(arm).toHaveAttribute('data-skin-weight', '0.9');
-  await expect(arm).toHaveAttribute('transform', /rotate\\(7\\.2\\)/);
+  await expect(arm).toHaveAttribute('transform', /rotate\(7\.2\)/);
 
   await weight.focus();
   await weight.press('Home');
   await expect(weight).toHaveValue('0');
-  await expect(arm).toHaveAttribute('transform', /rotate\\(0\\)/);
+  await expect(arm).toHaveAttribute('transform', /rotate\(0\)/);
 
   await page.getByTitle('Save to this device and the shared cloud workspace').click();
   await page.reload();
   await openRigWorkspace(page);
   await expect(page.getByRole('slider', { name: 'Skin weight arm_l' })).toHaveValue('0');
-  await expect(page.getByTestId('skin-deform-arm_l')).toHaveAttribute('transform', /rotate\\(0\\)/);
+  await expect(page.getByTestId('skin-deform-arm_l')).toHaveAttribute('transform', /rotate\(0\)/);
 });
 
 test('face protection locks head weighting while preserving rigid head-bone motion', async ({ page }) => {
