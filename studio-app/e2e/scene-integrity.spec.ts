@@ -192,7 +192,7 @@ async function seedAudioMedia(page: Page, projectName: string): Promise<string> 
   }, projectName);
 }
 
-async function readOfflineMediaRecord(page: Page, id: string): Promise<{ deletionPending?: boolean; blobSize: number } | null> {
+async function readOfflineMediaRecord(page: Page, id: string): Promise<{ blobSize: number } | null> {
   return page.evaluate(async (mediaId) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('Royalty2DStudioOfflineMedia', 1);
@@ -203,12 +203,12 @@ async function readOfflineMediaRecord(page: Page, id: string): Promise<{ deletio
       request.onerror = () => reject(request.error || new Error('Unable to open offline media database.'));
     });
     try {
-      return await new Promise<{ deletionPending?: boolean; blobSize: number } | null>((resolve, reject) => {
+      return await new Promise<{ blobSize: number } | null>((resolve, reject) => {
         const tx = db.transaction('media', 'readonly');
         const request = tx.objectStore('media').get(mediaId);
         request.onsuccess = () => {
-          const record = request.result as { deletionPending?: boolean; blob?: Blob } | undefined;
-          resolve(record ? { deletionPending: record.deletionPending, blobSize: record.blob?.size || 0 } : null);
+          const record = request.result as { blob?: Blob } | undefined;
+          resolve(record ? { blobSize: record.blob?.size || 0 } : null);
         };
         request.onerror = () => reject(request.error || new Error('Unable to read offline media record.'));
       });
@@ -277,27 +277,32 @@ test('media deletion remains undoable, then removes cloud and local media after 
   await page.getByTitle('Remove media item').click();
   await expect.poll(() => cloud.projects.get(projectId)?.mediaItems?.length).toBe(0);
   expect(cloud.deletedAssets).toEqual([]);
-  expect(await readOfflineMediaRecord(page, 't8-undo-audio-media')).toMatchObject({ deletionPending: true, blobSize: 16 });
+  expect(cloud.projects.get(projectId)?.pendingMediaAssetDeletes).toEqual([{ mediaId: 't8-undo-audio-media', cloudAssetId: 't8-undo-audio-cloud-asset' }]);
+  expect(await readOfflineMediaRecord(page, 't8-undo-audio-media')).toMatchObject({ blobSize: 16 });
 
   await page.getByTitle('Undo (Ctrl+Z)').click();
   await expect.poll(() => cloud.projects.get(projectId)?.mediaItems?.length).toBe(1);
-  await expect.poll(async () => (await readOfflineMediaRecord(page, 't8-undo-audio-media'))?.deletionPending).toBeUndefined();
+  expect(cloud.projects.get(projectId)?.pendingMediaAssetDeletes).toEqual([]);
+  expect(await readOfflineMediaRecord(page, 't8-undo-audio-media')).toMatchObject({ blobSize: 16 });
   expect(cloud.deletedAssets).toEqual([]);
 
   await page.getByTitle('Redo (Ctrl+Shift+Z)').click();
   await expect.poll(() => cloud.projects.get(projectId)?.mediaItems?.length).toBe(0);
-  await expect.poll(async () => (await readOfflineMediaRecord(page, 't8-undo-audio-media'))?.deletionPending).toBe(true);
+  expect(cloud.projects.get(projectId)?.pendingMediaAssetDeletes).toEqual([{ mediaId: 't8-undo-audio-media', cloudAssetId: 't8-undo-audio-cloud-asset' }]);
+  expect(await readOfflineMediaRecord(page, 't8-undo-audio-media')).toMatchObject({ blobSize: 16 });
   expect(cloud.deletedAssets).toEqual([]);
 
   await page.reload();
   await expect(page.getByText('Royalty 2D Studio', { exact: true })).toBeVisible();
   await expect.poll(() => cloud.deletedAssets).toEqual(['t8-undo-audio-cloud-asset']);
   await expect.poll(async () => await readOfflineMediaRecord(page, 't8-undo-audio-media')).toBeNull();
+  await expect.poll(() => cloud.projects.get(projectId)?.pendingMediaAssetDeletes?.length || 0).toBe(0);
   const saved = await readStoredProject(page, projectName);
   expect(saved?.mediaItems).toEqual([]);
   expect(saved?.audio?.fileName).toBeNull();
   expect(saved?.audio?.cloudAssetId).toBeUndefined();
   expect(saved?.audio?.markers).toEqual([]);
+  expect(saved?.pendingMediaAssetDeletes).toEqual([]);
 });
 
 test('scene prop deletion cascades tracks and links through undo, redo, and reload', async ({ page }) => {
