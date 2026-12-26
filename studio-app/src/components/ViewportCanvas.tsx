@@ -2307,6 +2307,17 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                     const ev = evaluateBehaviorTransform(pr.behavior, liveTimeSec, project.scene.vfxWind, idx + 1);
                     const kf = evaluateObjectTransformAtFrame(project.tracks, pr.id, pr.x, pr.y, pr.rotation, currentFrame);
                     const linkRefs = sceneLinkRefs;
+                    for (const shape of project.shapes) {
+                      linkRefs.set(shape.id, {
+                        id: shape.id,
+                        baseX: shape.x,
+                        baseY: shape.y,
+                        baseRot: shape.rotation || 0,
+                        parentId: shape.parentId,
+                        followGoalId: shape.followGoalId,
+                        followStrength: shape.followStrength,
+                      });
+                    }
                     const lk = pr.parentId || pr.followGoalId ? resolveParentFollowOffset(pr.id, linkRefs, project.tracks, currentFrame) : { dx: 0, dy: 0, dRot: 0 };
                     const isPrSel = selectedPropId === pr.id;
                     const propWidth = pr.width || 200;
@@ -2443,7 +2454,18 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                         const ev = evaluateBehaviorTransform(pr.behavior, liveTimeSec, project.scene.vfxWind, idx + 10);
                         const kf = evaluateObjectTransformAtFrame(project.tracks, pr.id, pr.x, pr.y, pr.rotation, currentFrame);
                         const linkRefs = sceneLinkRefs;
-                        const lk = pr.parentId || pr.followGoalId ? resolveParentFollowOffset(pr.id, linkRefs, project.tracks, currentFrame) : { dx: 0, dy: 0, dRot: 0 };
+                        for (const shape of project.shapes) {
+                      linkRefs.set(shape.id, {
+                        id: shape.id,
+                        baseX: shape.x,
+                        baseY: shape.y,
+                        baseRot: shape.rotation || 0,
+                        parentId: shape.parentId,
+                        followGoalId: shape.followGoalId,
+                        followStrength: shape.followStrength,
+                      });
+                    }
+                    const lk = pr.parentId || pr.followGoalId ? resolveParentFollowOffset(pr.id, linkRefs, project.tracks, currentFrame) : { dx: 0, dy: 0, dRot: 0 };
                         const isPrSel = selectedPropId === pr.id;
                         const propWidth = pr.width || 200;
                         const propHeight = pr.height || 180;
