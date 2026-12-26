@@ -213,6 +213,8 @@ export interface CharacterSpec {
   customBonePose?: Record<string, number>;
   autoBehavior?: CharacterAutoBehavior;
   smartBoneDrivers?: SmartBoneDriver[];
+  /** Media item whose audio markers drive this character's lip-sync; null disables automatic project-audio binding. */
+  audioMediaItemId?: string | null;
 }
 
 export type AutoBehaviorType =
