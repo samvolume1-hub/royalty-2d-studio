@@ -137,6 +137,8 @@ export function buildGroundedSceneProp(
     category,
     x: offsetX,
     y,
+    width,
+    height,
     scale,
     rotation: 0,
     opacity: 1,
