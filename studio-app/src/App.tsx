@@ -993,6 +993,7 @@ export default function App() {
         else if (k === 'n') setActiveTool('pencil');
         else if (k === 'b') setActiveTool('brush');
         else if (k === 'e') setActiveTool('eraser');
+        else if (k === 'g') setActiveTool('fill');
         else if (k === 'r') {
           if (selectedShapeIds.length > 0 || selectedShapeId) {
             handleResetSelectedTransform();
