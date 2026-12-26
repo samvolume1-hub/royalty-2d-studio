@@ -6,6 +6,7 @@ import {
   CharacterSpec,
   EasingType,
   KeyframeHandle,
+  TurnaroundView,
 } from '../types/studio';
 
 export const DEFAULT_POSE: CharacterRigPose = {
@@ -145,6 +146,117 @@ export function computeCharacterGeometry(p: CharacterProportions): ComputedGeome
     hipJointOffsetX,
     anchors,
   };
+}
+
+export interface CustomBoneSegment {
+  id: string;
+  name: string;
+  parentId: string | null;
+  start: { x: number; y: number };
+  end: { x: number; y: number };
+  angle: number;
+  color: string;
+  locked: boolean;
+}
+
+/**
+ * Resolve custom bones against the live base skeleton. Custom rotations are
+ * local to their parent, and descendants inherit the parent's world transform.
+ */
+export function computeCustomBoneSegments(
+  character: CharacterSpec,
+  view: TurnaroundView = 'front'
+): CustomBoneSegment[] {
+  if (view === 'top') return [];
+
+  const g = computeCharacterGeometry(character.proportions);
+  const p = character.pose;
+  const widthScale = view === 'side' ? 0.56 : view === 'three_quarter' ? 0.88 : 1;
+  const shoulderX = g.shoulderOffsetX * widthScale;
+  const hipX = g.hipJointOffsetX * widthScale;
+  const rotatePoint = (point: { x: number; y: number }, angle: number) => {
+    const r = degToRad(angle);
+    return {
+      x: point.x * Math.cos(r) - point.y * Math.sin(r),
+      y: point.x * Math.sin(r) + point.y * Math.cos(r),
+    };
+  };
+  const endpoint = (start: { x: number; y: number }, angle: number, length: number) => {
+    const r = degToRad(angle);
+    return {
+      x: start.x - Math.sin(r) * length,
+      y: start.y + Math.cos(r) * length,
+    };
+  };
+  const base = new Map<string, { start: { x: number; y: number }; end: { x: number; y: number }; angle: number }>();
+  const addBase = (id: string, start: { x: number; y: number }, angle: number, length: number) => {
+    base.set(id, { start, angle, end: endpoint(start, angle, length) });
+  };
+
+  addBase('b_pelvis', { x: 0, y: 0 }, p.pelvisRot, 0);
+  addBase('b_torso', { x: 0, y: 0 }, 180 + p.torsoRot, g.torsoH);
+  addBase('b_neck', base.get('b_torso')!.end, 180 + p.torsoRot + p.neckRot, g.neckH);
+  addBase('b_head', base.get('b_neck')!.end, 180 + p.torsoRot + p.neckRot + p.headRot, g.headH * 0.44);
+
+  const leftShoulder = rotatePoint({ x: -shoulderX, y: -(g.torsoH - 12) }, p.torsoRot);
+  addBase('b_sh_l', leftShoulder, p.torsoRot + p.shoulderLRot, g.upperArmLen);
+  addBase('b_el_l', base.get('b_sh_l')!.end, p.torsoRot + p.shoulderLRot + p.elbowLRot, g.forearmLen);
+  addBase('b_wr_l', base.get('b_el_l')!.end, p.torsoRot + p.shoulderLRot + p.elbowLRot + p.wristLRot, 22);
+
+  const rightShoulder = rotatePoint({ x: shoulderX, y: -(g.torsoH - 12) }, p.torsoRot);
+  addBase('b_sh_r', rightShoulder, p.torsoRot + p.shoulderRRot, g.upperArmLen);
+  addBase('b_el_r', base.get('b_sh_r')!.end, p.torsoRot + p.shoulderRRot + p.elbowRRot, g.forearmLen);
+  addBase('b_wr_r', base.get('b_el_r')!.end, p.torsoRot + p.shoulderRRot + p.elbowRRot + p.wristRRot, 22);
+
+  addBase('b_hip_l', { x: -hipX, y: 0 }, p.hipLRot, g.thighLen);
+  addBase('b_kn_l', base.get('b_hip_l')!.end, p.hipLRot + p.kneeLRot, g.shinLen);
+  addBase('b_ak_l', base.get('b_kn_l')!.end, p.hipLRot + p.kneeLRot + p.ankleLRot, 26);
+  addBase('b_hip_r', { x: hipX, y: 0 }, p.hipRRot, g.thighLen);
+  addBase('b_kn_r', base.get('b_hip_r')!.end, p.hipRRot + p.kneeRRot, g.shinLen);
+  addBase('b_ak_r', base.get('b_kn_r')!.end, p.hipRRot + p.kneeRRot + p.ankleRRot, 26);
+
+  const bones = character.customBones ?? [];
+  const byId = new Map(bones.map((bone) => [bone.id, bone]));
+  const resolved = new Map<string, CustomBoneSegment>();
+  const visiting = new Set<string>();
+
+  const resolve = (id: string): CustomBoneSegment | null => {
+    const cached = resolved.get(id);
+    if (cached) return cached;
+    const bone = byId.get(id);
+    if (!bone || visiting.has(id)) return null;
+    visiting.add(id);
+
+    const parent = bone.parentId
+      ? base.get(bone.parentId) ?? resolve(bone.parentId)
+      : null;
+    if (bone.parentId && !parent) {
+      visiting.delete(id);
+      return null;
+    }
+
+    const start = parent?.end ?? { x: 0, y: 0 };
+    const angle = (parent?.angle ?? 0) + (character.customBonePose?.[id] ?? 0);
+    const segment: CustomBoneSegment = {
+      id: bone.id,
+      name: bone.name,
+      parentId: bone.parentId,
+      start,
+      end: endpoint(start, angle, Math.max(0, bone.length)),
+      angle,
+      color: bone.color,
+      locked: bone.locked ?? false,
+    };
+    resolved.set(id, segment);
+    visiting.delete(id);
+    return segment;
+  };
+
+  for (const bone of bones) resolve(bone.id);
+  return bones
+    .filter((bone) => bone.visible !== false)
+    .map((bone) => resolved.get(bone.id))
+    .filter((segment): segment is CustomBoneSegment => Boolean(segment));
 }
 
 /**
@@ -531,7 +643,7 @@ export function evaluateSmartBoneDrivers(character: CharacterSpec): Partial<Char
   const delta: Partial<CharacterSpec['morphs']> = {};
   for (const d of drivers) {
     if (!d.enabled) continue;
-    const raw = character.pose[d.sourceBoneKey] ?? 0;
+    const raw = character.pose[d.sourceBoneKey as keyof CharacterRigPose] ?? character.customBonePose?.[d.sourceBoneKey] ?? 0;
     const lo = Math.min(d.triggerMinDeg, d.triggerMaxDeg);
     const hi = Math.max(d.triggerMinDeg, d.triggerMaxDeg);
     if (hi - lo < 0.001) continue;
