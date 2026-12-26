@@ -1478,6 +1478,7 @@ export default function App() {
             mimeType: file.type || `audio/${ext}`,
             objectUrl: audioUrl,
             durationSec: dur,
+            samplePeaks: peaks,
             visible: true,
             opacity: 1,
             x: 0,
