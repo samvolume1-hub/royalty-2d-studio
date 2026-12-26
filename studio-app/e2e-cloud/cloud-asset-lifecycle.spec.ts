@@ -363,15 +363,22 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     failedAssetId = failedPresign.asset.id;
     await failedPutPromise;
     await expect.poll(async () => (await listAssets(api)).some((asset) => asset.id === failedAssetId)).toBe(false);
+    // Wait for the app's local-first import handler to finish recording the failed file.
+    // Its offline-media retry may legitimately issue another presign on the next save.
+    await expect.poll(async () => {
+      const local = await readLocalProject(pageA, projectId!);
+      return (local?.audio as { fileName?: string } | undefined)?.fileName;
+    }, { timeout: 30_000 }).toBe(failedFileName);
     await pageA.unroute('**/*');
 
-    // Successful browser upload: PUT uses the signed URL and exact Content-Type header.
+    // A prior failed local import may be retried from IndexedDB during the next save.
+    // Match this presign by the requested filename rather than accidentally observing that retry.
     const presignPromise = pageA.waitForResponse(
-      (response) => new URL(response.url()).pathname === '/api/cloud/assets/presign' && response.request().method() === 'POST',
-      { timeout: 60_000 },
-    );
-    const putPromise = pageA.waitForResponse(
-      (response) => response.request().method() === 'PUT' && response.url().includes('X-Amz-Signature='),
+      (response) => {
+        if (new URL(response.url()).pathname !== '/api/cloud/assets/presign' || response.request().method() !== 'POST') return false;
+        const body = response.request().postDataJSON() as { fileName?: string };
+        return body.fileName === audioFileName;
+      },
       { timeout: 60_000 },
     );
     await pageA.locator('input[type="file"]').last().setInputFiles({
@@ -382,10 +389,9 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     const presignResponse = await presignPromise;
     const presign = await presignResponse.json();
     mediaAssetId = presign.asset.id;
+    expect(presign.asset.file_name).toBe(audioFileName);
     expect(presign.expiresIn).toBe(300);
     expect(presign.headers['Content-Type']).toBe('audio/wav');
-    const putResponse = await putPromise;
-    expect(putResponse.ok()).toBe(true);
 
     const mediaRow = (await listAssets(api)).find((asset) => asset.id === mediaAssetId);
     expect(mediaRow, 'uploaded media must have a metadata row').toBeDefined();
@@ -399,10 +405,19 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
 
     const download = await getDownloadUrl(api, mediaAssetId!);
     mediaDownloadUrl = download.url;
-    const downloaded = await fetchSignedBytes(pageA, download.url);
-    expect(downloaded.status).toBe(200);
-    expect(downloaded.contentType).toContain('audio/wav');
-    expect(Buffer.from(downloaded.base64, 'base64').equals(wav)).toBe(true);
+    let downloaded: Awaited<ReturnType<typeof fetchSignedBytes>> | undefined;
+    // The presign row is created before the browser PUT. Poll the signed GET so the
+    // assertion proves the exact uploaded bytes are available, not merely that a PUT fired.
+    await expect.poll(async () => {
+      try {
+        downloaded = await fetchSignedBytes(pageA, download.url);
+        return downloaded.status;
+      } catch {
+        return 0;
+      }
+    }, { timeout: 30_000 }).toBe(200);
+    expect(downloaded!.contentType).toContain('audio/wav');
+    expect(Buffer.from(downloaded!.base64, 'base64').equals(wav)).toBe(true);
 
     const unsignedUrl = new URL(download.url);
     unsignedUrl.search = '';
