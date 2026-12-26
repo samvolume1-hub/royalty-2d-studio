@@ -29,7 +29,7 @@
 | T5. Audit and test core drawing/vector editing | [x] VERIFIED | PR #39 merged as `b0b0046`; full PR CI and post-merge main CI passed; Render deployment is live |
 | T6. Audit and test timeline/keyframe/curve editing; implement true Bézier tangents | [x] VERIFIED | PR #41 merged as `f6f2eec`; exact-head full CI passed; Render deployment is LIVE |
 | T7. Audit and test character rigging, IK/FK, weights, smart bones, turnarounds | [x] VERIFIED | PRs #43, #45, #46, and #48 are merged. Live production rig acceptance passed on the deployed T7 implementation; exact-head CI run `51964724464` passed the full suite, live cloud lifecycle, production rigging test, T4 CAS, and production build. |
-| T8. Audit and test scene composition, hierarchy, behaviors, cascade deletion | [~] IN PROGRESS | PR work adds undo-safe media tombstones, exact audio/media identity, parent/follow transform fixes, grounded placement correction, and browser acceptance coverage. Full CI and deployed acceptance still pending. |
+| T8. Audit and test scene composition, hierarchy, behaviors, cascade deletion | [x] VERIFIED | PR #50 implementation and PR #51 project-scoped deletion merged; PR #52 stabilized signed-media lifecycle acceptance; PR #54 stabilized hydrated rigging E2E. Main CI run `51975661952` passed 42 browser tests, TypeScript, unit/service tests, production build, deployed-commit wait, and production project-scoped deletion isolation. PR #52/#54 full CI also passed live cloud project/asset lifecycle, live rigging acceptance, and T4 CAS. Render is LIVE on `f27f18b`. |
 | T9. Implement independent multi-character scene rigs and animation | [ ] NOT STARTED | Pending |
 | T10. Audit audio import, waveform, lip-sync, visemes, and playback/export sync | [ ] NOT STARTED | Pending |
 | T11. Audit export formats and package integrity | [ ] NOT STARTED | Pending |
@@ -357,24 +357,30 @@
 - Test deletion of each animated entity type and confirm associated tracks/keyframes and dangling links are removed.
 **Acceptance:** no orphaned tracks, props, media, or references remain after deletion; undo/reload behavior is consistent.
 
-### T8 initial audit and implementation — IN PROGRESS
+### T8 verification record — VERIFIED
 
-**Confirmed defects**
-- Cascade deletion removed shape/layer tracks but did not fully clear prop/media animation ownership and linked audio metadata.
-- Audio-to-media matching by filename alone could clear the wrong file when two imports shared a name; imported audio now carries an exact media-item ID.
-- Media deletion removed the local Blob immediately, while undo history still retained the media metadata. Cloud objects also had no project-level deletion record, so cross-device cleanup and undo safety were not coordinated.
-- Parent transforms inherited translation/rotation values but did not rotate the child's local offset around its parent. Follow-goal evaluation used the goal's absolute position rather than its movement delta.
-- Smart-component grounding used half of the computed half-height, allowing props to sink below the ground line.
+**Result:** VERIFIED. Scene composition and integrity changes are merged to `main`; full CI, live cloud lifecycle acceptance, live production rigging regression, and post-deploy project-scoped deletion isolation passed.
 
-**Implementation underway**
-- Persist media deletion tombstones in the project. Keep the local/cloud asset while undo/redo snapshots can restore it; after history is gone (including after reload), delete the local Blob and use a server-side project-scoped endpoint for the cloud object, preventing cross-project or shared-library deletion.
-- Prevent pending offline uploads from recreating media that has a deletion tombstone. Strip internal tombstones from user project imports and JSON exports.
-- Clear audio waveform, URL, markers, cloud asset, and media identity when its exact audio media item is deleted.
-- Correct parent-relative rotation, follow-goal movement deltas, and full-height ground placement.
-- Add deterministic tests for prop/layer/media cascade deletion, undo references, hierarchy/follow transforms, grounding/ungluing, smart behavior, VFX inference, and internal tombstone boundaries.
-- Add real-browser tests for prop/media deletion through undo/redo/reload, cross-project asset-deletion isolation, grounded/unglued prop rendering, and persisted VFX rendering.
+**Completed implementation**
+- Cascade deletion removes associated animation tracks/keyframes and dangling parent/follow references for props, media, shapes, and layers.
+- Audio state is bound to the exact imported media identity, not a filename match; deleting that media clears its waveform, URL, markers, cloud reference, and identity without affecting duplicate-named files.
+- Persistent project media-deletion tombstones preserve local/cloud media while undo/redo can restore it; cleanup occurs only after history no longer retains the asset, including after reload.
+- Pending offline uploads respect deletion tombstones. Internal cleanup metadata is stripped from user imports and JSON exports.
+- Project-scoped cloud deletion verifies owner and stable project UUID, preventing a project from deleting another project's asset or a shared-library object.
+- Parent transforms rotate child offsets around the parent; follow-goal links use target movement deltas and guard cycles/ancestor double-counting.
+- Smart-component grounding uses actual asset dimensions and keeps rotated/scaled props aligned to the floor; explicit floating/unglued behavior remains available.
+- Particle VFX state is exposed for stable browser acceptance.
 
-**Verification boundary:** This is not VERIFIED. Exact-head TypeScript, unit/service tests, all browser interactions, cloud lifecycle regressions, production build, and post-deploy disposable-project acceptance must pass before T8 can close.
+**Verification performed**
+- PR #50 merged the T8 scene-integrity implementation; PR #51 added the ownership-scoped cloud deletion endpoint.
+- PR #52 fixed the signed-media acceptance race by matching presigns to the requested filename and verifying the exact downloaded WAV bytes. Its full CI passed live cloud project/asset lifecycle, production rigging acceptance, T4 CAS, and production build.
+- PR #54 made rigging browser acceptance wait for actual project hydration and visible skeleton rendering. Its full CI passed all 42 real-browser tests plus live cloud project/asset lifecycle, production rigging acceptance, T4 CAS, and production build.
+- Post-merge main CI run `51975661952` passed TypeScript, unit/service tests, all 42 real-browser tests, production build, wait-for-production-deploy on commit `f27f18baf5d419f146dfa606f89048507d01704d`, and live production project-scoped asset deletion isolation.
+- Main source/workspace check run `51975661950` passed.
+- Render production deployment `dep-dcnunbi9lscs73c8ll40` is LIVE on commit `f27f18b`.
+- All destructive acceptance checks used disposable projects/assets; no existing production project was edited.
+
+**Known limitation:** this task verifies scene composition, hierarchy, behaviors, cascade deletion, and media cleanup. Independent multi-character rigs remain T9 and are not claimed as complete here.
 
 ### T9 — Multi-character scenes
 - Extend scene model only after single-character rig/animation contracts are tested.
@@ -434,4 +440,4 @@
 - No live destructive tests have been run as part of this initial inspection.
 
 ## Current task
-**T5 — Drawing and vector editing** is VERIFIED on `main` at `b0b0046cc26a01588f65fbae66695969277eedff`. **T6 — Timeline, keyframes, and Bézier tangents** is VERIFIED on `main` at `f6f2eec6bda96d35dc6c50aada806e6f99a32af6`. **T7 — Character rigging** is VERIFIED on `main` after PR #48 (`f191cefa7da14264365192ac500351ee1d821819`); live production rig editing, persistence, protection behavior, and editable rig-package acceptance all passed. **T8 — Scene composition and integrity** is IN PROGRESS; no T9 work begins until T8 passes its full acceptance gate.
+**T5** — Drawing/vector editing VERIFIED. **T6** — Timeline/keyframes/Bézier tangents VERIFIED. **T7** — Character rigging VERIFIED. **T8** — Scene composition, hierarchy, behaviors, cascade deletion, and undo-safe media cleanup VERIFIED on `main` after PR #50/#51/#52/#54; post-merge production acceptance run `51975661952` passed and Render is live on `f27f18b`. **Current task: T9 — independent multi-character scene rigs and animation.**
