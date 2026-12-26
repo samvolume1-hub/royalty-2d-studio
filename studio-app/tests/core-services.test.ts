@@ -122,6 +122,33 @@ test('baked character frame evaluation applies enabled Smart Bone drivers', () =
   assert.equal(frame.morphs.browRaise, project.character.morphs.browRaise);
 });
 
+test('custom bone base anchors follow weighted arm and leg deformation', () => {
+  const project = createDefaultProject();
+  const bone = {
+    id: 'weighted-arm-tip',
+    name: 'Weighted Arm Tip',
+    parentId: 'b_sh_l',
+    poseKey: 'torsoRot' as const,
+    length: 20,
+    minDeg: -90,
+    maxDeg: 90,
+    color: '#D6B64C',
+  };
+  const full = computeCustomBoneSegments({
+    ...project.character,
+    customBones: [bone],
+    customBonePose: { [bone.id]: 0 },
+    boneWeights: { ...project.character.boneWeights, arm_l: 1 },
+  });
+  const zero = computeCustomBoneSegments({
+    ...project.character,
+    customBones: [bone],
+    customBonePose: { [bone.id]: 0 },
+    boneWeights: { ...project.character.boneWeights, arm_l: 0 },
+  });
+  assert.notEqual(full[0].angle, zero[0].angle);
+});
+
 test('skin weights scale joint rotation and clamp invalid influences', () => {
   assert.equal(applySkinWeightToRotation(40, 1), 40);
   assert.equal(applySkinWeightToRotation(40, 0.5), 20);
