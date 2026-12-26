@@ -128,7 +128,7 @@ export function buildGroundedSceneProp(
 
   // Approximate prop height so its bottom sits cleanly on groundY (no floating!)
   const halfH = Math.round(((asset.dimensions?.height || 140) * scale) / 2);
-  const y = grounded ? groundY - halfH * 0.5 : isFloatingAllowed ? -160 : groundY - halfH * 0.5;
+  const y = isFloatingAllowed ? -160 : groundY - halfH;
 
   return {
     id: `sp_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
