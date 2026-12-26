@@ -305,6 +305,8 @@ test('smart component placement grounds the full prop height and preserves expli
   const grounded = buildGroundedSceneProp(oak, 400, true);
   const unglued = buildGroundedSceneProp(oak, 400, false);
   const halfHeight = Math.round((oak.dimensions.height * (oak.behavior?.autoScale || 1)) / 2);
+  assert.equal(grounded.width, 100);
+  assert.equal(grounded.height, 200);
   assert.equal(grounded.y + halfHeight, 400);
   assert.equal(grounded.grounded, true);
   assert.equal(grounded.unglued, false);
