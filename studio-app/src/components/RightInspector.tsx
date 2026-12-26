@@ -989,7 +989,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-[10.5px] font-semibold text-[#B8BDC4]">Facial Morph Targets</span>
                 <label className="flex items-center gap-1 text-[10px] text-[#9AA2AE]">
-                  <input type="checkbox" checked={char.protectFace} onChange={(e) => onUpdateCharacter({ protectFace: e.target.checked })} />
+                  <input type="checkbox" aria-label="Protect Face" checked={char.protectFace} onChange={(e) => onUpdateCharacter({ protectFace: e.target.checked })} />
                   Protect Face
                 </label>
               </div>
@@ -1121,7 +1121,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-[#B8BDC4]">Skin Weights</span>
                 <div className="flex gap-1">
-                  <button type="button" onClick={() => onUpdateCharacter({ boneWeights: smoothSkinWeights(char.boneWeights) })} className="border border-[#3E434B] px-1 py-0.5 hover:text-[#D6B64C]">Smooth</button>
+                  <button type="button" data-testid="smooth-skin-weights" onClick={() => onUpdateCharacter({ boneWeights: smoothSkinWeights(char.boneWeights, char.protectFace) })} className="border border-[#3E434B] px-1 py-0.5 hover:text-[#D6B64C]">Smooth</button>
                   <button type="button" onClick={() => onUpdateCharacter({ boneWeights: mirrorSkinWeightsLR(char.boneWeights) })} className="border border-[#3E434B] px-1 py-0.5 hover:text-[#D6B64C]">Mirror</button>
                   <button type="button" onClick={() => onUpdateCharacter({ boneWeights: normalizeSkinWeights(char.boneWeights) })} className="border border-[#3E434B] px-1 py-0.5 hover:text-[#D6B64C]">Norm</button>
                 </div>
@@ -1131,10 +1131,12 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   <span className="text-[#9AA2AE] uppercase text-[9px]">{part.replace('_', ' ')}</span>
                   <input
                     type="range"
+                    aria-label={`Skin weight ${part}`}
                     min={0}
                     max={1}
                     step={0.05}
                     value={w}
+                    disabled={part === 'head' && char.protectFace}
                     onChange={(e) =>
                       onUpdateCharacter({ boneWeights: { ...char.boneWeights, [part]: Number(e.target.value) } })
                     }

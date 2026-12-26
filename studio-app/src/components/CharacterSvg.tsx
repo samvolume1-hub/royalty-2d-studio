@@ -6,7 +6,7 @@ import {
   TurnaroundView,
   VisemeId,
 } from '../types/studio';
-import { computeCharacterGeometry, computeCustomBoneSegments, computeSmartFitScale } from '../services/rigMath';
+import { applySkinWeightToRotation, computeCharacterGeometry, computeCustomBoneSegments, computeSmartFitScale } from '../services/rigMath';
 
 interface CharacterSvgProps {
   character: CharacterSpec;
@@ -393,7 +393,7 @@ export const CharacterSvg: React.FC<CharacterSvgProps> = ({
   const torsoAtts = character.attachments.filter((a) => a.anchor === 'chest' || a.anchor === 'shoulder_l' || a.anchor === 'shoulder_r' || a.anchor === 'waist' || a.anchor === 'hip');
 
   const partHighlight = (id: string) => (selectedPartId === id ? '#D6B64C' : line);
-  const weightAlpha = (id: string) => (showWeightHeatmap ? Math.max(0.15, character.boneWeights[id] ?? 0.85) * 0.45 : 0);
+  const weightAlpha = (id: string) => (showWeightHeatmap ? 0.12 + Math.max(0, Math.min(1, character.boneWeights[id] ?? 0.85)) * 0.68 : 0);
 
   const renderHairBack = () => {
     const hw = g.headW;
@@ -501,9 +501,10 @@ export const CharacterSvg: React.FC<CharacterSvgProps> = ({
 
   const renderArm = (side: 'l' | 'r') => {
     const isLeft = side === 'l';
-    const shRot = isLeft ? p.shoulderLRot : p.shoulderRRot;
-    const elRot = isLeft ? p.elbowLRot : p.elbowRRot;
-    const wrRot = isLeft ? p.wristLRot : p.wristRRot;
+    const armWeight = character.boneWeights[isLeft ? 'arm_l' : 'arm_r'] ?? 1;
+    const shRot = applySkinWeightToRotation(isLeft ? p.shoulderLRot : p.shoulderRRot, armWeight);
+    const elRot = applySkinWeightToRotation(isLeft ? p.elbowLRot : p.elbowRRot, armWeight);
+    const wrRot = applySkinWeightToRotation(isLeft ? p.wristLRot : p.wristRRot, armWeight);
     const anchorX = isLeft ? -sX : sX;
     const sleeveShort = character.topStyle === 'tshirt' || character.topStyle === 'tank' || character.topStyle === 'chitenge_dress';
     const noSleeve = character.topStyle === 'tank';
@@ -512,6 +513,8 @@ export const CharacterSvg: React.FC<CharacterSvgProps> = ({
     return (
       <g
         id={isLeft ? 'arm_left' : 'arm_right'}
+        data-testid={isLeft ? 'skin-deform-arm_l' : 'skin-deform-arm_r'}
+        data-skin-weight={armWeight}
         transform={`translate(${anchorX}, ${-(g.torsoH - 12)}) rotate(${shRot})`}
         onClick={(e) => {
           e.stopPropagation();
@@ -582,9 +585,10 @@ export const CharacterSvg: React.FC<CharacterSvgProps> = ({
 
   const renderLeg = (side: 'l' | 'r') => {
     const isLeft = side === 'l';
-    const hipRot = isLeft ? p.hipLRot : p.hipRRot;
-    const kneeRot = isLeft ? p.kneeLRot : p.kneeRRot;
-    const ankleRot = isLeft ? p.ankleLRot : p.ankleRRot;
+    const legWeight = character.boneWeights[isLeft ? 'leg_l' : 'leg_r'] ?? 1;
+    const hipRot = applySkinWeightToRotation(isLeft ? p.hipLRot : p.hipRRot, legWeight);
+    const kneeRot = applySkinWeightToRotation(isLeft ? p.kneeLRot : p.kneeRRot, legWeight);
+    const ankleRot = applySkinWeightToRotation(isLeft ? p.ankleLRot : p.ankleRRot, legWeight);
     const anchorX = isLeft ? -hX : hX;
     const isShorts = character.bottomStyle === 'shorts';
     const isBareLegs = character.bottomStyle === 'skirt' || character.bottomStyle === 'none';
@@ -592,6 +596,8 @@ export const CharacterSvg: React.FC<CharacterSvgProps> = ({
     return (
       <g
         id={isLeft ? 'leg_left' : 'leg_right'}
+        data-testid={isLeft ? 'skin-deform-leg_l' : 'skin-deform-leg_r'}
+        data-skin-weight={legWeight}
         transform={`translate(${anchorX}, 0) rotate(${hipRot})`}
         onClick={(e) => {
           e.stopPropagation();
@@ -766,7 +772,10 @@ export const CharacterSvg: React.FC<CharacterSvgProps> = ({
     return (
       <g
         id="head_group"
-        transform={`translate(0, ${-g.neckH}) rotate(${p.headRot}) translate(0, ${-hh * 0.44})`}
+        data-testid="skin-deform-head"
+        data-protected-face={character.protectFace ? 'true' : 'false'}
+        data-skin-weight={character.protectFace ? 1 : character.boneWeights.head ?? 1}
+        transform={`translate(0, ${-g.neckH}) rotate(${applySkinWeightToRotation(p.headRot, character.protectFace ? 1 : character.boneWeights.head ?? 1)}) translate(0, ${-hh * 0.44})`}
         onClick={(e) => {
           e.stopPropagation();
           onSelectBone?.('headRot');
@@ -918,7 +927,7 @@ export const CharacterSvg: React.FC<CharacterSvgProps> = ({
       {isSide && renderLeg('l')}
 
       {/* Torso + Spine Hierarchy */}
-      <g id="spine_chain" transform={`rotate(${p.torsoRot})`}>
+      <g id="spine_chain" data-skin-weight={character.boneWeights.torso ?? 1} transform={`rotate(${applySkinWeightToRotation(p.torsoRot, character.boneWeights.torso ?? 1)})`}>
         {isBack ? null : renderArm('l')}
         {renderTorso()}
         {/* Neck */}

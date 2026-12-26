@@ -8,7 +8,7 @@ import {
   parsePathDataToPoints,
   togglePointSmooth,
 } from '../src/services/vectorNodes';
-import { applyEasing, computeCustomBoneSegments, normalizeSkinWeights, solveTwoBoneIK } from '../src/services/rigMath';
+import { applyEasing, applySkinWeightToRotation, computeCustomBoneSegments, normalizeSkinWeights, smoothSkinWeights, solveTwoBoneIK } from '../src/services/rigMath';
 import { createDefaultProject } from '../src/data/presets';
 import { evaluateCharacterAtFrame } from '../src/services/exporter';
 import { evaluateBehaviorTransform, inferBehaviorForAsset } from '../src/services/libraryBehaviors';
@@ -122,6 +122,52 @@ test('baked character frame evaluation applies enabled Smart Bone drivers', () =
   assert.equal(frame.morphs.browRaise, project.character.morphs.browRaise);
 });
 
+test('custom bone base anchors follow weighted arm and leg deformation', () => {
+  const project = createDefaultProject();
+  const bone = {
+    id: 'weighted-arm-tip',
+    name: 'Weighted Arm Tip',
+    parentId: 'b_sh_l',
+    poseKey: 'torsoRot' as const,
+    length: 20,
+    minDeg: -90,
+    maxDeg: 90,
+    color: '#D6B64C',
+  };
+  const full = computeCustomBoneSegments({
+    ...project.character,
+    customBones: [bone],
+    customBonePose: { [bone.id]: 0 },
+    boneWeights: { ...project.character.boneWeights, arm_l: 1 },
+  });
+  const zero = computeCustomBoneSegments({
+    ...project.character,
+    customBones: [bone],
+    customBonePose: { [bone.id]: 0 },
+    boneWeights: { ...project.character.boneWeights, arm_l: 0 },
+  });
+  assert.notEqual(full[0].angle, zero[0].angle);
+});
+
+test('skin weight smoothing follows anatomical neighbors and protects the face', () => {
+  const weights = { head: 0.2, torso: 0.4, arm_l: 0, arm_r: 1, leg_l: 0.1, leg_r: 0.9 };
+  const protectedResult = smoothSkinWeights(weights, true);
+  assert.equal(protectedResult.head, 0.2);
+  assert.equal(protectedResult.arm_l, 0.14);
+  assert.equal(protectedResult.arm_r, 0.79);
+  assert.notEqual(protectedResult.arm_l, protectedResult.arm_r);
+  const editableFaceResult = smoothSkinWeights(weights, false);
+  assert.equal(editableFaceResult.head, 0.27);
+});
+
+test('skin weights scale joint rotation and clamp invalid influences', () => {
+  assert.equal(applySkinWeightToRotation(40, 1), 40);
+  assert.equal(applySkinWeightToRotation(40, 0.5), 20);
+  assert.equal(applySkinWeightToRotation(-30, 0), 0);
+  assert.equal(applySkinWeightToRotation(20, 2), 20);
+  assert.equal(applySkinWeightToRotation(20, Number.NaN), 20);
+});
+
 test('custom bones inherit parent transforms and keep independent local rotations', () => {
   const project = createDefaultProject();
   const character = {
@@ -151,6 +197,8 @@ test('custom bones inherit parent transforms and keep independent local rotation
       },
     ],
     customBonePose: { 'custom-upper': 30, 'custom-tip': -15 },
+    // Keep this hierarchy test independent of the new skin-weight influence behavior.
+    boneWeights: { ...project.character.boneWeights, torso: 1, arm_l: 1 },
   };
 
   const segments = computeCustomBoneSegments(character);

@@ -171,6 +171,12 @@ export function computeCustomBoneSegments(
 
   const g = computeCharacterGeometry(character.proportions);
   const p = character.pose;
+  const torsoRot = applySkinWeightToRotation(p.torsoRot, character.boneWeights?.torso ?? 1);
+  const headRot = applySkinWeightToRotation(p.headRot, character.protectFace ? 1 : character.boneWeights?.head ?? 1);
+  const armL = character.boneWeights?.arm_l ?? 1;
+  const armR = character.boneWeights?.arm_r ?? 1;
+  const legL = character.boneWeights?.leg_l ?? 1;
+  const legR = character.boneWeights?.leg_r ?? 1;
   const widthScale = view === 'side' ? 0.56 : view === 'three_quarter' ? 0.88 : 1;
   const shoulderX = g.shoulderOffsetX * widthScale;
   const hipX = g.hipJointOffsetX * widthScale;
@@ -194,26 +200,26 @@ export function computeCustomBoneSegments(
   };
 
   addBase('b_pelvis', { x: 0, y: 0 }, p.pelvisRot, 0);
-  addBase('b_torso', { x: 0, y: 0 }, 180 + p.torsoRot, g.torsoH);
-  addBase('b_neck', base.get('b_torso')!.end, 180 + p.torsoRot + p.neckRot, g.neckH);
-  addBase('b_head', base.get('b_neck')!.end, 180 + p.torsoRot + p.neckRot + p.headRot, g.headH * 0.44);
+  addBase('b_torso', { x: 0, y: 0 }, 180 + torsoRot, g.torsoH);
+  addBase('b_neck', base.get('b_torso')!.end, 180 + torsoRot + p.neckRot, g.neckH);
+  addBase('b_head', base.get('b_neck')!.end, 180 + torsoRot + p.neckRot + headRot, g.headH * 0.44);
 
-  const leftShoulder = rotatePoint({ x: -shoulderX, y: -(g.torsoH - 12) }, p.torsoRot);
-  addBase('b_sh_l', leftShoulder, p.torsoRot + p.shoulderLRot, g.upperArmLen);
-  addBase('b_el_l', base.get('b_sh_l')!.end, p.torsoRot + p.shoulderLRot + p.elbowLRot, g.forearmLen);
-  addBase('b_wr_l', base.get('b_el_l')!.end, p.torsoRot + p.shoulderLRot + p.elbowLRot + p.wristLRot, 22);
+  const leftShoulder = rotatePoint({ x: -shoulderX, y: -(g.torsoH - 12) }, torsoRot);
+  addBase('b_sh_l', leftShoulder, torsoRot + applySkinWeightToRotation(p.shoulderLRot, armL), g.upperArmLen);
+  addBase('b_el_l', base.get('b_sh_l')!.end, torsoRot + applySkinWeightToRotation(p.shoulderLRot, armL) + applySkinWeightToRotation(p.elbowLRot, armL), g.forearmLen);
+  addBase('b_wr_l', base.get('b_el_l')!.end, torsoRot + applySkinWeightToRotation(p.shoulderLRot, armL) + applySkinWeightToRotation(p.elbowLRot, armL) + applySkinWeightToRotation(p.wristLRot, armL), 22);
 
-  const rightShoulder = rotatePoint({ x: shoulderX, y: -(g.torsoH - 12) }, p.torsoRot);
-  addBase('b_sh_r', rightShoulder, p.torsoRot + p.shoulderRRot, g.upperArmLen);
-  addBase('b_el_r', base.get('b_sh_r')!.end, p.torsoRot + p.shoulderRRot + p.elbowRRot, g.forearmLen);
-  addBase('b_wr_r', base.get('b_el_r')!.end, p.torsoRot + p.shoulderRRot + p.elbowRRot + p.wristRRot, 22);
+  const rightShoulder = rotatePoint({ x: shoulderX, y: -(g.torsoH - 12) }, torsoRot);
+  addBase('b_sh_r', rightShoulder, torsoRot + applySkinWeightToRotation(p.shoulderRRot, armR), g.upperArmLen);
+  addBase('b_el_r', base.get('b_sh_r')!.end, torsoRot + applySkinWeightToRotation(p.shoulderRRot, armR) + applySkinWeightToRotation(p.elbowRRot, armR), g.forearmLen);
+  addBase('b_wr_r', base.get('b_el_r')!.end, torsoRot + applySkinWeightToRotation(p.shoulderRRot, armR) + applySkinWeightToRotation(p.elbowRRot, armR) + applySkinWeightToRotation(p.wristRRot, armR), 22);
 
-  addBase('b_hip_l', { x: -hipX, y: 0 }, p.hipLRot, g.thighLen);
-  addBase('b_kn_l', base.get('b_hip_l')!.end, p.hipLRot + p.kneeLRot, g.shinLen);
-  addBase('b_ak_l', base.get('b_kn_l')!.end, p.hipLRot + p.kneeLRot + p.ankleLRot, 26);
-  addBase('b_hip_r', { x: hipX, y: 0 }, p.hipRRot, g.thighLen);
-  addBase('b_kn_r', base.get('b_hip_r')!.end, p.hipRRot + p.kneeRRot, g.shinLen);
-  addBase('b_ak_r', base.get('b_kn_r')!.end, p.hipRRot + p.kneeRRot + p.ankleRRot, 26);
+  addBase('b_hip_l', { x: -hipX, y: 0 }, applySkinWeightToRotation(p.hipLRot, legL), g.thighLen);
+  addBase('b_kn_l', base.get('b_hip_l')!.end, applySkinWeightToRotation(p.hipLRot, legL) + applySkinWeightToRotation(p.kneeLRot, legL), g.shinLen);
+  addBase('b_ak_l', base.get('b_kn_l')!.end, applySkinWeightToRotation(p.hipLRot, legL) + applySkinWeightToRotation(p.kneeLRot, legL) + applySkinWeightToRotation(p.ankleLRot, legL), 26);
+  addBase('b_hip_r', { x: hipX, y: 0 }, applySkinWeightToRotation(p.hipRRot, legR), g.thighLen);
+  addBase('b_kn_r', base.get('b_hip_r')!.end, applySkinWeightToRotation(p.hipRRot, legR) + applySkinWeightToRotation(p.kneeRRot, legR), g.shinLen);
+  addBase('b_ak_r', base.get('b_kn_r')!.end, applySkinWeightToRotation(p.hipRRot, legR) + applySkinWeightToRotation(p.kneeRRot, legR) + applySkinWeightToRotation(p.ankleRRot, legR), 26);
 
   const bones = character.customBones ?? [];
   const byId = new Map(bones.map((bone) => [bone.id, bone]));
@@ -533,6 +539,15 @@ export function normalizeSkinWeights(weights: Record<string, number>): Record<st
 }
 
 /**
+ * Apply a normalized skin influence to a joint's local rotation.
+ * A weight of 0 leaves the region undeformed; 1 applies the full pose.
+ */
+export function applySkinWeightToRotation(rotation: number, weight: number): number {
+  const influence = clamp(Number.isFinite(weight) ? weight : 1, 0, 1);
+  return Number((rotation * influence).toFixed(4));
+}
+
+/**
  * Generates a realistic smart-fit scale factor for an accessory relative to a character's
  * current proportions so swapping between child and adult proportions preserves believable scale.
  */
@@ -619,13 +634,37 @@ export function mirrorPoseLR(pose: CharacterRigPose, direction: 'LtoR' | 'RtoL' 
   return next;
 }
 
-export function smoothSkinWeights(weights: Record<string, number>): Record<string, number> {
-  const vals = Object.values(weights);
-  if (!vals.length) return weights;
-  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+const SKIN_WEIGHT_NEIGHBORS: Record<string, readonly string[]> = {
+  head: ['torso'],
+  torso: ['head', 'arm_l', 'arm_r', 'leg_l', 'leg_r'],
+  arm_l: ['torso'],
+  arm_r: ['torso'],
+  leg_l: ['torso'],
+  leg_r: ['torso'],
+};
+
+/**
+ * Smooth component influences only across anatomical neighbors. This avoids
+ * bleeding a weight from one limb into the opposite limb or unrelated parts.
+ * When face protection is active, the head weight is immutable.
+ */
+export function smoothSkinWeights(weights: Record<string, number>, protectFace = false): Record<string, number> {
+  const normalized = normalizeSkinWeights(weights);
   const out: Record<string, number> = {};
-  for (const [k, v] of Object.entries(weights)) {
-    out[k] = Number(clamp(v * 0.65 + avg * 0.35, 0, 1).toFixed(2));
+  for (const [key, value] of Object.entries(normalized)) {
+    if (protectFace && key === 'head') {
+      out[key] = value;
+      continue;
+    }
+    const neighbors = (SKIN_WEIGHT_NEIGHBORS[key] ?? []).filter((neighbor) =>
+      Object.prototype.hasOwnProperty.call(normalized, neighbor)
+    );
+    if (!neighbors.length) {
+      out[key] = value;
+      continue;
+    }
+    const neighborAverage = neighbors.reduce((sum, neighbor) => sum + normalized[neighbor], 0) / neighbors.length;
+    out[key] = Number(clamp(value * 0.65 + neighborAverage * 0.35, 0, 1).toFixed(2));
   }
   return out;
 }
