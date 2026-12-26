@@ -500,12 +500,29 @@ export async function exportBakedSequence(
   triggerDownload(out, `${baseName}_SpriteSheet.zip`);
 }
 
-export function evaluateCharacterAtFrame(project: StudioProject, frame: number) {
-  const pose = { ...project.character.pose };
-  const morphs = { ...project.character.morphs };
-  let viseme = project.character.viseme;
+export function evaluateCharacterAtFrame(
+  project: StudioProject,
+  frame: number,
+  characterId: string = project.character.id
+) {
+  const isPrimaryCharacter = characterId === project.character.id;
+  const baseCharacter = isPrimaryCharacter
+    ? project.character
+    : (project.scene.extraCharacters || []).find((character) => character.id === characterId);
+  if (!baseCharacter) {
+    throw new Error(`Character "${characterId}" does not exist in project "${project.id}".`);
+  }
 
-  for (const track of project.tracks) {
+  const pose = { ...baseCharacter.pose };
+  const morphs = { ...baseCharacter.morphs };
+  let viseme = baseCharacter.viseme;
+  // Legacy tracks without characterId belong only to the original primary character.
+  // Explicitly scoped tracks can animate any character independently.
+  const characterTracks = project.tracks.filter((track) =>
+    track.characterId ? track.characterId === characterId : isPrimaryCharacter
+  );
+
+  for (const track of characterTracks) {
     if (!track.visible) continue;
     const val = evaluateTrackAtFrame(track.keyframes, frame);
     if (val === null) continue;
@@ -518,17 +535,21 @@ export function evaluateCharacterAtFrame(project: StudioProject, frame: number) 
     }
   }
 
-  // Also apply audio lip-sync markers when in range
-  if (project.audio.markers.length > 0 && frame > 0) {
+  // Project-level audio markers remain attached to the primary character.
+  // Additional characters use their own characterId-scoped viseme tracks.
+  if (isPrimaryCharacter && project.audio.markers.length > 0 && frame > 0) {
     const active = [...project.audio.markers]
       .sort((a, b) => a.frame - b.frame)
-      .filter((m) => m.frame <= frame && frame - m.frame < 6);
-    if (active.length > 0 && !project.tracks.some((t) => t.targetType === 'viseme' && t.visible && t.keyframes.length > 0)) {
+      .filter((marker) => marker.frame <= frame && frame - marker.frame < 6);
+    const hasCharacterVisemeTrack = characterTracks.some(
+      (track) => track.targetType === 'viseme' && track.visible && track.keyframes.length > 0
+    );
+    if (active.length > 0 && !hasCharacterVisemeTrack) {
       viseme = active[active.length - 1].viseme;
     }
   }
 
-  const evaluatedCharacter = { ...project.character, pose, morphs, viseme };
+  const evaluatedCharacter = { ...baseCharacter, pose, morphs, viseme };
   return {
     ...evaluatedCharacter,
     morphs: {

@@ -122,6 +122,83 @@ test('baked character frame evaluation applies enabled Smart Bone drivers', () =
   assert.equal(frame.morphs.browRaise, project.character.morphs.browRaise);
 });
 
+
+test('scene characters evaluate only their own character-scoped bone and morph tracks', () => {
+  const project = createDefaultProject();
+  project.audio.markers = [];
+  const primaryId = project.character.id;
+  const extra = JSON.parse(JSON.stringify(project.character)) as typeof project.character;
+  extra.id = 'character-extra-a';
+  extra.name = 'Extra A';
+  extra.pose.torsoRot = 3;
+  extra.morphs.smile = -0.2;
+  project.scene.extraCharacters = [extra];
+
+  const scopedTrack = (id: string, characterId: string, targetType: 'bone' | 'morph', targetKey: string, value: number): AnimationTrack => ({
+    id,
+    name: id,
+    targetType,
+    targetKey,
+    characterId,
+    visible: true,
+    locked: false,
+    color: '#D6B64C',
+    keyframes: [{ id: id + '-kf', frame: 10, easing: 'linear', value }],
+  });
+
+  project.tracks = [
+    // Old unscoped tracks must continue to affect only the primary character.
+    { ...scopedTrack('legacy-primary-bone', primaryId, 'bone', 'torsoRot', 11), characterId: undefined },
+    scopedTrack('primary-morph', primaryId, 'morph', 'smile', 0.6),
+    scopedTrack('extra-bone', extra.id, 'bone', 'torsoRot', 37),
+    scopedTrack('extra-morph', extra.id, 'morph', 'smile', 0.85),
+  ];
+
+  const primaryFrame = evaluateCharacterAtFrame(project, 10);
+  const extraFrame = evaluateCharacterAtFrame(project, 10, extra.id);
+
+  assert.equal(primaryFrame.pose.torsoRot, 11);
+  assert.equal(primaryFrame.morphs.smile, 0.6);
+  assert.equal(extraFrame.pose.torsoRot, 37);
+  assert.equal(extraFrame.morphs.smile, 0.85);
+  assert.equal(project.character.pose.torsoRot, 0, 'baking must not mutate the primary character');
+  assert.equal(project.scene.extraCharacters[0].pose.torsoRot, 3, 'baking must not mutate the extra character');
+});
+
+test('project audio markers stay with the primary character and extra characters use their own viseme tracks', () => {
+  const project = createDefaultProject();
+  const extra = JSON.parse(JSON.stringify(project.character)) as typeof project.character;
+  extra.id = 'character-extra-lipsync';
+  extra.viseme = 'Rest';
+  project.scene.extraCharacters = [extra];
+  project.tracks = [];
+  project.audio.markers = [{ id: 'primary-audio-marker', timeSec: 0.2, frame: 5, viseme: 'AI', label: 'AI' }];
+
+  assert.equal(evaluateCharacterAtFrame(project, 5).viseme, 'AI');
+  assert.equal(evaluateCharacterAtFrame(project, 5, extra.id).viseme, 'Rest');
+
+  project.tracks.push({
+    id: 'extra-viseme',
+    name: 'Extra character viseme',
+    targetType: 'viseme',
+    targetKey: 'viseme',
+    characterId: extra.id,
+    visible: true,
+    locked: false,
+    color: '#E07A5F',
+    keyframes: [{ id: 'extra-viseme-kf', frame: 5, easing: 'linear', value: 'O' }],
+  });
+  assert.equal(evaluateCharacterAtFrame(project, 5, extra.id).viseme, 'O');
+});
+
+test('character frame evaluation rejects unknown scene character identities', () => {
+  const project = createDefaultProject();
+  assert.throws(
+    () => evaluateCharacterAtFrame(project, 1, 'missing-character'),
+    /does not exist in project/
+  );
+});
+
 test('custom bone base anchors follow weighted arm and leg deformation', () => {
   const project = createDefaultProject();
   const bone = {
