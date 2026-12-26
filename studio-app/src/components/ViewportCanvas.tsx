@@ -2438,8 +2438,9 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                     <g
                       data-testid={workspace === 'scene' ? `scene-viewport-character-${evaluatedCharacter.id}` : undefined}
                       data-character-id={workspace === 'scene' ? evaluatedCharacter.id : undefined}
-                      transform={`translate(${workspace === 'scene' ? evaluatedCharacter.pose.rootX : -evaluatedCharacter.pose.rootX}, ${charGroundedY + breathY + (workspace === 'scene' ? evaluatedCharacter.pose.rootY : -evaluatedCharacter.pose.rootY)})`}
+                      transform={`translate(${workspace === 'scene' ? evaluatedCharacter.pose.rootX : -evaluatedCharacter.pose.rootX}, ${charGroundedY + (workspace === 'scene' ? evaluatedCharacter.pose.rootY : -evaluatedCharacter.pose.rootY)})`}
                     >
+                      <g transform={`translate(0, ${breathY})`}>
                       <CharacterSvg
                         character={liveCharacter}
                         view={activeView}
@@ -2451,6 +2452,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                         onSelectBone={onSelectBone}
                         onSelectPart={onSelectPart}
                       />
+                      </g>
                     </g>
                   )}
 
