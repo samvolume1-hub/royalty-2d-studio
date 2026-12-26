@@ -462,7 +462,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   };
 
   return (
-    <div data-testid="right-inspector" className="flex h-full w-full flex-col bg-[#282B30] border-l border-[#3E434B] overflow-hidden">
+    <div data-testid="right-inspector" data-project-id={project.id} data-scene-props-count={project.scene.props.length} data-media-items-count={project.mediaItems?.length ?? 0} data-active-vfx={project.scene.activeVfx} className="flex h-full w-full flex-col bg-[#282B30] border-l border-[#3E434B] overflow-hidden">
       {/* Compact Tab Bar + Reset Active Panel (R) */}
       <div className="flex shrink-0 border-b border-[#3E434B] bg-[#24272C] items-center">
         {TABS.map((t) => (
@@ -1256,7 +1256,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <div className="border-t border-[#3E434B] pt-2.5 space-y-1.5">
                 <div className="text-[10.5px] font-semibold text-[#F4F5F6]">Imported Media</div>
                 {project.mediaItems.map((item) => (
-                  <div key={item.id} className="border border-[#3E434B] bg-[#22252A] p-2 space-y-1">
+                  <div key={item.id} data-testid={`media-item-${item.id}`} data-media-name={item.name} className="border border-[#3E434B] bg-[#22252A] p-2 space-y-1">
                     <div className="flex items-center justify-between gap-1 text-[10.5px]">
                       <div className="flex items-center gap-1.5 min-w-0">
                         {item.kind === 'video' ? (
@@ -1295,6 +1295,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                             onClick={() => onDeleteMediaItem(item.id)}
                             className="text-[#9AA2AE] hover:text-[#E07A5F]"
                             title="Remove media item"
+                            data-testid={`delete-media-${item.id}`}
                           >
                             <Trash2 className="h-3 w-3" />
                           </button>
@@ -1510,11 +1511,12 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             {/* Scene Props List + Selected Prop Behavior Inspector */}
             {project.scene.props.length > 0 && (
               <div className="border-t border-[#3E434B] pt-2.5 space-y-1.5">
-                <div className="text-[10.5px] font-semibold text-[#B8BDC4]">Scene Props ({project.scene.props.length})</div>
+                <div data-testid="scene-props-header" data-count={project.scene.props.length} className="text-[10.5px] font-semibold text-[#B8BDC4]">Scene Props ({project.scene.props.length})</div>
                 <div className="max-h-32 overflow-y-auto space-y-1">
                   {project.scene.props.map((pr) => (
                     <div
                       key={pr.id}
+                      data-testid={`scene-prop-row-${pr.id}`}
                       onClick={() => onSelectProp?.(pr.id)}
                       className={`flex items-center justify-between border px-1.5 py-1 text-[10px] cursor-pointer ${
                         selectedPropId === pr.id
@@ -1532,6 +1534,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                           }}
                           className="text-[#E07A5F] hover:text-red-300"
                           title="Delete prop & its animations"
+                          data-testid={`delete-prop-${pr.id}`}
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
