@@ -2303,6 +2303,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
               {(workspace === 'scene' || workspace === 'animate') &&
                 project.scene.props
                   .filter((pr) => pr.layer === 'bg' || pr.layer === 'mid')
+                  .sort((a, b) => (a.layer === 'bg' ? 0 : 1) - (b.layer === 'bg' ? 0 : 1))
                   .map((pr, idx) => {
                     const ev = evaluateBehaviorTransform(pr.behavior, liveTimeSec, project.scene.vfxWind, idx + 1);
                     const kf = evaluateObjectTransformAtFrame(project.tracks, pr.id, pr.x, pr.y, pr.rotation, currentFrame);
