@@ -475,3 +475,92 @@ test('grounded props stay on the floor through rotation while unglued props rema
   await expect(unglued).toHaveAttribute('data-grounded', 'false');
   await expect(unglued).toHaveAttribute('transform', /translate\(100, 15\)/);
 });
+
+async function seedCrossTypeSceneLinks(page: Page, projectName: string): Promise<string> {
+  return page.evaluate(async (name) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioDB', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Unable to open Studio database.'));
+    });
+    try {
+      const project = await new Promise<any>((resolve, reject) => {
+        const tx = db.transaction('projects', 'readonly');
+        const request = tx.objectStore('projects').getAll();
+        request.onsuccess = () => resolve((request.result as any[]).find((item) => item.name === name) || null);
+        request.onerror = () => reject(request.error || new Error('Unable to find test project.'));
+      });
+      if (!project) throw new Error('Test project was not found in IndexedDB.');
+
+      project.shapes = [{
+        id: 't8-shape-parent',
+        type: 'rect',
+        name: 'T8 Shape Parent',
+        layerId: project.layers[0]?.id,
+        x: 10, y: 20, width: 40, height: 40, rotation: 0,
+        fill: '#ffffff', stroke: '#ffffff', strokeWidth: 1, opacity: 1,
+        visible: true, locked: false, closed: true,
+      }];
+      const prop = (id: string, layer: 'mid' | 'fg', links: Record<string, unknown> = {}) => ({
+        id, assetId: id, name: id, x: 100, y: 80, width: 100, height: 100,
+        scale: 1, rotation: 0, opacity: 1, layer, grounded: false, unglued: true, ...links,
+      });
+      project.scene.props = [
+        prop('t8-mid-prop', 'mid'),
+        prop('t8-fg-prop', 'fg'),
+        prop('t8-cross-type-child', 'fg', { parentId: 't8-shape-parent', followStrength: 1 }),
+      ];
+      project.tracks = [{
+        id: 't8-shape-parent-x',
+        name: 'Shape parent X',
+        targetType: 'shape',
+        targetKey: 't8-shape-parent:x',
+        ownerId: 't8-shape-parent',
+        visible: true,
+        locked: false,
+        color: '#fff',
+        keyframes: [
+          { id: 't8-shape-parent-x-0', frame: 0, easing: 'linear', value: 10 },
+          { id: 't8-shape-parent-x-1', frame: 1, easing: 'linear', value: 30 },
+        ],
+      }];
+      project.updatedAt = new Date(Date.now() + 10_000).toISOString();
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('projects', 'readwrite');
+        tx.objectStore('projects').put(project);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Unable to seed cross-type scene links.'));
+        tx.onabort = () => reject(tx.error || new Error('Unable to seed cross-type scene links.'));
+      });
+      return project.id as string;
+    } finally {
+      db.close();
+    }
+  }, projectName);
+}
+
+
+test('scene props inherit animated transforms from vector shapes and respect mid/foreground depth', async ({ page }) => {
+  const cloud = await installCloudMock(page);
+  const projectName = 'T8 Cross-Type Scene Links';
+  await createProject(page, projectName);
+  await saveProject(page);
+  await expect.poll(() => [...cloud.projects.values()].some((item) => item.name === projectName)).toBe(true);
+
+  const projectId = await seedCrossTypeSceneLinks(page, projectName);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
+  await saveProject(page);
+  await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(3);
+
+  await page.getByTestId('workspace-tabs').getByRole('button', { name: 'Scene', exact: true }).click();
+  const child = page.locator('[data-scene-prop-id="t8-cross-type-child"]').first();
+  await expect(child).toBeVisible();
+  await expect(child).toHaveAttribute('transform', /translate\(120, 80\)/);
+
+  const layerOrder = await page.locator('[data-scene-prop-id]').evaluateAll((elements) =>
+    elements.map((element) => element.getAttribute('data-scene-prop-id'))
+  );
+  expect(layerOrder.indexOf('t8-mid-prop')).toBeGreaterThanOrEqual(0);
+  expect(layerOrder.indexOf('t8-fg-prop')).toBeGreaterThan(layerOrder.indexOf('t8-mid-prop'));
+});
