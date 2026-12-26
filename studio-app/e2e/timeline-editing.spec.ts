@@ -163,7 +163,7 @@ test('cubic Bézier tangent handles are draggable and survive save/reload', asyn
 
   const key = page.locator('button[title^="F12 · Val 0"]');
   await key.dblclick();
-  await expect(page.getByRole('button', { name: 'Handles' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Handles', exact: true })).toBeVisible();
   const handles = page.locator('circle.cursor-grab');
   await expect(handles).toHaveCount(2);
 
