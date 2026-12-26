@@ -91,3 +91,27 @@ test('face protection locks head weighting while preserving rigid head-bone moti
   await expect(headWeight).toBeDisabled();
   await expect(head).toHaveAttribute('data-skin-weight', '1');
 });
+
+
+test('custom rig hierarchy survives reload and renders across turnaround views', async ({ page }) => {
+  await openRigWorkspace(page);
+  await page.getByRole('textbox', { name: 'Custom bone name' }).fill('Turnaround Tail');
+  await page.getByRole('button', { name: 'Add custom bone' }).click();
+  await page.getByTitle('Save to this device and the shared cloud workspace').click();
+
+  const customBones = page.locator('[data-testid^="custom-bone-bone_"]');
+  for (const view of ['Front', '3/4', 'Side', 'Back']) {
+    await page.getByRole('button', { name: view, exact: true }).click();
+    await expect(customBones.first()).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Top', exact: true }).click();
+  await expect(customBones).toHaveCount(0);
+
+  await page.getByTitle('Save to this device and the shared cloud workspace').click();
+  await page.reload();
+  await openRigWorkspace(page);
+  for (const view of ['Front', 'Side', 'Back']) {
+    await page.getByRole('button', { name: view, exact: true }).click();
+    await expect(page.locator('[data-testid^="custom-bone-bone_"]').first()).toBeVisible();
+  }
+});
