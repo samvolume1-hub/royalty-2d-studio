@@ -2195,7 +2195,6 @@ export default function App() {
                     activeTool={activeTool}
                     onChangeTool={setActiveTool}
                     activeColor={activeColor}
-                    onChangeActiveColor={setActiveColor}
                     activeStrokeWidth={activeStrokeWidth}
                     lazyDraw={lazyDraw}
                     onUpdateLazyDraw={(patch) => setLazyDraw((prev) => ({ ...prev, ...patch }))}
