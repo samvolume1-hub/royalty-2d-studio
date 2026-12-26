@@ -68,6 +68,7 @@ import {
 interface ViewportCanvasProps {
   project: StudioProject;
   evaluatedCharacter: CharacterSpec;
+  evaluatedExtraCharacters?: CharacterSpec[];
   prevGhostCharacter?: CharacterSpec | null;
   nextGhostCharacter?: CharacterSpec | null;
   workspace: WorkspaceMode;
@@ -177,6 +178,7 @@ interface ContextMenuState {
 export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
   project,
   evaluatedCharacter,
+  evaluatedExtraCharacters,
   prevGhostCharacter,
   nextGhostCharacter,
   workspace,
@@ -2416,7 +2418,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
 
                   {/* Extra Scene Characters */}
                   {workspace === 'scene' &&
-                    project.scene.extraCharacters.map((ec, i) => (
+                    (evaluatedExtraCharacters ?? project.scene.extraCharacters ?? []).map((ec, i) => (
                       <g key={ec.id} transform={`translate(${(i % 2 === 0 ? -190 : 190) * (Math.floor(i / 2) + 1)}, 48)`}>
                         <CharacterSvg character={ec} view={activeView} />
                       </g>
