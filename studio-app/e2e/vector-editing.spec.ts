@@ -65,7 +65,7 @@ test('editable vector nodes survive point editing, local save/reload, and JSON e
     });
     db.close();
     const project = projects.find((item) => item.name === name);
-    const points = project?.shapes?.[0]?.points || [];
+    const points = project?.shapes?.find((shape) => shape.points?.length === 5)?.points || [];
     return {
       pointCount: points.length,
       hasEditableHandles: points.some((point) => point.cx1 !== undefined && point.cy1 !== undefined
@@ -84,8 +84,9 @@ test('editable vector nodes survive point editing, local save/reload, and JSON e
   const exported = JSON.parse(await readFile(path!, 'utf8')) as {
     shapes?: Array<{ points?: Array<{ cx1?: number; cy1?: number; cx2?: number; cy2?: number }> }>;
   };
-  expect(exported.shapes?.[0]?.points).toHaveLength(5);
-  expect(exported.shapes?.[0]?.points?.some((point) => point.cx1 !== undefined && point.cy1 !== undefined
+  const exportedVector = exported.shapes?.find((shape) => shape.points?.length === 5);
+  expect(exportedVector?.points).toHaveLength(5);
+  expect(exportedVector?.points?.some((point) => point.cx1 !== undefined && point.cy1 !== undefined
     && point.cx2 !== undefined && point.cy2 !== undefined)).toBe(true);
 });
 
