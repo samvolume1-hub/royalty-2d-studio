@@ -594,6 +594,8 @@ export interface StudioProject {
   tracks: AnimationTrack[];
   scene: SceneState;
   audio: AudioState;
+  /** Independent audio bindings for additional scene characters; primary audio remains in audio for legacy compatibility. */
+  characterAudio?: Record<string, AudioState>;
   mediaItems?: ImportedMediaItem[];
   pendingMediaAssetDeletes?: PendingMediaAssetDeletion[];
 }
