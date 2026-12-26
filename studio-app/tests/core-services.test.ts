@@ -186,6 +186,8 @@ test('custom bones inherit parent transforms and keep independent local rotation
       },
     ],
     customBonePose: { 'custom-upper': 30, 'custom-tip': -15 },
+    // Keep this hierarchy test independent of the new skin-weight influence behavior.
+    boneWeights: { ...project.character.boneWeights, torso: 1, arm_l: 1 },
   };
 
   const segments = computeCustomBoneSegments(character);
