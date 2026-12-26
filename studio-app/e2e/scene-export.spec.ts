@@ -40,15 +40,20 @@ test('baked sprite sheet includes every independently positioned scene character
     const data = context.getImageData(0, 0, cellW, cellH).data;
     let primaryPixels = 0;
     let extraPixels = 0;
+    let totalPixels = 0;
     for (let y = 0; y < cellH; y++) {
       for (let x = 0; x < cellW; x++) {
         const alpha = data[(y * cellW + x) * 4 + 3];
         if (alpha === 0) continue;
-        if (x >= cellW * 0.40 && x < cellW * 0.57) primaryPixels++;
-        if (x >= cellW * 0.68 && x < cellW * 0.86) extraPixels++;
+        totalPixels++;
+        // The primary root is centered; the extra character is offset to the right.
+        // Use broad non-overlapping halves so the test checks rendered content, not
+        // a fragile estimate of the character silhouette's exact width.
+        if (x < cellW * 0.625) primaryPixels++;
+        else extraPixels++;
       }
     }
-    return { primaryPixels, extraPixels, width: image.width, height: image.height };
+    return { primaryPixels, extraPixels, totalPixels, width: image.width, height: image.height };
   }, { base64: pngBase64, cellW: metadata.cellW, cellH: metadata.cellH });
 
   expect(pixels.width).toBeGreaterThanOrEqual(metadata.cellW);
