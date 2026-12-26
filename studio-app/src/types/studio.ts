@@ -528,6 +528,7 @@ export interface ImportedMediaItem {
   dataUrl?: string;
   cloudAssetId?: string;
   durationSec?: number;
+  samplePeaks?: number[];
   width?: number;
   height?: number;
   visible: boolean;
