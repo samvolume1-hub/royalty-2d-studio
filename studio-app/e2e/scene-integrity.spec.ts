@@ -119,47 +119,48 @@ async function seedAudioMedia(page: Page, projectName: string): Promise<string> 
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error || new Error('Unable to open Studio database.'));
     });
-    let project: any;
+    const mediaId = 't8-undo-audio-media';
+    const cloudAssetId = 't8-undo-audio-cloud-asset';
+    let projectId = '';
     try {
-      project = await new Promise<any>((resolve, reject) => {
+      const project = await new Promise<any>((resolve, reject) => {
         const tx = db.transaction('projects', 'readonly');
         const request = tx.objectStore('projects').getAll();
         request.onsuccess = () => resolve((request.result as any[]).find((item) => item.name === name) || null);
         request.onerror = () => reject(request.error || new Error('Unable to find test project.'));
       });
+      if (!project) throw new Error('Test project was not found in IndexedDB.');
+
+      project.mediaItems = [{
+        id: mediaId, name: 'undo-dialogue.wav', kind: 'audio', mimeType: 'audio/wav',
+        cloudAssetId, durationSec: 1, visible: true, opacity: 1, x: 0, y: 0, scale: 1,
+      }];
+      project.audio = {
+        ...project.audio,
+        fileName: 'undo-dialogue.wav',
+        durationSec: 1,
+        samplePeaks: [0.2, 0.7],
+        volume: 1,
+        muted: false,
+        dialogueText: 'Test dialogue',
+        markers: [{ id: 't8-marker', timeSec: 0.5, frame: 12, viseme: 'AI', label: 'AI' }],
+        audioUrl: undefined,
+        cloudAssetId,
+        mediaItemId: mediaId,
+      };
+      project.updatedAt = new Date(Date.now() + 10_000).toISOString();
+
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('projects', 'readwrite');
+        tx.objectStore('projects').put(project);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Unable to seed media project.'));
+        tx.onabort = () => reject(tx.error || new Error('Unable to seed media project.'));
+      });
+      projectId = project.id as string;
     } finally {
       db.close();
     }
-    if (!project) throw new Error('Test project was not found in IndexedDB.');
-
-    const mediaId = 't8-undo-audio-media';
-    const cloudAssetId = 't8-undo-audio-cloud-asset';
-    project.mediaItems = [{
-      id: mediaId, name: 'undo-dialogue.wav', kind: 'audio', mimeType: 'audio/wav',
-      cloudAssetId, durationSec: 1, visible: true, opacity: 1, x: 0, y: 0, scale: 1,
-    }];
-    project.audio = {
-      ...project.audio,
-      fileName: 'undo-dialogue.wav',
-      durationSec: 1,
-      samplePeaks: [0.2, 0.7],
-      volume: 1,
-      muted: false,
-      dialogueText: 'Test dialogue',
-      markers: [{ id: 't8-marker', timeSec: 0.5, frame: 12, viseme: 'AI', label: 'AI' }],
-      audioUrl: undefined,
-      cloudAssetId,
-      mediaItemId: mediaId,
-    };
-    project.updatedAt = new Date(Date.now() + 10_000).toISOString();
-
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction('projects', 'readwrite');
-      tx.objectStore('projects').put(project);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error || new Error('Unable to seed media project.'));
-      tx.onabort = () => reject(tx.error || new Error('Unable to seed media project.'));
-    });
 
     const mediaDb = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('Royalty2DStudioOfflineMedia', 1);
@@ -174,7 +175,7 @@ async function seedAudioMedia(page: Page, projectName: string): Promise<string> 
         const tx = mediaDb.transaction('media', 'readwrite');
         tx.objectStore('media').put({
           id: mediaId,
-          projectId: project.id,
+          projectId,
           name: 'undo-dialogue.wav',
           mimeType: 'audio/wav',
           bucket: 'audio-assets',
@@ -190,10 +191,9 @@ async function seedAudioMedia(page: Page, projectName: string): Promise<string> 
     } finally {
       mediaDb.close();
     }
-    return project.id as string;
+    return projectId;
   }, projectName);
 }
-
 async function readOfflineMediaRecord(page: Page, id: string): Promise<{ blobSize: number } | null> {
   return page.evaluate(async (mediaId) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
