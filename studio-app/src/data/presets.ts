@@ -712,5 +712,6 @@ export function createDefaultProject(): StudioProject {
         { id: 'am_6', timeSec: 1.6, frame: 38, viseme: 'O', label: '-di-o' },
       ],
     },
+    characterAudio: {},
   };
 }
