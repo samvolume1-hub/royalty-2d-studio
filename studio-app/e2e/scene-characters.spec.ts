@@ -26,6 +26,16 @@ test('scene roster selects, edits, and deletes an independent character rig', as
   await extraViewport.click();
   await expect(inspector).toHaveAttribute('data-active-character-id', extraId);
 
+  // Scene transforms persist independently when switching between characters.
+  const positionX = page.getByTestId('scene-character-position-x');
+  await expect(positionX).toHaveValue('180');
+  await positionX.fill('240');
+  await expect(positionX).toHaveValue('240');
+  await page.getByTestId(`scene-character-row-${primaryId}`).click();
+  await expect(positionX).toHaveValue('0');
+  await page.getByTestId(`scene-character-row-${extraId}`).click();
+  await expect(positionX).toHaveValue('240');
+
   // Rig edits apply to the selected extra only.
   await page.getByTestId('inspector-tab-rig').click();
   await page.getByRole('textbox', { name: 'Custom bone name' }).fill('Extra Only Bone');
