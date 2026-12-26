@@ -501,7 +501,7 @@ async function seedCrossTypeSceneLinks(page: Page, projectName: string): Promise
         fill: '#ffffff', stroke: '#ffffff', strokeWidth: 1, opacity: 1,
         visible: true, locked: false, closed: true,
       }];
-      const prop = (id: string, layer: 'mid' | 'fg', links: Record<string, unknown> = {}) => ({
+      const prop = (id: string, layer: 'bg' | 'mid' | 'fg', links: Record<string, unknown> = {}) => ({
         id, assetId: id, name: id, x: 100, y: 80, width: 100, height: 100,
         scale: 1, rotation: 0, opacity: 1, layer, grounded: false, unglued: true, ...links,
       });
