@@ -111,6 +111,8 @@ test('custom rig hierarchy survives reload and renders across turnaround views',
   }
   await page.getByRole('button', { name: 'Top', exact: true }).click();
   await expect(customBones).toHaveCount(0);
+  // Return to a character-facing view before saving; the Top view hides rig editing controls.
+  await page.getByRole('button', { name: 'Front', exact: true }).first().click();
 
   await page.getByTitle('Save to this device and the shared cloud workspace').click();
   await page.reload();
