@@ -75,6 +75,7 @@ interface ViewportCanvasProps {
   activeTool: ToolId;
   onChangeTool?: (tool: ToolId) => void;
   activeColor: string;
+  onChangeActiveColor: (color: string) => void;
   activeStrokeWidth: number;
   lazyDraw: LazyDrawSettings;
   onUpdateLazyDraw: (patch: Partial<LazyDrawSettings>) => void;
@@ -158,6 +159,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
   activeTool,
   onChangeTool,
   activeColor,
+  onChangeActiveColor,
   activeStrokeWidth,
   lazyDraw,
   onUpdateLazyDraw,
@@ -1216,7 +1218,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
           ? 'cursor-move'
           : activeTool === 'select_points'
           ? 'cursor-pointer'
-          : activeTool === 'eraser'
+          : activeTool === 'eraser' || activeTool === 'fill'
           ? 'cursor-crosshair'
           : '',
       onContextMenu: (e: React.MouseEvent) => {
@@ -1238,6 +1240,18 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
         if (activeTool === 'eraser') {
           e.stopPropagation();
           onDeleteShape(s.id);
+          return;
+        }
+        if (activeTool === 'fill') {
+          e.stopPropagation();
+          if (s.type !== 'text' && !ensureShapePoints(s).closed) {
+            onNotify?.('Fill applies to closed vector shapes. Close this path first.', 'warning');
+            return;
+          }
+          if (s.fill !== activeColor) {
+            onUpdateShape(s.id, { fill: activeColor }, true);
+            onNotify?.('Vector shape filled.', 'info');
+          }
           return;
         }
         if (activeTool === 'select_points') {
