@@ -1011,6 +1011,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     <span className="uppercase">{limb.replace('_', ' ')}</span>
                     <button
                       type="button"
+                      aria-label={`${limb.replace('_', ' ')} ${char.ikEnabled[limb] ? 'IK' : 'FK'} mode`}
                       onClick={() =>
                         onUpdateCharacter({
                           ikEnabled: { ...char.ikEnabled, [limb]: !char.ikEnabled[limb] },
