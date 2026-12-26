@@ -28,7 +28,7 @@
 | T4. Verify offline/local-first behavior and conflict/retry safety | [x] VERIFIED | PR #28 merged as `d9734fed`; live isolated-preview CAS and full regression suite passed; production deployment is live |
 | T5. Audit and test core drawing/vector editing | [x] VERIFIED | PR #39 merged as `b0b0046`; full PR CI and post-merge main CI passed; Render deployment is live |
 | T6. Audit and test timeline/keyframe/curve editing; implement true Bézier tangents | [x] VERIFIED | PR #41 merged as `f6f2eec`; exact-head full CI passed; Render deployment is LIVE |
-| T7. Audit and test character rigging, IK/FK, weights, smart bones, turnarounds | [~] IN PROGRESS | PR #43 fixes IK/FK switching and Smart Bone baked-frame evaluation; remaining: independent custom bones, functional skin weights/face protection, turnaround and rig-package persistence tests |
+| T7. Audit and test character rigging, IK/FK, weights, smart bones, turnarounds | [~] IN PROGRESS | PRs #43, #45, and #46 are merged; rigging implementation and automated acceptance coverage are in place. Production deploy is LIVE on `8ec3720`; remaining gate: manual live-production rig edit/save/reopen/rig-package acceptance. |
 | T8. Audit and test scene composition, hierarchy, behaviors, cascade deletion | [ ] NOT STARTED | Pending |
 | T9. Implement independent multi-character scene rigs and animation | [ ] NOT STARTED | Pending |
 | T10. Audit audio import, waveform, lip-sync, visemes, and playback/export sync | [ ] NOT STARTED | Pending |
@@ -333,12 +333,22 @@
 - Cloudflare Pages preview for exact head `6330d1ce` deployed successfully.
 - Render deployment `dep-dcnkqru1egvs73aj6gh0` is LIVE on merge commit `31d8e38a617d2e0ab2105032582478422e8dcc9d`.
 
-**Remaining T7 gaps found by code audit**
-- Custom bones are currently stored as metadata; they reuse `torsoRot`, are not independently posed, and are not drawn as a selectable parent-aware skeleton hierarchy.
-- `boneWeights` are scalar per-body-part values used for heatmap opacity; they do not yet drive actual component/mesh deformation. Smoothing currently blends globally rather than by anatomical adjacency.
-- `protectFace` currently displays an indicator but does not enforce a protected face region during weight editing.
-- Five turnaround views and editable rig package structures exist, but require explicit render/export validation.
-- Rig save/reopen must be tested with custom bones, weights, and Smart Bone drivers.
+**T7 implementation follow-up — PR #45**
+- Custom bones now have independent local pose state, parent-aware segment calculations, selectable rendered skeleton overlays, and inspector posing controls.
+- Custom bone hierarchy and pose persistence have deterministic and browser save/reopen coverage.
+- PR #45 merged into `main` as `bd10dd8bcfdacf306b119497986dad9b733f775a`.
+
+**T7 implementation follow-up — PR #46**
+- Component skin weights now scale torso, arm, leg, and head joint rotations; zero influence suppresses that component's local rotation and full influence preserves it.
+- Custom-bone base skeleton calculations use the weighted base rig; smoothing follows anatomical neighbors to avoid left/right limb bleed.
+- Face protection disables head-weight editing, preserves head weight during smoothing, and keeps the face at full head-bone influence.
+- Browser tests cover visible deformation, local save/reopen, protected-face behavior, custom-bone rendering across turnaround views, and editable rig ZIP contents including custom pose, weights, protection state, and five turnaround SVGs.
+- PR #46 merged into `main` as `8ec372042a716fb9bba68f95325168605a5f385a`.
+
+**Remaining T7 acceptance gate**
+- Exact-head PR CI passed; post-merge main CI passed TypeScript, unit/service regression, real-browser interaction tests, and production build.
+- Render deployment `dep-dcns6drbc2fs73fki4o0` is LIVE on the exact merge commit; Render logs confirm successful build, server startup, and live announcement.
+- Still required: manual live-production acceptance of rig editing, weight adjustment, save/reopen, and editable rig package export. Do not mark T7 VERIFIED until this real production interaction is confirmed.
 
 ### T8 — Scene composition and integrity
 - Verify scene props, parenting/follow links, ground/unglue behavior, smart components, library auto-behaviors, VFX, layers, and cascade deletion.
@@ -403,4 +413,4 @@
 - No live destructive tests have been run as part of this initial inspection.
 
 ## Current task
-**T5 — Drawing and vector editing** is VERIFIED on `main` at `b0b0046cc26a01588f65fbae66695969277eedff`. **T6 — Timeline, keyframes, and Bézier tangents** is VERIFIED on `main` at `f6f2eec6bda96d35dc6c50aada806e6f99a32af6`. **T7 — Character rigging** remains IN PROGRESS; PR #43 is VERIFIED and LIVE on `main` at `31d8e38a617d2e0ab2105032582478422e8dcc9d`. Next: implement independently posed and rendered custom bones with parent-aware hierarchy, then test save/reopen.
+**T5 — Drawing and vector editing** is VERIFIED on `main` at `b0b0046cc26a01588f65fbae66695969277eedff`. **T6 — Timeline, keyframes, and Bézier tangents** is VERIFIED on `main` at `f6f2eec6bda96d35dc6c50aada806e6f99a32af6`. **T7 — Character rigging** remains IN PROGRESS on `main` at `8ec372042a716fb9bba68f95325168605a5f385a`; implementation, PR CI, production deployment, and automated rig acceptance coverage are complete. Next: finish manual live-production rig editing, save/reopen, and editable rig package acceptance before opening T8.
