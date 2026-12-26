@@ -459,9 +459,9 @@ export function mergeAllNearbyPoints(
  * Lightweight SVG path `d` parser supporting M/m, L/l, H/h, V/v, C/c, Q/q, Z/z
  * into editable `VectorPoint` nodes.
  */
-export function parsePathDataToPoints(d: string): { points: VectorPoint[]; closed: boolean } {
+export function parsePathDataToPoints(d: string): { points: VectorPoint[]; closed: boolean; unsupportedCommands: string[] } {
   const tokens = d.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?/g);
-  if (!tokens) return { points: [], closed: false };
+  if (!tokens) return { points: [], closed: false, unsupportedCommands: [] };
 
   const points: VectorPoint[] = [];
   let closed = false;
@@ -469,6 +469,8 @@ export function parsePathDataToPoints(d: string): { points: VectorPoint[]; close
   let cmd = '';
   let cx = 0;
   let cy = 0;
+  let hasSeenMove = false;
+  const unsupportedCommands: string[] = [];
 
   const isNum = (tok?: string) => tok !== undefined && !/^[a-zA-Z]$/.test(tok);
   const nextNum = () => parseFloat(tokens[i++]);
@@ -480,6 +482,7 @@ export function parsePathDataToPoints(d: string): { points: VectorPoint[]; close
     switch (cmd) {
       case 'M':
       case 'm': {
+        if (hasSeenMove) unsupportedCommands.push('multiple subpaths');
         let first = true;
         while (isNum(tokens[i]) && isNum(tokens[i + 1])) {
           const x = nextNum();
@@ -489,6 +492,7 @@ export function parsePathDataToPoints(d: string): { points: VectorPoint[]; close
           if (first) {
             points.push({ x: cx, y: cy });
             first = false;
+            hasSeenMove = true;
           } else {
             points.push({ x: cx, y: cy });
           }
@@ -588,14 +592,15 @@ export function parsePathDataToPoints(d: string): { points: VectorPoint[]; close
         break;
       }
       default: {
-        // Skip unsupported parameters until next command
+        // Do not silently treat unsupported SVG geometry as a successful editable import.
+        unsupportedCommands.push(cmd || 'unknown');
         while (isNum(tokens[i])) i++;
         break;
       }
     }
   }
 
-  return { points, closed };
+  return { points, closed, unsupportedCommands: [...new Set(unsupportedCommands)] };
 }
 
 /**
@@ -640,6 +645,7 @@ export function parseSvgToVectorShapes(safeSvg: string, layerId: string): Vector
 
   const nodes = Array.from(root.querySelectorAll('path, line, rect, circle, ellipse, polygon, polyline'));
   const shapes: VectorShape[] = [];
+  let hasUnsupportedGeometry = false;
   const now = Date.now();
 
   nodes.forEach((el, idx) => {
@@ -659,6 +665,7 @@ export function parseSvgToVectorShapes(safeSvg: string, layerId: string): Vector
 
     if (tag === 'path') {
       const parsed = parsePathDataToPoints(el.getAttribute('d') || '');
+      if (parsed.unsupportedCommands.length > 0) hasUnsupportedGeometry = true;
       rawPoints = parsed.points;
       closed = parsed.closed;
     } else if (tag === 'line') {
@@ -725,5 +732,9 @@ export function parseSvgToVectorShapes(safeSvg: string, layerId: string): Vector
     });
   });
 
+  // If any path contains geometry this editor cannot represent, let the importer
+  // retain the complete sanitized SVG as an SVG scene asset instead of partially
+  // importing it and silently discarding unsupported segments.
+  if (hasUnsupportedGeometry) return [];
   return shapes;
 }
