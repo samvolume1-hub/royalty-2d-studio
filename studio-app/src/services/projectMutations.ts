@@ -100,9 +100,13 @@ export function deleteObjectsAndAnimationsFromProject(
 
   let nextMedia = project.mediaItems;
   let nextAudio = project.audio;
+  let nextPendingMediaAssetDeletes = project.pendingMediaAssetDeletes || [];
   if (kind === 'media') {
     const removedMedia = (project.mediaItems || []).filter((media) => idSet.has(media.id));
     nextMedia = (project.mediaItems || []).filter((media) => !idSet.has(media.id));
+    const pendingByMediaId = new Map(nextPendingMediaAssetDeletes.map((item) => [item.mediaId, item]));
+    for (const media of removedMedia) pendingByMediaId.set(media.id, { mediaId: media.id, cloudAssetId: media.cloudAssetId });
+    nextPendingMediaAssetDeletes = [...pendingByMediaId.values()];
     const removesCurrentAudio = removedMedia.some((media) => {
       if (media.kind !== 'audio') return false;
       return project.audio.cloudAssetId
@@ -130,6 +134,7 @@ export function deleteObjectsAndAnimationsFromProject(
       layers: nextLayers,
       mediaItems: nextMedia,
       audio: nextAudio,
+      pendingMediaAssetDeletes: nextPendingMediaAssetDeletes,
       scene: { ...project.scene, props: cleanedProps },
     },
     removedTracks,
