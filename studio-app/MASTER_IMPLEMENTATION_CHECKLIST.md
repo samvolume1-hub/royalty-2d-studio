@@ -27,8 +27,8 @@
 | T3. Verify cloud asset upload, download, hydration, and deletion | [x] VERIFIED | PR #26 merged as `606a5787`; live asset lifecycle passed (2/2); database contains no T3 fixtures; all four private storage buckets are empty |
 | T4. Verify offline/local-first behavior and conflict/retry safety | [x] VERIFIED | PR #28 merged as `d9734fed`; live isolated-preview CAS and full regression suite passed; production deployment is live |
 | T5. Audit and test core drawing/vector editing | [x] VERIFIED | PR #39 merged as `b0b0046`; full PR CI and post-merge main CI passed; Render deployment is live |
-| T6. Audit and test timeline/keyframe/curve editing; implement true Bézier tangents | [~] IN PROGRESS | Existing timeline and Bézier implementation audited; add deterministic math and real-browser acceptance coverage |
-| T7. Audit and test character rigging, IK/FK, weights, smart bones, turnarounds | [ ] NOT STARTED | Pending |
+| T6. Audit and test timeline/keyframe/curve editing; implement true Bézier tangents | [x] VERIFIED | PR #41 merged as `f6f2eec`; exact-head full CI passed; Render deployment is LIVE |
+| T7. Audit and test character rigging, IK/FK, weights, smart bones, turnarounds | [~] IN PROGRESS | Begin read-only audit of rig hierarchy, FK/IK, skin weights, smart bone drivers, turnarounds, and save/export behavior |
 | T8. Audit and test scene composition, hierarchy, behaviors, cascade deletion | [ ] NOT STARTED | Pending |
 | T9. Implement independent multi-character scene rigs and animation | [ ] NOT STARTED | Pending |
 | T10. Audit audio import, waveform, lip-sync, visemes, and playback/export sync | [ ] NOT STARTED | Pending |
@@ -292,6 +292,25 @@
 - Upgrade the curve editor from preset-only graph manipulation to draggable cubic Bézier tangent handles (cp1/cp2), with stable interpolation and clear handle semantics.
 - Verify runtime preview and baked frame output use the same evaluation.
 **Acceptance:** tangent edits alter interpolation predictably; saved/reopened animation preserves curves; preview and exported frames match.
+
+### T6 verification record — 2026-12-26 (PR #41)
+
+**Result:** VERIFIED. Timeline track/keyframe workflows and cubic Bézier tangent editing passed deterministic unit tests and real-browser acceptance tests. No database or cloud schema changes were made.
+
+**Verified interactions and behavior**
+- Track create, rename, visibility toggle, lock/unlock, and delete.
+- Locked tracks reject keyframe insertion from both track-row and active-track controls.
+- Keyframe add, value edit, easing selection, drag-retime, nudge, duplicate, copy/paste, and delete.
+- Cubic Bézier tangent handles can be revealed and dragged; updated handle values survive save/reload.
+- Unit tests cover endpoint clamping, sorting, linear/ease-in/ease-out/ease-in-out/step evaluation, discrete string values, explicit and broken Bézier handles, and owner-matched visible shape transform tracks.
+- Viewport preview and baked-frame rendering call the shared `evaluateObjectTransformAtFrame` evaluator; character preview and export share `evaluateCharacterAtFrame`, which uses `evaluateTrackAtFrame`.
+- Timeline controls now expose accessible names for frame, keyframe, track, visibility, lock, and delete actions.
+
+**Verification evidence**
+- PR #41 merged as `f6f2eec6bda96d35dc6c50aada806e6f99a32af6`.
+- Exact-head full CI run `51899717530` succeeded: TypeScript, unit/service regression, real-browser interactions, live cloud project lifecycle, live cloud asset lifecycle, isolated-preview CAS, and production build.
+- Cloudflare Pages preview for the exact PR head `0bafb443` deployed successfully.
+- Render deployment `dep-dcnkl2fb9u1s73e1plv0` is LIVE on merge commit `f6f2eec6bda96d35dc6c50aada806e6f99a32af6`; application logs confirm server startup and the live service announcement.
 
 ### T7 — Character rigging
 - Verify base/custom bones, hierarchy, FK/IK switching, 2-bone IK, skin weights, normalization/smoothing/mirroring, protected face region, smart bone drivers, and five turnaround views.
