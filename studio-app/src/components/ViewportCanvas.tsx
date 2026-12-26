@@ -25,6 +25,7 @@ import {
   DEFAULT_CHARACTER_AUTO_BEHAVIOR,
   evaluateBehaviorTransform,
 } from '../services/libraryBehaviors';
+import { getGroundedPropCenterY } from '../services/smartComponent';
 import { sanitizeSvg } from '../services/svgSanitizer';
 import {
   buildPathFromPoints,
@@ -2314,11 +2315,21 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                     const isPrSel = selectedPropId === pr.id;
                     const propWidth = pr.width || 200;
                     const propHeight = pr.height || 180;
+                    const propRotation = kf.rotation + ev.dRot + lk.dRot;
+                    const propScaleX = pr.scale * ev.dScaleX;
+                    const propScaleY = pr.scale * ev.dScaleY;
+                    const isGroundLocked = (pr.grounded === true || pr.behavior?.grounded === true) &&
+                      !pr.unglued && !pr.behavior?.unglued && !pr.parentId && !pr.followGoalId;
+                    const propX = kf.x + ev.dx + lk.dx;
+                    const propY = isGroundLocked
+                      ? getGroundedPropCenterY(project.settings.groundY ?? 190, propWidth, propHeight, propScaleX, propScaleY, propRotation)
+                      : kf.y + ev.dy + lk.dy;
                     return (
                       <g
                         key={pr.id}
                         data-scene-prop-id={pr.id}
-                        transform={`translate(${kf.x + ev.dx + lk.dx}, ${kf.y + ev.dy + lk.dy}) rotate(${kf.rotation + ev.dRot + lk.dRot}) scale(${pr.scale * ev.dScaleX}, ${pr.scale * ev.dScaleY})`}
+                        data-grounded={isGroundLocked ? 'true' : 'false'}
+                        transform={`translate(${propX}, ${propY}) rotate(${propRotation}) scale(${propScaleX}, ${propScaleY})`}
                         opacity={pr.opacity}
                         style={ev.filterCss ? { filter: ev.filterCss } : undefined}
                         className="cursor-pointer"
@@ -2445,11 +2456,21 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                         const isPrSel = selectedPropId === pr.id;
                         const propWidth = pr.width || 200;
                         const propHeight = pr.height || 180;
+                        const propRotation = kf.rotation + ev.dRot + lk.dRot;
+                        const propScaleX = pr.scale * ev.dScaleX;
+                        const propScaleY = pr.scale * ev.dScaleY;
+                        const isGroundLocked = (pr.grounded === true || pr.behavior?.grounded === true) &&
+                          !pr.unglued && !pr.behavior?.unglued && !pr.parentId && !pr.followGoalId;
+                        const propX = kf.x + ev.dx + lk.dx;
+                        const propY = isGroundLocked
+                          ? getGroundedPropCenterY(project.settings.groundY ?? 190, propWidth, propHeight, propScaleX, propScaleY, propRotation)
+                          : kf.y + ev.dy + lk.dy;
                         return (
                           <g
                             key={pr.id}
                             data-scene-prop-id={pr.id}
-                            transform={`translate(${kf.x + ev.dx + lk.dx}, ${kf.y + ev.dy + lk.dy}) rotate(${kf.rotation + ev.dRot + lk.dRot}) scale(${pr.scale * ev.dScaleX}, ${pr.scale * ev.dScaleY})`}
+                            data-grounded={isGroundLocked ? 'true' : 'false'}
+                            transform={`translate(${propX}, ${propY}) rotate(${propRotation}) scale(${propScaleX}, ${propScaleY})`}
                             opacity={pr.opacity}
                             style={ev.filterCss ? { filter: ev.filterCss } : undefined}
                             className="cursor-pointer"
