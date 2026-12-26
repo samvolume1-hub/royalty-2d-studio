@@ -684,6 +684,7 @@ test('scene character cloning gives every rig component and animation track an i
 
   assert.equal(copy.id, 'character-copy');
   assert.equal(copy.masterId, 'scene-character-character-copy');
+  assert.equal(copy.pose.rootX, project.character.pose.rootX + 180, 'the copy receives an independent scene position');
   assert.equal(copy.customBones[0].id, 'character-copy_custom-parent');
   assert.equal(copy.customBones[1].parentId, 'character-copy_custom-parent');
   assert.equal(copy.customBonePose?.['character-copy_custom-parent'], 14);
