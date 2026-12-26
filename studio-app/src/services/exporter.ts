@@ -535,9 +535,13 @@ export function evaluateCharacterAtFrame(
     }
   }
 
-  // Project-level audio markers remain attached to the primary character.
-  // Additional characters use their own characterId-scoped viseme tracks.
-  if (isPrimaryCharacter && project.audio.markers.length > 0 && frame > 0) {
+  // Audio markers are opt-in for extra characters; legacy primary characters keep
+  // their historical project-audio behavior until an explicit binding is stored.
+  const projectAudioId = project.audio.mediaItemId || '__project_audio__';
+  const usesProjectAudio = baseCharacter.audioMediaItemId === undefined
+    ? isPrimaryCharacter
+    : baseCharacter.audioMediaItemId === projectAudioId;
+  if (usesProjectAudio && project.audio.markers.length > 0 && frame > 0) {
     const active = [...project.audio.markers]
       .sort((a, b) => a.frame - b.frame)
       .filter((marker) => marker.frame <= frame && frame - marker.frame < 6);
@@ -557,4 +561,10 @@ export function evaluateCharacterAtFrame(
       ...evaluateSmartBoneDrivers(evaluatedCharacter),
     },
   };
+}
+
+export function evaluateSceneCharactersAtFrame(project: StudioProject, frame: number) {
+  return [project.character, ...(project.scene.extraCharacters || [])].map((character) =>
+    evaluateCharacterAtFrame(project, frame, character.id)
+  );
 }
