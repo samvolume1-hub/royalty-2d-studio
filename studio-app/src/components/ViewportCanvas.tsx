@@ -2420,7 +2420,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
 
                   {/* Extra Scene Characters */}
                   {workspace === 'scene' &&
-                    (evaluatedExtraCharacters ?? project.scene.extraCharacters ?? []).map((ec, i) => (
+                    (evaluatedExtraCharacters ?? project.scene.extraCharacters ?? []).map((ec) => (
                       <g
                         key={ec.id}
                         data-testid={`scene-viewport-character-${ec.id}`}
@@ -2441,7 +2441,7 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                       transform={`translate(${workspace === 'scene' ? evaluatedCharacter.pose.rootX : -evaluatedCharacter.pose.rootX}, ${charGroundedY + (workspace === 'scene' ? evaluatedCharacter.pose.rootY : -evaluatedCharacter.pose.rootY)})`}
                     >
                       <g transform={`translate(0, ${breathY})`}>
-                      <CharacterSvg
+                        <CharacterSvg
                         character={liveCharacter}
                         view={activeView}
                         showBones={project.settings.showBones || workspace === 'rig'}
