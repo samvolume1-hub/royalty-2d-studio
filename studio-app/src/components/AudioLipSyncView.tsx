@@ -119,14 +119,16 @@ export const AudioLipSyncView: React.FC<AudioLipSyncViewProps> = ({
       }
       await ctx.close();
 
-      if (audioElRef.current) {
-        audioElRef.current.src = URL.createObjectURL(file);
-      }
+      const audioUrl = URL.createObjectURL(file);
+      if (audioElRef.current) audioElRef.current.src = audioUrl;
 
       onUpdateAudio({
         fileName: file.name,
         durationSec: Number(decoded.duration.toFixed(2)),
         samplePeaks: peaks,
+        audioUrl,
+        cloudAssetId: undefined,
+        mediaItemId: undefined,
       });
       onNotify(`Decoded "${file.name}" (${decoded.duration.toFixed(1)}s).`, 'info');
     } catch {
@@ -186,6 +188,46 @@ export const AudioLipSyncView: React.FC<AudioLipSyncViewProps> = ({
             <Upload className="h-3.5 w-3.5 text-[#D6B64C]" />
             {decoding ? 'Decoding…' : 'Import Audio'}
             <input type="file" accept="audio/*" onChange={handleImportAudio} className="hidden" />
+          </label>
+          <label className="flex items-center gap-1.5 text-[10.5px] text-[#B8BDC4]">
+            Character source
+            <select
+              data-testid="character-audio-source"
+              aria-label="Character audio source"
+              value={audio.mediaItemId || ''}
+              onChange={(event) => {
+                const media = (project.mediaItems || []).find((item) => item.id === event.target.value && item.kind === 'audio');
+                if (!media) {
+                  onUpdateAudio({
+                    fileName: null,
+                    durationSec: 0,
+                    samplePeaks: [],
+                    markers: [],
+                    audioUrl: undefined,
+                    cloudAssetId: undefined,
+                    mediaItemId: undefined,
+                  });
+                  return;
+                }
+                const audioUrl = media.objectUrl || media.dataUrl;
+                onUpdateAudio({
+                  fileName: media.name,
+                  durationSec: media.durationSec || 0,
+                  samplePeaks: [],
+                  markers: [],
+                  audioUrl,
+                  cloudAssetId: media.cloudAssetId,
+                  mediaItemId: media.id,
+                  muted: media.muted ?? false,
+                });
+              }}
+              className="max-w-[190px] border border-[#3E434B] bg-[#1E2126] px-2 py-1 text-[10.5px] text-[#F4F5F6]"
+            >
+              <option value="">Unlinked / session import</option>
+              {(project.mediaItems || []).filter((item) => item.kind === 'audio').map((item) => (
+                <option key={item.id} value={item.id}>{item.name}</option>
+              ))}
+            </select>
           </label>
           <button
             type="button"
