@@ -1227,6 +1227,11 @@ export default function App() {
     [project, activeCharacterId]
   );
 
+  const activeCharacterProject = useMemo(
+    () => ({ ...project, character: activeCharacter }),
+    [project, activeCharacter]
+  );
+
   const prevGhostCharacter = useMemo(
     () =>
       project.settings.showOnionSkin && currentFrame > project.settings.startFrame
@@ -2497,7 +2502,7 @@ export default function App() {
 
                 {workspace === 'audio' && (
                   <AudioLipSyncView
-                    project={project}
+                    project={activeCharacterProject}
                     currentFrame={currentFrame}
                     onUpdateAudio={(patch) => mutateProject((p) => ({ ...p, audio: { ...p.audio, ...patch } }))}
                     onChangeFrame={setCurrentFrame}
