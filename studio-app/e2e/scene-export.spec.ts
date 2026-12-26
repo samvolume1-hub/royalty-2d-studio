@@ -28,7 +28,8 @@ test('baked sprite sheet includes every independently positioned scene character
   expect(pngFile).toBeTruthy();
   expect(jsonFile).toBeTruthy();
 
-  const metadata = JSON.parse(await jsonFile!.async('string')) as { cellW: number; cellH: number; cols: number; rows: number };
+  const metadata = JSON.parse(await jsonFile!.async('string')) as { cellW: number; cellH: number; cols: number; rows: number; frames: Array<{ frame: number }> };
+  expect(metadata.frames.length, 'the sprite sheet manifest should include baked frame metadata').toBeGreaterThan(0);
   const pngBase64 = await pngFile!.async('base64');
   const pixels = await page.evaluate(async ({ base64, cellW, cellH }) => {
     const image = new Image();
