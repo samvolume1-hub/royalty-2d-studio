@@ -2312,9 +2312,12 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                     );
                     const lk = pr.parentId || pr.followGoalId ? resolveParentFollowOffset(pr.id, linkRefs, project.tracks, currentFrame) : { dx: 0, dy: 0, dRot: 0 };
                     const isPrSel = selectedPropId === pr.id;
+                    const propWidth = pr.width || 200;
+                    const propHeight = pr.height || 180;
                     return (
                       <g
                         key={pr.id}
+                        data-scene-prop-id={pr.id}
                         transform={`translate(${kf.x + ev.dx + lk.dx}, ${kf.y + ev.dy + lk.dy}) rotate(${kf.rotation + ev.dRot + lk.dRot}) scale(${pr.scale * ev.dScaleX}, ${pr.scale * ev.dScaleY})`}
                         opacity={pr.opacity}
                         style={ev.filterCss ? { filter: ev.filterCss } : undefined}
@@ -2327,11 +2330,11 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                         }}
                       >
                         {pr.svgContent ? (
-                          <g dangerouslySetInnerHTML={{ __html: sanitizeSvg(pr.svgContent).safeSvg }} transform="translate(-100, -90)" />
+                          <g dangerouslySetInnerHTML={{ __html: sanitizeSvg(pr.svgContent).safeSvg }} transform={`translate(${-propWidth / 2}, ${-propHeight / 2})`} />
                         ) : pr.imageDataUrl ? (
-                          <image href={pr.imageDataUrl} x="-90" y="-90" width="180" height="180" preserveAspectRatio="xMidYMid meet" />
+                          <image href={pr.imageDataUrl} x={-propWidth / 2} y={-propHeight / 2} width={propWidth} height={propHeight} preserveAspectRatio="xMidYMid meet" />
                         ) : null}
-                        {isPrSel && <rect x="-98" y="-92" width="196" height="184" fill="none" stroke="#D6B64C" strokeWidth="1.5" strokeDasharray="4 3" />}
+                        {isPrSel && <rect x={-propWidth / 2 - 8} y={-propHeight / 2 - 2} width={propWidth + 16} height={propHeight + 4} fill="none" stroke="#D6B64C" strokeWidth="1.5" strokeDasharray="4 3" />}
                       </g>
                     );
                   })}
@@ -2440,9 +2443,12 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                         );
                         const lk = pr.parentId || pr.followGoalId ? resolveParentFollowOffset(pr.id, linkRefs, project.tracks, currentFrame) : { dx: 0, dy: 0, dRot: 0 };
                         const isPrSel = selectedPropId === pr.id;
+                        const propWidth = pr.width || 200;
+                        const propHeight = pr.height || 180;
                         return (
                           <g
                             key={pr.id}
+                            data-scene-prop-id={pr.id}
                             transform={`translate(${kf.x + ev.dx + lk.dx}, ${kf.y + ev.dy + lk.dy}) rotate(${kf.rotation + ev.dRot + lk.dRot}) scale(${pr.scale * ev.dScaleX}, ${pr.scale * ev.dScaleY})`}
                             opacity={pr.opacity}
                             style={ev.filterCss ? { filter: ev.filterCss } : undefined}
@@ -2455,11 +2461,11 @@ export const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
                             }}
                           >
                             {pr.svgContent ? (
-                              <g dangerouslySetInnerHTML={{ __html: sanitizeSvg(pr.svgContent).safeSvg }} transform="translate(-100, -90)" />
+                              <g dangerouslySetInnerHTML={{ __html: sanitizeSvg(pr.svgContent).safeSvg }} transform={`translate(${-propWidth / 2}, ${-propHeight / 2})`} />
                             ) : pr.imageDataUrl ? (
-                              <image href={pr.imageDataUrl} x="-90" y="-90" width="180" height="180" preserveAspectRatio="xMidYMid meet" />
+                              <image href={pr.imageDataUrl} x={-propWidth / 2} y={-propHeight / 2} width={propWidth} height={propHeight} preserveAspectRatio="xMidYMid meet" />
                             ) : null}
-                            {isPrSel && <rect x="-98" y="-92" width="196" height="184" fill="none" stroke="#D6B64C" strokeWidth="1.5" strokeDasharray="4 3" />}
+                            {isPrSel && <rect x={-propWidth / 2 - 8} y={-propHeight / 2 - 2} width={propWidth + 16} height={propHeight + 4} fill="none" stroke="#D6B64C" strokeWidth="1.5" strokeDasharray="4 3" />}
                           </g>
                         );
                       })}
