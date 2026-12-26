@@ -397,21 +397,6 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     expect(mediaByteSize).toBe(wav.length);
     expect(mediaRow!.project_id).toBeTruthy();
 
-    // Run this new route check only after the branch has been deployed to production.
-    // PR checks still exercise the existing live asset lifecycle against the current production server.
-    if (process.env.TEST_PROJECT_SCOPED_DELETE === 'true') {
-      otherProjectId = await createProject(pageA, api, `T3-Other-${suffix}`);
-      const crossProjectDelete = await api.delete(
-        `${baseURL}/api/cloud/projects/${encodeURIComponent(otherProjectId)}/assets/${encodeURIComponent(mediaAssetId!)}`,
-      );
-      expect(crossProjectDelete.ok(), 'project-scoped asset deletion should be available').toBe(true);
-      expect((await crossProjectDelete.json()).deleted).toBe(false);
-      expect((await listAssets(api)).some((asset) => asset.id === mediaAssetId)).toBe(true);
-      const removeOtherProject = await api.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(otherProjectId)}`);
-      expect(removeOtherProject.ok()).toBe(true);
-      otherProjectId = undefined;
-    }
-
     const download = await getDownloadUrl(api, mediaAssetId!);
     mediaDownloadUrl = download.url;
     const downloaded = await fetchSignedBytes(pageA, download.url);
@@ -448,6 +433,21 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
 
     const savedProject = (await listProjects(api)).find((project) => project.id === projectId);
     expect(savedProject?.mediaItems?.some((item) => item.cloudAssetId === mediaAssetId)).toBe(true);
+
+    // Verify cross-project deletion only after the owning project has durably claimed this media asset.
+    if (process.env.TEST_PROJECT_SCOPED_DELETE === 'true') {
+      otherProjectId = await createProject(pageA, api, `T3-Other-${suffix}`);
+      expect(otherProjectId).not.toBe(projectId);
+      const crossProjectDelete = await api.delete(
+        `${baseURL}/api/cloud/projects/${encodeURIComponent(otherProjectId)}/assets/${encodeURIComponent(mediaAssetId!)}`,
+      );
+      expect(crossProjectDelete.ok(), 'project-scoped asset deletion should be available').toBe(true);
+      expect((await crossProjectDelete.json()).deleted).toBe(false);
+      expect((await listAssets(api)).some((asset) => asset.id === mediaAssetId)).toBe(true);
+      const removeOtherProject = await api.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(otherProjectId)}`);
+      expect(removeOtherProject.ok()).toBe(true);
+      otherProjectId = undefined;
+    }
 
     // Browser B starts with an empty profile and hydrates the media from its signed download URL.
     const contextB = await browser.newContext({ viewport: { width: 1440, height: 900 } });
