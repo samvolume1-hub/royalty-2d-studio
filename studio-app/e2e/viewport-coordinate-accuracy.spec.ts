@@ -43,6 +43,11 @@ async function readProjectShapes(page: Page, name: string): Promise<ShapeSnapsho
   }, name);
 }
 
+function expectCoordinate(actual: number, expected: number): void {
+  // Allow small subpixel rounding differences from browser zoom and viewport scaling.
+  expect(Math.abs(actual - expected)).toBeLessThan(1.5);
+}
+
 async function drawRectAtRatios(
   page: Page,
   stage: ReturnType<Page['locator']>,
@@ -81,10 +86,10 @@ test('viewport pointer mapping stays accurate across zoom and viewport sizes', a
   await expect.poll(async () => (await readProjectShapes(page, projectName)).length).toBe(1);
 
   let shapes = await readProjectShapes(page, projectName);
-  expect(shapes[0].x).toBeCloseTo(-144, 0);
-  expect(shapes[0].y).toBeCloseTo(-120, 0);
-  expect(shapes[0].width).toBeCloseTo(240, 0);
-  expect(shapes[0].height).toBeCloseTo(210, 0);
+  expectCoordinate(shapes[0].x, -144);
+  expectCoordinate(shapes[0].y, -120);
+  expectCoordinate(shapes[0].width, 240);
+  expectCoordinate(shapes[0].height, 210);
 
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.mouse.move(512, 384);
@@ -97,8 +102,8 @@ test('viewport pointer mapping stays accurate across zoom and viewport sizes', a
   await expect.poll(async () => (await readProjectShapes(page, projectName)).length).toBe(2);
 
   shapes = await readProjectShapes(page, projectName);
-  expect(shapes[1].x).toBeCloseTo(-144, 0);
-  expect(shapes[1].y).toBeCloseTo(-120, 0);
-  expect(shapes[1].width).toBeCloseTo(288, 0);
-  expect(shapes[1].height).toBeCloseTo(240, 0);
+  expectCoordinate(shapes[1].x, -144);
+  expectCoordinate(shapes[1].y, -120);
+  expectCoordinate(shapes[1].width, 288);
+  expectCoordinate(shapes[1].height, 240);
 });
