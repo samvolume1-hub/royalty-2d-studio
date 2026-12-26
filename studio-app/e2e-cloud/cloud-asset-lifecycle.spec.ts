@@ -459,6 +459,16 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     const hydratedAudioSrc = await pageB.locator('audio[controls]:visible').evaluate((element) => (element as HTMLAudioElement).src);
     expect(hydratedAudioSrc.startsWith('blob:')).toBe(true);
 
+    if (process.env.TEST_PROJECT_SCOPED_DELETE === 'true') {
+      const ownProjectDelete = await api.delete(
+        `${baseURL}/api/cloud/projects/${encodeURIComponent(projectId!)}/assets/${encodeURIComponent(mediaAssetId!)}`,
+      );
+      expect(ownProjectDelete.ok(), 'the owning project must be able to delete its own media asset').toBe(true);
+      expect((await ownProjectDelete.json()).deleted).toBe(true);
+      await expect.poll(async () => (await listAssets(api)).some((asset) => asset.id === mediaAssetId)).toBe(false);
+      expect((await api.get(mediaDownloadUrl!)).status()).toBe(404);
+    }
+
     // Delete the disposable project; the server must remove its media object and metadata.
     await pageB.getByTitle('Projects Manager').click();
     const projectRow = pageB.getByText(projectName, { exact: true }).locator('xpath=../..');
