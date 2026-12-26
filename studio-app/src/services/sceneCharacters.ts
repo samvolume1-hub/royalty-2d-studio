@@ -49,6 +49,7 @@ export function cloneSceneCharacter(
   cloned.id = newCharacterId;
   cloned.masterId = `scene-character-${newCharacterId}`;
   cloned.name = name.trim() || `${source.name} Copy`;
+  cloned.pose = { ...source.pose, rootX: source.pose.rootX + 180 };
   cloned.customBones = (source.customBones || []).map((bone) => ({
     ...bone,
     id: boneIdMap.get(bone.id)!,
