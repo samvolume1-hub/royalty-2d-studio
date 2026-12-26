@@ -422,15 +422,15 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
 
     const localProject = await readLocalProject(pageA, projectId!);
     expect(localProject, 'the imported project must remain available in local IndexedDB').toBeTruthy();
-    const cloudBeforeMetadataSave = (await listProjects(api)).find((project) => project.id === projectId);
-    expect(cloudBeforeMetadataSave, 'the cloud project must exist before associating its uploaded media').toBeDefined();
-    const metadataSaveResponse = await api.put(`${baseURL}/api/cloud/projects`, {
-      data: { project: localProject, expectedUpdatedAt: cloudBeforeMetadataSave!.updatedAt },
-    });
-    expect(metadataSaveResponse.ok(), 'the current cloud revision should accept the media metadata reference').toBe(true);
+
+    // Verify the application's own local-first autosave publishes the media reference.
+    // Do not write directly through the test API: that would bypass the behavior under test.
+    await expect.poll(async () => {
+      const savedProject = (await listProjects(api)).find((project) => project.id === projectId);
+      return savedProject?.audio?.cloudAssetId;
+    }, { timeout: 30_000 }).toBe(mediaAssetId);
 
     const savedProject = (await listProjects(api)).find((project) => project.id === projectId);
-    expect(savedProject?.audio?.cloudAssetId).toBe(mediaAssetId);
     expect(savedProject?.mediaItems?.some((item) => item.cloudAssetId === mediaAssetId)).toBe(true);
 
     // Browser B starts with an empty profile and hydrates the media from its signed download URL.
