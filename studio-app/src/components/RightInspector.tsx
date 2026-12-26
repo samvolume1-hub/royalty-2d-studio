@@ -1510,6 +1510,31 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <p className="text-[9px] text-[#8C939E]">Each character keeps its own scene position and root animation.</p>
             </div>
 
+            <div className="border border-[#3E434B] bg-[#22252A] p-2 space-y-1.5">
+              <label className="block space-y-1 text-[9px] text-[#9AA2AE]">
+                Lip-sync Audio Source
+                <select
+                  data-testid="scene-character-audio-source"
+                  value={char.audioMediaItemId === undefined
+                    ? (char.id === project.character.id ? (project.audio.mediaItemId || (project.audio.markers.length ? '__project_audio__' : '')) : '')
+                    : (char.audioMediaItemId || '')}
+                  onChange={(event) => onUpdateCharacter({ audioMediaItemId: event.target.value || null })}
+                  className="w-full border border-[#3E434B] bg-[#1E2126] px-2 py-1.5 text-[10px] text-[#F4F5F6]"
+                >
+                  <option value="">No audio source</option>
+                  {(project.audio.mediaItemId || project.audio.markers.length > 0) && (
+                    <option value={project.audio.mediaItemId || '__project_audio__'}>
+                      {project.audio.fileName || 'Current project audio'}
+                    </option>
+                  )}
+                  {char.audioMediaItemId && char.audioMediaItemId !== project.audio.mediaItemId && char.audioMediaItemId !== '__project_audio__' && (
+                    <option value={char.audioMediaItemId}>Other audio source ({char.audioMediaItemId})</option>
+                  )}
+                </select>
+              </label>
+              <p className="text-[9px] text-[#8C939E]">Audio markers are evaluated only for characters bound to this source.</p>
+            </div>
+
             <label className="block space-y-1">
               <span className="text-[10.5px] font-semibold text-[#B8BDC4]">Environment Backdrop</span>
               <select
