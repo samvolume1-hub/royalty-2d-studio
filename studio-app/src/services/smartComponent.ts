@@ -116,7 +116,7 @@ export function getGroundedPropCenterY(
   const halfHeight = (Math.abs(height * scaleY)) / 2;
   const radians = (rotation * Math.PI) / 180;
   const verticalExtent = Math.abs(Math.sin(radians)) * halfWidth + Math.abs(Math.cos(radians)) * halfHeight;
-  return groundY - verticalExtent;
+  return Math.round((groundY - verticalExtent) * 1000) / 1000;
 }
 
 export function buildGroundedSceneProp(
