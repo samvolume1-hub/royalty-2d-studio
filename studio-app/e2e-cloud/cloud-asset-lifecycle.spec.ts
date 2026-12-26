@@ -227,11 +227,17 @@ test('JSON library assets upload, stay private, hydrate in a clean browser, and 
       }
     });
     const uploadPromise = pageA.waitForResponse(
-      (response) => new URL(response.url()).pathname === '/api/cloud/assets/presign' && response.request().method() === 'POST',
+      (response) => {
+        const requestEvent = response.request();
+        if (new URL(response.url()).pathname !== '/api/cloud/assets/presign' || requestEvent.method() !== 'POST') return false;
+        try { return requestEvent.postDataJSON()?.fileName === failedFileName; } catch { return false; }
+      },
       { timeout: 60_000 },
     );
     const putPromise = pageA.waitForResponse(
-      (response) => response.request().method() === 'PUT' && response.url().includes('X-Amz-Signature='),
+      (response) => response.request().method() === 'PUT'
+        && response.url().includes('X-Amz-Signature=')
+        && response.url().includes(audioFileName),
       { timeout: 60_000 },
     );
     await pageA.locator('input[type="file"][accept=".svg,.png,.jpg,.jpeg,.webp"]').setInputFiles({
@@ -346,12 +352,18 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
       }
     });
     const failedPresignPromise = pageA.waitForResponse(
-      (response) => new URL(response.url()).pathname === '/api/cloud/assets/presign' && response.request().method() === 'POST',
+      (response) => {
+        const requestEvent = response.request();
+        if (new URL(response.url()).pathname !== '/api/cloud/assets/presign' || requestEvent.method() !== 'POST') return false;
+        try { return requestEvent.postDataJSON()?.fileName === audioFileName; } catch { return false; }
+      },
       { timeout: 60_000 },
     );
     const failedPutPromise = pageA.waitForEvent(
       'requestfailed',
-      (requestEvent) => requestEvent.method() === 'PUT' && requestEvent.url().includes('X-Amz-Signature='),
+      (requestEvent) => requestEvent.method() === 'PUT'
+        && requestEvent.url().includes('X-Amz-Signature=')
+        && requestEvent.url().includes(failedFileName),
     );
     await pageA.locator('input[type="file"]').last().setInputFiles({
       name: failedFileName,
@@ -382,6 +394,8 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
     const presignResponse = await presignPromise;
     const presign = await presignResponse.json();
     mediaAssetId = presign.asset.id;
+    expect(mediaAssetId).not.toBe(failedAssetId);
+    expect(presign.asset.file_name).toBe(audioFileName);
     expect(presign.expiresIn).toBe(300);
     expect(presign.headers['Content-Type']).toBe('audio/wav');
     const putResponse = await putPromise;
