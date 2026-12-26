@@ -1640,22 +1640,28 @@ export default function App() {
 
   const handleSyncAudioMarkers = () => {
     const kfs = project.audio.markers.map((m, i) => ({
-      id: `lip_kf_${i}_${m.frame}`,
+      id: `lip_kf_${activeCharacterId}_${i}_${m.frame}`,
       frame: m.frame,
       easing: 'step' as EasingType,
       value: m.viseme,
     }));
     mutateProject((prev) => {
-      const others = prev.tracks.filter((t) => t.targetType !== 'viseme');
+      const others = prev.tracks.filter((track) => {
+        if (track.targetType !== 'viseme') return true;
+        return track.characterId
+          ? track.characterId !== activeCharacterId
+          : activeCharacterId !== prev.character.id;
+      });
       return {
         ...prev,
         tracks: [
           ...others,
           {
-            id: `trk_lipsync_${Date.now()}`,
-            name: 'Audio Lip-Sync',
+            id: `trk_lipsync_${activeCharacterId}_${Date.now()}`,
+            name: `${activeCharacter.name} Audio Lip-Sync`,
             targetType: 'viseme',
             targetKey: 'viseme',
+            ...(activeCharacterId === prev.character.id ? {} : { characterId: activeCharacterId }),
             visible: true,
             locked: false,
             color: '#E07A5F',
@@ -1664,21 +1670,23 @@ export default function App() {
         ],
       };
     });
-    notify(`Synced ${kfs.length} viseme keyframes to the timeline.`, 'info');
+    notify(`Synced ${kfs.length} viseme keyframes for ${activeCharacter.name}.`, 'info');
   };
 
   const handleAddKeyframe = (trackId?: string) => {
-    const targetId = trackId || selectedTrackId || project.tracks[0]?.id;
+    const targetId = trackId || selectedTrackId || timelineProject.tracks[0]?.id;
     if (!targetId) return;
     mutateProject((prev) => ({
       ...prev,
       tracks: prev.tracks.map((t) => {
         if (t.id !== targetId || t.locked) return t;
+        const character = getSceneCharacterById(prev, activeCharacterId);
+        if (!character) return t;
         let val: number | string = 0;
         if (t.targetType === 'bone') {
-          val = prev.character.pose[t.targetKey as keyof typeof prev.character.pose] ?? 0;
+          val = character.pose[t.targetKey as keyof typeof character.pose] ?? 0;
         } else if (t.targetType === 'morph') {
-          val = prev.character.morphs[t.targetKey as keyof typeof prev.character.morphs] ?? 0;
+          val = character.morphs[t.targetKey as keyof typeof character.morphs] ?? 0;
         } else if (t.targetType === 'shape') {
           const ownerId = t.ownerId || t.targetKey.split(':')[0];
           const prop = t.targetKey.split(':')[1] || 'x';
@@ -1690,7 +1698,7 @@ export default function App() {
           const pr = prev.scene.props.find((p) => p.id === ownerId);
           val = pr ? (prop === 'y' ? pr.y : prop === 'rotation' ? pr.rotation || 0 : pr.x) : 0;
         } else {
-          val = prev.character.viseme;
+          val = character.viseme;
         }
         const existing = t.keyframes.find((k) => k.frame === currentFrame);
         if (existing) {
@@ -2153,16 +2161,29 @@ export default function App() {
               onApplyMotionPreset={(presetId) => {
                 const preset = MOTION_PRESETS.find((mp) => mp.id === presetId);
                 if (!preset) return;
-                mutateProject((p) => ({
-                  ...p,
-                  settings: { ...p.settings, endFrame: preset.endFrame },
-                  tracks: JSON.parse(JSON.stringify(preset.tracks)) as AnimationTrack[],
-                }));
+                mutateProject((p) => {
+                  const replacementTracks = (JSON.parse(JSON.stringify(preset.tracks)) as AnimationTrack[]).map((track) => ({
+                    ...track,
+                    ...(activeCharacterId === p.character.id ? { characterId: undefined } : { characterId: activeCharacterId }),
+                  }));
+                  const preservedTracks = p.tracks.filter((track) => {
+                    const isCharacterTrack = track.targetType === 'bone' || track.targetType === 'morph' || track.targetType === 'viseme';
+                    if (!isCharacterTrack) return true;
+                    return track.characterId
+                      ? track.characterId !== activeCharacterId
+                      : activeCharacterId !== p.character.id;
+                  });
+                  return {
+                    ...p,
+                    settings: { ...p.settings, endFrame: Math.max(p.settings.endFrame, preset.endFrame) },
+                    tracks: [...preservedTracks, ...replacementTracks],
+                  };
+                });
                 setSelectedKeyframes([]);
                 setSelectedKeyframeId(null);
                 setCurrentFrame(1);
                 setIsPlaying(true);
-                notify(`Applied motion preset: ${preset.name}.`, 'info');
+                notify(`Applied motion preset: ${preset.name} to ${activeCharacter.name}.`, 'info');
               }}
               onAddTrack={(targetKey, name, targetType) =>
                 mutateProject((p) => ({
@@ -2170,14 +2191,17 @@ export default function App() {
                   tracks: [
                     ...p.tracks,
                     {
-                      id: `trk_${Date.now()}`,
+                      id: `trk_${activeCharacterId}_${Date.now()}`,
                       name,
                       targetType,
                       targetKey,
+                      ...(targetType === 'bone' || targetType === 'morph' || targetType === 'viseme'
+                        ? (activeCharacterId === p.character.id ? {} : { characterId: activeCharacterId })
+                        : {}),
                       visible: true,
                       locked: false,
                       color: '#D6B64C',
-                      keyframes: [{ id: `kf_${Date.now()}`, frame: currentFrame, easing: 'easeInOut', value: 0 }],
+                      keyframes: [{ id: `kf_${activeCharacterId}_${Date.now()}`, frame: currentFrame, easing: 'easeInOut', value: 0 }],
                     },
                   ],
                 }))
