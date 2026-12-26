@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { StudioProject, TurnaroundView } from '../types/studio';
 import { BASE_BONES, computeCharacterGeometry, evaluateSmartBoneDrivers, evaluateTrackAtFrame } from './rigMath';
+import { getCharacterAudioState } from './characterAudio';
 import { sanitizeFilename } from './svgSanitizer';
 
 const ALL_FIVE_VIEWS: TurnaroundView[] = ['front', 'three_quarter', 'side', 'back', 'top'];
@@ -535,10 +536,10 @@ export function evaluateCharacterAtFrame(
     }
   }
 
-  // Project-level audio markers remain attached to the primary character.
-  // Additional characters use their own characterId-scoped viseme tracks.
-  if (isPrimaryCharacter && project.audio.markers.length > 0 && frame > 0) {
-    const active = [...project.audio.markers]
+  // Each character uses its own audio marker state; legacy project.audio remains the primary binding.
+  const characterAudio = getCharacterAudioState(project, characterId);
+  if (characterAudio.markers.length > 0 && frame > 0) {
+    const active = [...characterAudio.markers]
       .sort((a, b) => a.frame - b.frame)
       .filter((marker) => marker.frame <= frame && frame - marker.frame < 6);
     const hasCharacterVisemeTrack = characterTracks.some(
