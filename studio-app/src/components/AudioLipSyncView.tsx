@@ -126,6 +126,7 @@ export const AudioLipSyncView: React.FC<AudioLipSyncViewProps> = ({
         fileName: file.name,
         durationSec: Number(decoded.duration.toFixed(2)),
         samplePeaks: peaks,
+        markers: [],
         audioUrl,
         cloudAssetId: undefined,
         mediaItemId: undefined,
