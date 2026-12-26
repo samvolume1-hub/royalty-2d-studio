@@ -40,9 +40,9 @@ test('scene roster selects, edits, and deletes an independent character rig', as
   const positionY = page.getByTestId('scene-character-position-y');
   await positionY.fill('35');
   await expect(positionY).toHaveValue('35');
-  // CharacterSvg owns the actual root transform; the viewport wrapper intentionally stays at translate(0, 48).
+  // The cloned Idle Breathe track owns rootY at frame 1 (value 0); rootX remains the independent scene offset.
   const renderedCharacterRoot = page.locator(`[id="character_${extraId}"]`).first();
-  await expect(renderedCharacterRoot).toHaveAttribute('transform', 'translate(240, 35) rotate(0)');
+  await expect(renderedCharacterRoot).toHaveAttribute('transform', 'translate(240, 0) rotate(0)');
   await page.getByTestId(`scene-character-row-${primaryId}`).click();
   await expect(positionX).toHaveValue('0');
   await page.getByTestId(`scene-character-row-${extraId}`).click();
