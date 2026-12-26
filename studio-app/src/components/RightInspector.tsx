@@ -34,6 +34,7 @@ import {
   smoothSkinWeights,
 } from '../services/rigMath';
 import { DEFAULT_BEHAVIOR_NONE, DEFAULT_CHARACTER_AUTO_BEHAVIOR } from '../services/libraryBehaviors';
+import { canLinkSceneObject } from '../services/projectMutations';
 import { parseCharacterPromptLocal } from '../services/localPromptParser';
 import { STARTER_CHARACTERS } from '../data/presets';
 import { NodeGraphPanel } from './NodeGraphPanel';
@@ -173,10 +174,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
     const b: AssetBehaviorParams = { ...DEFAULT_BEHAVIOR_NONE, ...(beh || {}) };
     const set = (patch: Partial<AssetBehaviorParams>) => onChange({ ...b, ...patch });
     const goalCandidates = [
-      { id: 'character', label: 'Active Character' },
-      ...project.shapes.filter((s) => s.id !== ownerId).map((s) => ({ id: s.id, label: `Shape: ${s.name}` })),
-      ...project.scene.props.filter((p) => p.id !== ownerId).map((p) => ({ id: p.id, label: `Prop: ${p.name}` })),
-    ];
+      ...project.shapes.map((s) => ({ id: s.id, label: `Shape: ${s.name}` })),
+      ...project.scene.props.map((p) => ({ id: p.id, label: `Prop: ${p.name}` })),
+    ].filter((candidate) => canLinkSceneObject(project, ownerId, candidate.id));
 
     return (
       <div className="border-t border-[#3E434B] pt-2 space-y-1.5 text-[10px]">
