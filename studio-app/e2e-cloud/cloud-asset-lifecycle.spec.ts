@@ -423,6 +423,10 @@ test('signed media upload verifies bytes, browser CORS, failure cleanup, clean-b
 
     const localProject = await readLocalProject(pageA, projectId!);
     expect(localProject, 'the imported project must remain available in local IndexedDB').toBeTruthy();
+    await expect.poll(async () => {
+      const local = await readLocalProject(pageA, projectId!) as { mediaItems?: Array<{ cloudAssetId?: string }> } | undefined;
+      return local?.mediaItems?.some((item) => item.cloudAssetId === mediaAssetId) ?? false;
+    }, { timeout: 30_000 }).toBe(true);
 
     // Verify the application's own local-first autosave publishes the media reference.
     // Do not write directly through the test API: that would bypass the behavior under test.
