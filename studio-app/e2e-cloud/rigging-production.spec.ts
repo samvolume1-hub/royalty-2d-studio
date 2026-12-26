@@ -5,7 +5,16 @@ import JSZip from 'jszip';
 
 const baseURL = env.STUDIO_BASE_URL || 'https://royalty-2d-studio.onrender.com';
 
-type CloudProject = { id: string; name: string };
+type CloudProject = {
+  id: string;
+  name: string;
+  character?: {
+    customBones?: Array<{ name: string; id: string }>;
+    customBonePose?: Record<string, number>;
+    boneWeights?: Record<string, number>;
+    protectFace?: boolean;
+  };
+};
 
 async function listCloudProjects(api: APIRequestContext): Promise<CloudProject[]> {
   const response = await api.get(`${baseURL}/api/cloud/projects`);
@@ -110,6 +119,13 @@ test('live production rigging edit, cloud save/reopen, and editable rig package'
     expect(versionResponse.ok()).toBe(true);
 
     // Reload the deployed app and re-open the same fixture from durable local/cloud state.
+    const cloudSaved = (await listCloudProjects(request)).find((item) => item.id === projectId);
+    expect(cloudSaved?.character?.customBones?.some((bone) => bone.name === 'T7 Production Tail')).toBe(true);
+    const savedBone = cloudSaved!.character!.customBones!.find((bone) => bone.name === 'T7 Production Tail')!;
+    expect(cloudSaved!.character!.customBonePose?.[savedBone.id]).toBe(1);
+    expect(cloudSaved!.character!.boneWeights?.arm_l).toBe(0.65);
+    expect(cloudSaved!.character!.protectFace).toBe(true);
+
     await page.reload();
     await expect(page.getByRole('textbox', { name: 'Project name' })).toHaveValue(fixtureName);
     await page.locator('header nav').getByRole('button', { name: 'Rig', exact: true }).click();
@@ -151,8 +167,9 @@ test('live production rigging edit, cloud save/reopen, and editable rig package'
   } finally {
     // Cleanup is scoped to the exact disposable project ID created above.
     if (projectId) {
-      await request.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(projectId)}`).catch(() => undefined);
-      const remaining = (await listCloudProjects(request).catch(() => []));
+      const deleted = await request.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(projectId)}`);
+      expect(deleted.ok() || deleted.status() === 404, 'the exact T7 disposable project should be deleted').toBe(true);
+      const remaining = await listCloudProjects(request);
       expect(remaining.some((item) => item.id === projectId), 'the T7 disposable project must be cleaned up').toBe(false);
     }
   }
