@@ -461,7 +461,7 @@ test('grounded props stay on the floor through rotation while unglued props rema
   await page.reload();
   await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
   await saveProject(page);
-  await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(3);
+  await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(4);
 
   await page.getByRole('button', { name: 'Scene', exact: true }).first().click();
   const grounded = page.locator('[data-scene-prop-id="t8-grounded-prop"]').first();
@@ -509,6 +509,7 @@ async function seedCrossTypeSceneLinks(page: Page, projectName: string): Promise
         prop('t8-mid-prop', 'mid'),
         prop('t8-fg-prop', 'fg'),
         prop('t8-cross-type-child', 'fg', { parentId: 't8-shape-parent', followStrength: 1 }),
+        prop('t8-bg-prop', 'bg'),
       ];
       project.tracks = [{
         id: 't8-shape-parent-x',
@@ -561,6 +562,7 @@ test('scene props inherit animated transforms from vector shapes and respect mid
   const layerOrder = await page.locator('[data-scene-prop-id]').evaluateAll((elements) =>
     elements.map((element) => element.getAttribute('data-scene-prop-id'))
   );
-  expect(layerOrder.indexOf('t8-mid-prop')).toBeGreaterThanOrEqual(0);
+  expect(layerOrder.indexOf('t8-bg-prop')).toBeGreaterThanOrEqual(0);
+  expect(layerOrder.indexOf('t8-mid-prop')).toBeGreaterThan(layerOrder.indexOf('t8-bg-prop'));
   expect(layerOrder.indexOf('t8-fg-prop')).toBeGreaterThan(layerOrder.indexOf('t8-mid-prop'));
 });
