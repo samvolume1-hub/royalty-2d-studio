@@ -15,6 +15,8 @@ import {
   mergeTwoPoints,
   movePointWithHandles,
   parsePathDataToPoints,
+  parseSvgTransform,
+  applySvgTransformToPoint,
   simplifyPoints,
   smoothPointsToBezier,
   togglePointSmooth,
@@ -179,6 +181,26 @@ test('legacy primitive shapes hydrate into editable nodes and bounds are calcula
   const line = ensureShapePoints(vectorShape({ type: 'line', x: 5, y: 6, width: 10, height: 12 }));
   assert.deepEqual(line.points, [{ x: 5, y: 6 }, { x: 15, y: 18 }]);
   assert.equal(line.closed, false);
+});
+
+test('SVG transform lists compose correctly and transform anchors plus Bézier handles', () => {
+  const matrix = parseSvgTransform('translate(10 20) scale(2)');
+  assert.deepEqual(matrix, { a: 2, b: 0, c: 0, d: 2, e: 10, f: 20 });
+
+  const transformed = applySvgTransformToPoint({
+    x: 5, y: 6, cx1: 4, cy1: 5, cx2: 7, cy2: 8,
+  }, matrix!);
+  assert.deepEqual(transformed, {
+    x: 20, y: 32, cx1: 18, cy1: 30, cx2: 24, cy2: 36,
+  });
+
+  const aroundCenter = parseSvgTransform('rotate(90 10 10)');
+  const rotated = applySvgTransformToPoint({ x: 11, y: 10 }, aroundCenter!);
+  assert.ok(Math.abs(rotated.x - 10) < 1e-9);
+  assert.ok(Math.abs(rotated.y - 11) < 1e-9);
+
+  assert.equal(parseSvgTransform('perspective(2)'), null);
+  assert.equal(parseSvgTransform('translate(10) broken'), null);
 });
 
 test('unsupported SVG path commands and multiple subpaths are explicitly detected', () => {
