@@ -100,6 +100,14 @@ test('live production rigging edit, cloud save/reopen, and editable rig package'
     const headWeight = page.getByRole('slider', { name: 'Skin weight head' });
     await expect(protectFace).toBeChecked();
     await expect(headWeight).toBeDisabled();
+    await protectFace.uncheck();
+    await expect(headWeight).toBeEnabled();
+    await headWeight.focus();
+    await headWeight.press('Home');
+    await expect(page.getByTestId('skin-deform-head')).toHaveAttribute('data-skin-weight', '0');
+    await protectFace.check();
+    await expect(headWeight).toBeDisabled();
+    await expect(headWeight).toHaveValue('1');
     await expect(page.getByTestId('skin-deform-head')).toHaveAttribute('data-skin-weight', '1');
 
     const save = page.waitForResponse(isProjectSave, { timeout: 60_000 });
@@ -157,6 +165,9 @@ test('live production rigging edit, cloud save/reopen, and editable rig package'
     }
   } finally {
     // Cleanup is scoped to the exact disposable project ID created above.
+    if (!projectId) {
+      projectId = (await listCloudProjects(request)).find((item) => item.name === fixtureName)?.id;
+    }
     if (projectId) {
       const deleted = await request.delete(`${baseURL}/api/cloud/projects/${encodeURIComponent(projectId)}`);
       expect(deleted.ok() || deleted.status() === 404, 'the exact T7 disposable project should be deleted').toBe(true);
