@@ -232,7 +232,7 @@ export const ExportCentreView: React.FC<ExportCentreViewProps> = ({
 
           <div className="border-t border-[#3E434B] pt-2 text-[10px] text-[#9AA2AE] flex items-start gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 text-[#81B29A] shrink-0 mt-0.5" />
-            <span>Baked frames cleanly preserve final character pose, lip-sync visemes, and morph targets.</span>
+            <span>Baked frames preserve every scene character, independent lip-sync visemes, and morph targets.</span>
           </div>
         </div>
 
