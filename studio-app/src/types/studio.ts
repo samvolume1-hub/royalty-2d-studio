@@ -210,6 +210,7 @@ export interface CharacterSpec {
   boneWeights: Record<string, number>; // componentId -> 0..1 skin weight influence
   protectFace: boolean;
   customBones: BoneDef[];
+  customBonePose?: Record<string, number>;
   autoBehavior?: CharacterAutoBehavior;
   smartBoneDrivers?: SmartBoneDriver[];
 }
@@ -281,7 +282,7 @@ export interface CharacterAutoBehavior {
 export interface SmartBoneDriver {
   id: string;
   name: string;
-  sourceBoneKey: keyof CharacterRigPose;
+  sourceBoneKey: string;
   triggerMinDeg: number;
   triggerMaxDeg: number;
   targetMorphKey: keyof CharacterMorphs;
