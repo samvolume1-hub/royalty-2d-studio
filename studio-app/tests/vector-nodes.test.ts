@@ -181,6 +181,20 @@ test('legacy primitive shapes hydrate into editable nodes and bounds are calcula
   assert.equal(line.closed, false);
 });
 
+test('unsupported SVG path commands and multiple subpaths are explicitly detected', () => {
+  const arc = parsePathDataToPoints('M 0 0 A 10 10 0 0 1 20 20');
+  assert.deepEqual(arc.unsupportedCommands, ['A']);
+
+  const smoothCubic = parsePathDataToPoints('M 0 0 C 5 0 5 10 10 10 S 15 20 20 20');
+  assert.deepEqual(smoothCubic.unsupportedCommands, ['S']);
+
+  const smoothQuadratic = parsePathDataToPoints('M 0 0 Q 5 10 10 0 T 20 0');
+  assert.deepEqual(smoothQuadratic.unsupportedCommands, ['T']);
+
+  const subpaths = parsePathDataToPoints('M 0 0 L 10 0 M 20 20 L 30 20');
+  assert.deepEqual(subpaths.unsupportedCommands, ['multiple subpaths']);
+});
+
 test('SVG path parsing supports absolute and relative line, cubic, quadratic, and close commands', () => {
   const parsed = parsePathDataToPoints('M 0 0 l 10 0 h 5 v 5 c 0 5 5 5 5 0 q 5 -5 10 0 z');
   assert.equal(parsed.closed, true);

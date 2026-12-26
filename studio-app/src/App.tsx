@@ -1160,8 +1160,9 @@ export default function App() {
               autoConvertEnabled: true,
               createdAt: new Date().toISOString(),
             };
-            const autoConvert = project.settings.autoConvertLibraryAssets !== false;
-            const finalAsset = autoConvert ? convertAssetToSmartComponent(rawAsset, defaultLayerId).smartAsset : rawAsset;
+            // Keep the complete sanitized SVG intact when it cannot be represented as editable nodes.
+            // Partial conversion would silently discard unsupported path commands or subpaths.
+            const finalAsset = rawAsset;
             const placed = buildGroundedSceneProp(
               finalAsset,
               project.settings.groundY ?? 190,
@@ -1178,10 +1179,8 @@ export default function App() {
             setSelectedPropId(placed.id);
             setWorkspace('scene');
             notify(
-              autoConvert
-                ? `Auto-converted "${file.name}" to Intelligent Smart Component (${finalAsset.smartMeta?.detectedBehavior || 'grounded'}).`
-                : `Imported "${file.name}" as raw SVG scene layer.`,
-              'info'
+              `Preserved "${file.name}" as a complete SVG scene asset. Its geometry was not converted into editable nodes.`,
+              'warning'
             );
           }
         } else if (ext === 'mp4' || ext === 'mov' || ext === 'webm') {

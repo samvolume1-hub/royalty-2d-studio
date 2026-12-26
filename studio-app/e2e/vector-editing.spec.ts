@@ -113,3 +113,40 @@ test('unified SVG import removes active content and inserts editable vector geom
   }));
   expect(unsafeContent).toEqual({ scriptCount: 0, inlineHandlers: false, injected: false });
 });
+
+
+test('SVG imports with unsupported path geometry are preserved intact instead of partially converted', async ({ page }) => {
+  await page.goto('/');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <path d="M 10 10 A 25 25 0 0 1 60 60" fill="none" stroke="#D6B64C" />
+    <rect x="65" y="65" width="20" height="20" fill="#ffffff" />
+  </svg>`;
+  await page.locator('input[type="file"][accept*=".svg"]').setInputFiles({
+    name: 'T5-unsupported-path.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(svg),
+  });
+
+  await expect(page.getByText(/Preserved "T5-unsupported-path.svg" as a complete SVG scene asset/)).toBeVisible();
+  await expect(page.getByText('4 pts', { exact: true })).toHaveCount(0);
+
+  await page.locator('button[title^="Save to this device"], button[title^="Saved on this device"]').first().click();
+  const retained = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioDB', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const projects = await new Promise<Array<{ scene?: { props?: Array<{ name: string; svgContent?: string }> } }>>((resolve, reject) => {
+      const tx = db.transaction('projects', 'readonly');
+      const request = tx.objectStore('projects').getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return projects.some((project) => project.scene?.props?.some((prop) =>
+      prop.name === 'T5-unsupported-path.svg' && prop.svgContent?.includes('A 25 25 0 0 1 60 60')
+    ));
+  });
+  expect(retained).toBe(true);
+});
