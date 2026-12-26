@@ -250,7 +250,13 @@ test('Fill tool changes a closed vector shape fill without altering its geometry
   await expect(shape).toHaveAttribute('fill', '#D6B64C');
   const beforePath = await shape.getAttribute('d');
 
-  await page.locator('input[title="Active Draw Color"]').fill('#2A7FFF');
+  await page.locator('input[title="Active Draw Color"]').evaluate((element) => {
+    const input = element as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setter?.call(input, '#2A7FFF');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
   await page.keyboard.press('g');
   await shape.click({ position: { x: 30, y: 25 } });
 
