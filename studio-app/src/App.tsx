@@ -3,6 +3,7 @@ import { createCloudProjectVersion, deleteCloudProjectAsset, uploadCloudFile } f
 import { deleteLocalMediaBlob, markLocalMediaUploaded, saveLocalMediaBlob } from './services/offlineMedia';
 import { collectRetainedMediaReferences, deleteObjectsAndAnimationsFromProject } from './services/projectMutations';
 import { cloneSceneCharacter, deleteSceneCharacterFromProject, getSceneCharacterById, updateSceneCharacterById } from './services/sceneCharacters';
+import { getCharacterAudioState, updateCharacterAudioState, updateAudioMutedForMediaItem } from './services/characterAudio';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   AccessoryId,
@@ -217,7 +218,7 @@ export default function App() {
   const toastTimerRef = useRef<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const unifiedImportRef = useRef<HTMLInputElement | null>(null);
-  const globalAudioRef = useRef<HTMLAudioElement | null>(null);
+  const characterAudioRefs = useRef<Record<string, HTMLAudioElement | null>>({});
 
   // Splitter Dragging
   const [resizing, setResizing] = useState<'inspector' | 'timeline' | null>(null);
@@ -839,27 +840,34 @@ export default function App() {
     return () => cancelAnimationFrame(rafId);
   }, [isPlaying, loopPlayback, project.settings.fps, project.settings.startFrame, project.settings.endFrame]);
 
-  // Sync imported audio playback with timeline
+  // Sync every character's own audio source with the shared scene timeline.
   useEffect(() => {
-    const el = globalAudioRef.current;
-    if (!el || !project.audio.audioUrl) return;
-    el.muted = project.audio.muted;
-    el.volume = Math.max(0, Math.min(1, project.audio.volume));
+    const audioStates = [
+      [project.character.id, project.audio] as const,
+      ...Object.entries(project.characterAudio || {}),
+    ];
     const targetTime = Math.max(0, (currentFrame - 1) / Math.max(1, project.settings.fps));
-    if (isPlaying) {
-      if (Math.abs(el.currentTime - targetTime) > 0.3 && el.readyState >= 1) {
-        el.currentTime = targetTime;
+    for (const [characterId, audio] of audioStates) {
+      const element = characterAudioRefs.current[characterId];
+      if (!element || !audio.audioUrl) {
+        element?.pause();
+        continue;
       }
-      void el.play().catch(() => {
-        // Autoplay policy fallback
-      });
-    } else {
-      el.pause();
-      if (el.readyState >= 1) {
-        el.currentTime = targetTime;
+      element.muted = audio.muted;
+      element.volume = Math.max(0, Math.min(1, audio.volume));
+      if (isPlaying) {
+        if (Math.abs(element.currentTime - targetTime) > 0.3 && element.readyState >= 1) {
+          element.currentTime = targetTime;
+        }
+        void element.play().catch(() => {
+          // Autoplay policy fallback
+        });
+      } else {
+        element.pause();
+        if (element.readyState >= 1) element.currentTime = targetTime;
       }
     }
-  }, [isPlaying, currentFrame, project.settings.fps, project.audio.audioUrl, project.audio.muted, project.audio.volume]);
+  }, [isPlaying, currentFrame, project.settings.fps, project.character.id, project.audio, project.characterAudio]);
 
   const handleSelectKeyframes = useCallback((items: Array<{ trackId: string; kfId: string }>) => {
     const dedup = new Map<string, { trackId: string; kfId: string }>();
@@ -1231,8 +1239,12 @@ export default function App() {
   );
 
   const activeCharacterProject = useMemo(
-    () => ({ ...project, character: activeCharacter }),
-    [project, activeCharacter]
+    () => ({
+      ...project,
+      character: activeCharacter,
+      audio: getCharacterAudioState(project, activeCharacterId),
+    }),
+    [project, activeCharacter, activeCharacterId]
   );
 
   const prevGhostCharacter = useMemo(
@@ -1475,9 +1487,7 @@ export default function App() {
             notes: 'Decoded waveform & synced to timeline playback (session media).',
           };
           mutateProject((p) => ({
-            ...p,
-            audio: {
-              ...p.audio,
+            ...updateCharacterAudioState(p, activeCharacterId, {
               fileName: file.name,
               durationSec: dur,
               samplePeaks: peaks,
@@ -1485,7 +1495,7 @@ export default function App() {
               cloudAssetId,
               mediaItemId: audioItemId,
               muted: false,
-            },
+            }),
             mediaItems: [...(p.mediaItems || []), audioItem],
           }));
           notify(`Imported audio "${file.name}" (${dur}s) & decoded waveform.`, 'info');
@@ -1650,7 +1660,8 @@ export default function App() {
   );
 
   const handleSyncAudioMarkers = () => {
-    const kfs = project.audio.markers.map((m, i) => ({
+    const activeAudio = getCharacterAudioState(project, activeCharacterId);
+    const kfs = activeAudio.markers.map((m, i) => ({
       id: `lip_kf_${activeCharacterId}_${i}_${m.frame}`,
       frame: m.frame,
       easing: 'step' as EasingType,
@@ -2345,11 +2356,10 @@ export default function App() {
                 mutateProject((p) => {
                   const updatedItems = (p.mediaItems || []).map((m) => (m.id === id ? { ...m, ...patch } : m));
                   const target = updatedItems.find((m) => m.id === id);
-                  const nextAudio =
-                    target && target.kind === 'audio' && patch.muted !== undefined
-                      ? { ...p.audio, muted: patch.muted }
-                      : p.audio;
-                  return { ...p, mediaItems: updatedItems, audio: nextAudio };
+                  const withUpdatedMedia = { ...p, mediaItems: updatedItems };
+                  return target && target.kind === 'audio' && patch.muted !== undefined
+                    ? updateAudioMutedForMediaItem(withUpdatedMedia, id, patch.muted)
+                    : withUpdatedMedia;
                 }, false);
               }}
               onDeleteMediaItem={(id) => deleteObjectsAndAnimations('media', [id])}
@@ -2507,7 +2517,7 @@ export default function App() {
                   <AudioLipSyncView
                     project={activeCharacterProject}
                     currentFrame={currentFrame}
-                    onUpdateAudio={(patch) => mutateProject((p) => ({ ...p, audio: { ...p.audio, ...patch } }))}
+                    onUpdateAudio={(patch) => mutateProject((p) => updateCharacterAudioState(p, activeCharacterId, patch))}
                     onChangeFrame={setCurrentFrame}
                     onPreviewViseme={(v: VisemeId) => mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({ ...character, viseme: v })), false)}
                     onSyncMarkersToTrack={handleSyncAudioMarkers}
@@ -2822,7 +2832,21 @@ export default function App() {
 
       {/* Global Timeline-Synced Audio Element */}
       {project.audio.audioUrl && (
-        <audio ref={globalAudioRef} src={project.audio.audioUrl} className="hidden" />
+        <audio
+          ref={(element) => { characterAudioRefs.current[project.character.id] = element; }}
+          src={project.audio.audioUrl}
+          className="hidden"
+        />
+      )}
+      {Object.entries(project.characterAudio || {}).map(([characterId, audio]) =>
+        audio.audioUrl ? (
+          <audio
+            key={characterId}
+            ref={(element) => { characterAudioRefs.current[characterId] = element; }}
+            src={audio.audioUrl}
+            className="hidden"
+          />
+        ) : null
       )}
     </div>
   );
