@@ -96,7 +96,7 @@ test('node editing supports multi-select movement and safe point deletion', asyn
   const firstMarkerAfterMove = stage.locator('g.editor-only-overlay').last().locator('rect').first();
   await firstMarkerAfterMove.click({ modifiers: ['Control'] });
   await firstMarkerAfterMove.click();
-  await expect(page.getByText(/3 pts/)).not.toBeVisible();
+  await expect(page.getByText(/4 pts \(1 sel\)/)).toBeVisible();
   await page.getByTitle('Delete selected point(s) (Delete / Backspace)').click();
   await expect(page.getByText(/3 pts/)).toBeVisible();
 
