@@ -121,7 +121,7 @@ const VIEW_TABS: Array<{ id: TurnaroundView; label: string }> = [
   { id: 'top', label: 'Top' },
 ];
 
-const DRAW_TOOLS = new Set<ToolId>(['select', 'pencil', 'brush', 'pen', 'select_points', 'line', 'rect', 'ellipse', 'polygon']);
+const DRAW_TOOLS = new Set<ToolId>(['select', 'pencil', 'brush', 'pen', 'select_points', 'line', 'rect', 'ellipse', 'polygon', 'fill']);
 
 interface NodeDragState {
   shapeId: string;
