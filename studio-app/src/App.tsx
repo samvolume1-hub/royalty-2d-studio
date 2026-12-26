@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createCloudProjectVersion, deleteCloudProjectAsset, uploadCloudFile } from './services/cloud';
 import { deleteLocalMediaBlob, markLocalMediaUploaded, saveLocalMediaBlob } from './services/offlineMedia';
 import { collectRetainedMediaReferences, deleteObjectsAndAnimationsFromProject } from './services/projectMutations';
+import { cloneSceneCharacter, deleteSceneCharacterFromProject, getSceneCharacterById, updateSceneCharacterById } from './services/sceneCharacters';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   AccessoryId,
@@ -176,6 +177,7 @@ export default function App() {
   const [currentFrame, setCurrentFrame] = useState(1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [loopPlayback, setLoopPlayback] = useState(true);
+  const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
   const [selectedBoneKey, setSelectedBoneKey] = useState<string | null>('torsoRot');
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
   const [selectedShapeId, setSelectedShapeId] = useState<string | null>(null);
@@ -186,6 +188,16 @@ export default function App() {
   const [selectedKeyframeId, setSelectedKeyframeId] = useState<string | null>(null);
   const [selectedKeyframes, setSelectedKeyframes] = useState<Array<{ trackId: string; kfId: string }>>([]);
   const [timelineFocused, setTimelineFocused] = useState(false);
+
+  const activeCharacterId =
+    selectedCharacterId && getSceneCharacterById(project, selectedCharacterId)
+      ? selectedCharacterId
+      : project.character.id;
+  const activeCharacter = getSceneCharacterById(project, activeCharacterId) || project.character;
+
+  useEffect(() => {
+    setSelectedCharacterId(project.character.id);
+  }, [project.id, project.character.id]);
 
   // Asset Library State
   const [customAssets, setCustomAssets] = useState<AssetRecord[]>([]);
@@ -648,6 +660,57 @@ export default function App() {
     [mutateProject]
   );
 
+  const handleSelectSceneCharacter = useCallback((characterId: string) => {
+    const character = getSceneCharacterById(projectRef.current, characterId);
+    if (!character) return;
+    setSelectedCharacterId(characterId);
+    setSelectedBoneKey('torsoRot');
+    setSelectedPartId(null);
+    const belongsToCharacter = (track: AnimationTrack) =>
+      track.characterId ? track.characterId === characterId : characterId === projectRef.current.character.id;
+    const isCharacterTrack = (track: AnimationTrack) =>
+      track.targetType === 'bone' || track.targetType === 'morph' || track.targetType === 'viseme';
+    const firstTrack =
+      projectRef.current.tracks.find((track) => belongsToCharacter(track) && isCharacterTrack(track)) ||
+      projectRef.current.tracks.find(belongsToCharacter);
+    setSelectedTrackId(firstTrack?.id ?? null);
+    setSelectedKeyframeId(null);
+    setSelectedKeyframes([]);
+  }, []);
+
+  const handleAddSceneCharacter = useCallback(() => {
+    const source = getSceneCharacterById(projectRef.current, activeCharacterId);
+    if (!source) return;
+    const newId = `scene_char_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+    const nextNumber = (projectRef.current.scene.extraCharacters || []).length + 2;
+    const sourceTrack = projectRef.current.tracks.find((track) => {
+      const isCharacterTrack = track.targetType === 'bone' || track.targetType === 'morph' || track.targetType === 'viseme';
+      if (!isCharacterTrack) return false;
+      return track.characterId ? track.characterId === activeCharacterId : activeCharacterId === projectRef.current.character.id;
+    });
+    mutateProject((prev) => cloneSceneCharacter(prev, activeCharacterId, newId, `${source.name} ${nextNumber}`));
+    setSelectedCharacterId(newId);
+    setSelectedTrackId(sourceTrack ? `${newId}_${sourceTrack.id}` : null);
+    setSelectedKeyframeId(null);
+    setSelectedKeyframes([]);
+    setSelectedBoneKey('torsoRot');
+    notify(`Added independent character: ${source.name} ${nextNumber}.`, 'info');
+  }, [activeCharacterId, mutateProject, notify]);
+
+  const handleDeleteSceneCharacter = useCallback((characterId: string) => {
+    const character = getSceneCharacterById(projectRef.current, characterId);
+    if (!character || characterId === projectRef.current.character.id) return;
+    mutateProject((prev) => deleteSceneCharacterFromProject(prev, characterId).project);
+    if (selectedCharacterId === characterId) {
+      setSelectedCharacterId(projectRef.current.character.id);
+      setSelectedBoneKey('torsoRot');
+    }
+    setSelectedTrackId(null);
+    setSelectedKeyframeId(null);
+    setSelectedKeyframes([]);
+    notify(`Deleted ${character.name} and its independent animation tracks.`, 'info');
+  }, [selectedCharacterId, mutateProject, notify]);
+
   const handleDeleteProp = useCallback(
     (id: string) => {
       deleteObjectsAndAnimations('prop', [id]);
@@ -1091,7 +1154,7 @@ export default function App() {
           if (selectedShapeIds.length > 0 || selectedShapeId) {
             handleResetSelectedTransform();
           } else {
-            mutateProject((p) => ({ ...p, character: { ...p.character, pose: { ...DEFAULT_POSE } } }));
+            mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({ ...character, pose: { ...DEFAULT_POSE } })));
             notify('Reset active pose parameters (R).', 'info');
           }
         }
@@ -1119,6 +1182,7 @@ export default function App() {
     timelineFocused,
     project.shapes,
     project.tracks,
+    activeCharacterId,
     mutateProject,
     notify,
   ]);
@@ -1145,15 +1209,30 @@ export default function App() {
   }, [resizing]);
 
   const evaluatedCharacter = useMemo(
-    () => evaluateCharacterAtFrame(project, currentFrame),
-    [project, currentFrame]
+    () => evaluateCharacterAtFrame(project, currentFrame, activeCharacterId),
+    [project, currentFrame, activeCharacterId]
   );
 
   const evaluatedExtraCharacters = useMemo(
-    () => (project.scene.extraCharacters || []).map((character) =>
-      evaluateCharacterAtFrame(project, currentFrame, character.id)
-    ),
-    [project, currentFrame]
+    () => [project.character, ...(project.scene.extraCharacters || [])]
+      .filter((character) => character.id !== activeCharacterId)
+      .map((character) => evaluateCharacterAtFrame(project, currentFrame, character.id)),
+    [project, currentFrame, activeCharacterId]
+  );
+
+  const timelineProject = useMemo(
+    () => ({
+      ...project,
+      tracks: project.tracks.filter((track) =>
+        track.characterId ? track.characterId === activeCharacterId : activeCharacterId === project.character.id
+      ),
+    }),
+    [project, activeCharacterId]
+  );
+
+  const activeCharacterProject = useMemo(
+    () => ({ ...project, character: activeCharacter }),
+    [project, activeCharacter]
   );
 
   const prevGhostCharacter = useMemo(
@@ -1491,13 +1570,10 @@ export default function App() {
       inheritDeformation: false,
       color: accessoryId === 'earrings_hoop' || accessoryId === 'necklace' ? '#D6B64C' : '#7E4BA6',
     };
-    mutateProject((prev) => ({
-      ...prev,
-      character: {
-        ...prev.character,
-        attachments: [...prev.character.attachments, att],
-      },
-    }));
+    mutateProject((prev) => updateSceneCharacterById(prev, activeCharacterId, (character) => ({
+      ...character,
+      attachments: [...character.attachments, att],
+    })));
     notify(`Auto-fitted ${att.label} to ${anchor} anchor.`, 'info');
   };
 
@@ -1575,22 +1651,29 @@ export default function App() {
 
   const handleSyncAudioMarkers = () => {
     const kfs = project.audio.markers.map((m, i) => ({
-      id: `lip_kf_${i}_${m.frame}`,
+      id: `lip_kf_${activeCharacterId}_${i}_${m.frame}`,
       frame: m.frame,
       easing: 'step' as EasingType,
       value: m.viseme,
     }));
+    const newTrackId = `trk_lipsync_${activeCharacterId}_${Date.now()}`;
     mutateProject((prev) => {
-      const others = prev.tracks.filter((t) => t.targetType !== 'viseme');
+      const others = prev.tracks.filter((track) => {
+        if (track.targetType !== 'viseme') return true;
+        return track.characterId
+          ? track.characterId !== activeCharacterId
+          : activeCharacterId !== prev.character.id;
+      });
       return {
         ...prev,
         tracks: [
           ...others,
           {
-            id: `trk_lipsync_${Date.now()}`,
-            name: 'Audio Lip-Sync',
+            id: newTrackId,
+            name: `${activeCharacter.name} Audio Lip-Sync`,
             targetType: 'viseme',
             targetKey: 'viseme',
+            ...(activeCharacterId === prev.character.id ? {} : { characterId: activeCharacterId }),
             visible: true,
             locked: false,
             color: '#E07A5F',
@@ -1599,21 +1682,24 @@ export default function App() {
         ],
       };
     });
-    notify(`Synced ${kfs.length} viseme keyframes to the timeline.`, 'info');
+    setSelectedTrackId(newTrackId);
+    notify(`Synced ${kfs.length} viseme keyframes for ${activeCharacter.name}.`, 'info');
   };
 
   const handleAddKeyframe = (trackId?: string) => {
-    const targetId = trackId || selectedTrackId || project.tracks[0]?.id;
+    const targetId = trackId || selectedTrackId || timelineProject.tracks[0]?.id;
     if (!targetId) return;
     mutateProject((prev) => ({
       ...prev,
       tracks: prev.tracks.map((t) => {
         if (t.id !== targetId || t.locked) return t;
+        const character = getSceneCharacterById(prev, activeCharacterId);
+        if (!character) return t;
         let val: number | string = 0;
         if (t.targetType === 'bone') {
-          val = prev.character.pose[t.targetKey as keyof typeof prev.character.pose] ?? 0;
+          val = character.pose[t.targetKey as keyof typeof character.pose] ?? 0;
         } else if (t.targetType === 'morph') {
-          val = prev.character.morphs[t.targetKey as keyof typeof prev.character.morphs] ?? 0;
+          val = character.morphs[t.targetKey as keyof typeof character.morphs] ?? 0;
         } else if (t.targetType === 'shape') {
           const ownerId = t.ownerId || t.targetKey.split(':')[0];
           const prop = t.targetKey.split(':')[1] || 'x';
@@ -1625,7 +1711,7 @@ export default function App() {
           const pr = prev.scene.props.find((p) => p.id === ownerId);
           val = pr ? (prop === 'y' ? pr.y : prop === 'rotation' ? pr.rotation || 0 : pr.x) : 0;
         } else {
-          val = prev.character.viseme;
+          val = character.viseme;
         }
         const existing = t.keyframes.find((k) => k.frame === currentFrame);
         if (existing) {
@@ -1678,10 +1764,13 @@ export default function App() {
       if (clips.length === 0) return;
       const created: Array<{ trackId: string; kfId: string }> = [];
       mutateProject((prev) => {
-        const trackIds = new Set(prev.tracks.map((t) => t.id));
+        const visibleTrackIds = new Set(timelineProject.tracks.map((track) => track.id));
+        const fallbackId = fallbackTrackId && visibleTrackIds.has(fallbackTrackId)
+          ? fallbackTrackId
+          : timelineProject.tracks[0]?.id;
         const byTrack = new Map<string, typeof clips>();
         for (const c of clips) {
-          const destId = trackIds.has(c.trackId) ? c.trackId : (fallbackTrackId || prev.tracks[0]?.id);
+          const destId = visibleTrackIds.has(c.trackId) ? c.trackId : fallbackId;
           if (!destId) continue;
           if (!byTrack.has(destId)) byTrack.set(destId, []);
           byTrack.get(destId)!.push(c);
@@ -1719,7 +1808,7 @@ export default function App() {
         notify(`Pasted ${created.length} keyframe${created.length === 1 ? '' : 's'} at frame ${anchorFrame}.`, 'info');
       }
     },
-    [mutateProject, notify]
+    [mutateProject, notify, timelineProject]
   );
 
   const handleRenameTrack = useCallback(
@@ -1781,7 +1870,7 @@ export default function App() {
                         <button type="button" disabled={historyPast.length === 0} onClick={() => { handleUndo(); setOpenMenu(null); }} className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#383D44] disabled:opacity-40"><span>Undo</span><span className="text-[#7D8590] font-mono text-[10px]">Ctrl+Z</span></button>
                         <button type="button" disabled={historyFuture.length === 0} onClick={() => { handleRedo(); setOpenMenu(null); }} className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#383D44] disabled:opacity-40"><span>Redo</span><span className="text-[#7D8590] font-mono text-[10px]">Ctrl+Shift+Z</span></button>
                         <div className="my-1 border-t border-[#3E434B]" />
-                        <button type="button" onClick={() => { mutateProject((p) => ({ ...p, character: { ...p.character, pose: { ...DEFAULT_POSE } } })); setOpenMenu(null); }} className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#383D44]">Reset Character Pose</button>
+                        <button type="button" onClick={() => { mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({ ...character, pose: { ...DEFAULT_POSE } }))); setOpenMenu(null); }} className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#383D44]">Reset Character Pose</button>
                       </>
                     )}
                     {menuId === 'view' && (
@@ -2027,7 +2116,7 @@ export default function App() {
           >
             <div className="h-full w-full" onMouseDown={() => setTimelineFocused(true)}>
             <BottomTimeline
-              project={project}
+              project={timelineProject}
               activeTool={activeTool}
               onSelectTool={setActiveTool}
               currentFrame={currentFrame}
@@ -2088,35 +2177,76 @@ export default function App() {
               onApplyMotionPreset={(presetId) => {
                 const preset = MOTION_PRESETS.find((mp) => mp.id === presetId);
                 if (!preset) return;
-                mutateProject((p) => ({
-                  ...p,
-                  settings: { ...p.settings, endFrame: preset.endFrame },
-                  tracks: JSON.parse(JSON.stringify(preset.tracks)) as AnimationTrack[],
-                }));
+                const replacementTracks = (JSON.parse(JSON.stringify(preset.tracks)) as AnimationTrack[]).map((track) => {
+                  const isCharacterTrack = track.targetType === 'bone' || track.targetType === 'morph' || track.targetType === 'viseme';
+                  return {
+                    ...track,
+                    id: `${activeCharacterId}_${track.id}`,
+                    name: isCharacterTrack ? `${activeCharacter.name}: ${track.name}` : track.name,
+                    ...(isCharacterTrack
+                      ? (activeCharacterId === project.character.id ? { characterId: undefined, ownerId: activeCharacterId } : { characterId: activeCharacterId, ownerId: activeCharacterId })
+                      : {}),
+                    keyframes: track.keyframes.map((keyframe) => ({
+                      ...keyframe,
+                      id: `${activeCharacterId}_${keyframe.id}`,
+                    })),
+                  };
+                });
+                mutateProject((p) => {
+                  const preservedTracks = p.tracks.filter((track) => {
+                    const isCharacterTrack = track.targetType === 'bone' || track.targetType === 'morph' || track.targetType === 'viseme';
+                    if (!isCharacterTrack) return true;
+                    return track.characterId
+                      ? track.characterId !== activeCharacterId
+                      : activeCharacterId !== p.character.id;
+                  });
+                  return {
+                    ...p,
+                    settings: { ...p.settings, endFrame: Math.max(p.settings.endFrame, preset.endFrame) },
+                    tracks: [...preservedTracks, ...replacementTracks],
+                  };
+                });
+                setSelectedTrackId(replacementTracks[0]?.id ?? null);
                 setSelectedKeyframes([]);
                 setSelectedKeyframeId(null);
                 setCurrentFrame(1);
                 setIsPlaying(true);
-                notify(`Applied motion preset: ${preset.name}.`, 'info');
+                notify(`Applied motion preset: ${preset.name} to ${activeCharacter.name}.`, 'info');
               }}
-              onAddTrack={(targetKey, name, targetType) =>
-                mutateProject((p) => ({
-                  ...p,
-                  tracks: [
-                    ...p.tracks,
-                    {
-                      id: `trk_${Date.now()}`,
-                      name,
-                      targetType,
-                      targetKey,
-                      visible: true,
-                      locked: false,
-                      color: '#D6B64C',
-                      keyframes: [{ id: `kf_${Date.now()}`, frame: currentFrame, easing: 'easeInOut', value: 0 }],
-                    },
-                  ],
-                }))
-              }
+              onAddTrack={(targetKey, name, targetType) => {
+                const timestamp = Date.now();
+                const newTrackId = `trk_${activeCharacterId}_${timestamp}`;
+                mutateProject((p) => {
+                  const character = getSceneCharacterById(p, activeCharacterId);
+                  const initialValue = targetType === 'bone'
+                    ? character?.pose[targetKey as keyof typeof character.pose] ?? 0
+                    : targetType === 'morph'
+                      ? character?.morphs[targetKey as keyof typeof character.morphs] ?? 0
+                      : targetType === 'viseme'
+                        ? character?.viseme ?? 'Rest'
+                        : 0;
+                  return {
+                    ...p,
+                    tracks: [
+                      ...p.tracks,
+                      {
+                        id: newTrackId,
+                        name,
+                        targetType,
+                        targetKey,
+                        ...(targetType === 'bone' || targetType === 'morph' || targetType === 'viseme'
+                          ? (activeCharacterId === p.character.id ? {} : { characterId: activeCharacterId })
+                          : {}),
+                        visible: true,
+                        locked: false,
+                        color: '#D6B64C',
+                        keyframes: [{ id: `kf_${activeCharacterId}_${timestamp}`, frame: currentFrame, easing: 'easeInOut', value: initialValue }],
+                      },
+                    ],
+                  };
+                });
+                setSelectedTrackId(newTrackId);
+              }}
               onDeleteTrack={(tid) => {
                 mutateProject((p) => ({ ...p, tracks: p.tracks.filter((t) => t.id !== tid) }));
                 setSelectedKeyframes((prev) => prev.filter((item) => item.trackId !== tid));
@@ -2153,30 +2283,37 @@ export default function App() {
           >
             <RightInspector
               project={project}
+              activeCharacter={activeCharacter}
+              selectedCharacterId={activeCharacterId}
+              onSelectSceneCharacter={handleSelectSceneCharacter}
+              onAddSceneCharacter={handleAddSceneCharacter}
+              onDeleteSceneCharacter={handleDeleteSceneCharacter}
               workspace={workspace}
               selectedBoneKey={selectedBoneKey}
               selectedShapeId={selectedShapeId}
               selectedPropId={selectedPropId}
               onSelectBone={setSelectedBoneKey}
               onSelectProp={handleSelectProp}
-              onUpdateCharacter={(patch) => mutateProject((p) => ({ ...p, character: { ...p.character, ...patch } }))}
+              onUpdateCharacter={(patch) =>
+                mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({ ...character, ...patch })))
+              }
               onUpdateProportions={(patch) =>
-                mutateProject((p) => ({
-                  ...p,
-                  character: { ...p.character, proportions: { ...p.character.proportions, ...patch } },
-                }))
+                mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                  ...character,
+                  proportions: { ...character.proportions, ...patch },
+                })))
               }
               onUpdatePose={(patch) =>
-                mutateProject((p) => ({
-                  ...p,
-                  character: { ...p.character, pose: { ...p.character.pose, ...patch } },
-                }))
+                mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                  ...character,
+                  pose: { ...character.pose, ...patch },
+                })))
               }
               onUpdateMorphs={(patch) =>
-                mutateProject((p) => ({
-                  ...p,
-                  character: { ...p.character, morphs: { ...p.character.morphs, ...patch } },
-                }))
+                mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                  ...character,
+                  morphs: { ...character.morphs, ...patch },
+                })))
               }
               onUpdateScene={(patch) => mutateProject((p) => ({ ...p, scene: { ...p.scene, ...patch } }))}
               onUpdateSettings={(patch) => mutateProject((p) => ({ ...p, settings: { ...p.settings, ...patch } }))}
@@ -2222,22 +2359,23 @@ export default function App() {
               }}
               onAddAttachment={handleAddAttachment}
               onUpdateAttachment={(id, patch) =>
-                mutateProject((p) => ({
-                  ...p,
-                  character: {
-                    ...p.character,
-                    attachments: p.character.attachments.map((a) => (a.id === id ? { ...a, ...patch } : a)),
-                  },
-                }))
+                mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                  ...character,
+                  attachments: character.attachments.map((attachment) => (attachment.id === id ? { ...attachment, ...patch } : attachment)),
+                })))
               }
               onDeleteAttachment={(id) =>
-                mutateProject((p) => ({
-                  ...p,
-                  character: { ...p.character, attachments: p.character.attachments.filter((a) => a.id !== id) },
-                }))
+                mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                  ...character,
+                  attachments: character.attachments.filter((attachment) => attachment.id !== id),
+                })))
               }
               onLoadCharacterPreset={(preset) => {
-                mutateProject((p) => ({ ...p, character: JSON.parse(JSON.stringify(preset)) }));
+                mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                  ...JSON.parse(JSON.stringify(preset)),
+                  id: character.id,
+                  masterId: character.masterId,
+                })));
                 notify(`Loaded editable rig: ${preset.name}.`, 'info');
               }}
               onToggleSetting={(key) =>
@@ -2296,6 +2434,7 @@ export default function App() {
                     project={project}
                     evaluatedCharacter={evaluatedCharacter}
                     evaluatedExtraCharacters={evaluatedExtraCharacters}
+                    onSelectSceneCharacter={handleSelectSceneCharacter}
                     prevGhostCharacter={prevGhostCharacter}
                     nextGhostCharacter={nextGhostCharacter}
                     workspace={workspace}
@@ -2351,10 +2490,10 @@ export default function App() {
                     }
                     onDeleteShape={(id) => deleteObjectsAndAnimations('shape', [id])}
                     onUpdatePose={(patch) =>
-                      mutateProject((p) => ({
-                        ...p,
-                        character: { ...p.character, pose: { ...p.character.pose, ...patch } },
-                      }), false)
+                      mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                        ...character,
+                        pose: { ...character.pose, ...patch },
+                      })), false)
                     }
                     onToggleSetting={(key) =>
                       mutateProject((p) => ({ ...p, settings: { ...p.settings, [key]: !p.settings[key] } }), false)
@@ -2366,11 +2505,11 @@ export default function App() {
 
                 {workspace === 'audio' && (
                   <AudioLipSyncView
-                    project={project}
+                    project={activeCharacterProject}
                     currentFrame={currentFrame}
                     onUpdateAudio={(patch) => mutateProject((p) => ({ ...p, audio: { ...p.audio, ...patch } }))}
                     onChangeFrame={setCurrentFrame}
-                    onPreviewViseme={(v: VisemeId) => mutateProject((p) => ({ ...p, character: { ...p.character, viseme: v } }), false)}
+                    onPreviewViseme={(v: VisemeId) => mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({ ...character, viseme: v })), false)}
                     onSyncMarkersToTrack={handleSyncAudioMarkers}
                     onNotify={notify}
                   />
@@ -2426,24 +2565,25 @@ export default function App() {
                       );
                     }}
                     onLoadCharacter={(spec) => {
-                      mutateProject((p) => ({ ...p, character: JSON.parse(JSON.stringify(spec)) }));
+                      mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                        ...JSON.parse(JSON.stringify(spec)),
+                        id: character.id,
+                        masterId: character.masterId,
+                      })));
                       setWorkspace('character');
                       notify(`Loaded editable rig: ${spec.name}.`, 'info');
                     }}
                     onApplyHair={(hairId) => {
-                      mutateProject((p) => ({ ...p, character: { ...p.character, hairStyle: hairId } }));
+                      mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({ ...character, hairStyle: hairId })));
                       setWorkspace('character');
                       notify(`Auto-fitted hairstyle across all 5 views: ${hairId.replace('_', ' ')}.`, 'info');
                     }}
                     onApplyTop={(topId) => {
-                      mutateProject((p) => ({
-                        ...p,
-                        character: {
-                          ...p.character,
-                          topStyle: topId,
-                          bottomStyle: topId === 'chitenge_dress' || topId === 'robe' ? 'none' : p.character.bottomStyle === 'none' ? 'jeans' : p.character.bottomStyle,
-                        },
-                      }));
+                      mutateProject((p) => updateSceneCharacterById(p, activeCharacterId, (character) => ({
+                        ...character,
+                        topStyle: topId,
+                        bottomStyle: topId === 'chitenge_dress' || topId === 'robe' ? 'none' : character.bottomStyle === 'none' ? 'jeans' : character.bottomStyle,
+                      })));
                       setWorkspace('character');
                       notify(`Fitted garment: ${topId.replace('_', ' ')}.`, 'info');
                     }}

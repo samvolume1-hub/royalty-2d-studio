@@ -14,6 +14,7 @@ import { evaluateCharacterAtFrame, serializeProjectForExport } from '../src/serv
 import { evaluateBehaviorTransform, inferBehaviorForAsset } from '../src/services/libraryBehaviors';
 import { buildGroundedSceneProp, detectAssetCategory, convertAssetToSmartComponent, getGroundedPropCenterY } from '../src/services/smartComponent';
 import { collectRetainedMediaReferences, deleteObjectsAndAnimationsFromProject } from '../src/services/projectMutations';
+import { cloneSceneCharacter, deleteSceneCharacterFromProject, updateSceneCharacterById } from '../src/services/sceneCharacters';
 import { getProjectSyncDecision, serializeProjectForStorage, validateProjectImport, withProjectCloudSaveLock, preserveCloudMediaReferences } from '../src/services/storage';
 
 function asset(overrides: Partial<AssetRecord> = {}): AssetRecord {
@@ -644,4 +645,100 @@ test('project import validation accepts a minimally valid project and rejects ma
   assert.equal(valid.project?.id, 'imported');
   assert.equal(validateProjectImport({ id: 'bad' }).ok, false);
   assert.equal(validateProjectImport(null).ok, false);
+});
+
+test('scene character cloning gives every rig component and animation track an independent identity', () => {
+  const project = createDefaultProject();
+  project.character.customBones = [
+    {
+      id: 'custom-parent',
+      name: 'Custom Parent',
+      parentId: 'b_sh_l',
+      poseKey: 'torsoRot',
+      length: 20,
+      minDeg: -90,
+      maxDeg: 90,
+      color: '#D6B64C',
+    },
+    {
+      id: 'custom-child',
+      name: 'Custom Child',
+      parentId: 'custom-parent',
+      poseKey: 'torsoRot',
+      length: 12,
+      minDeg: -90,
+      maxDeg: 90,
+      color: '#D6B64C',
+    },
+  ];
+  project.character.customBonePose = { 'custom-parent': 14, 'custom-child': -9 };
+  project.tracks = [
+    track('primary-head', 'headRot', undefined, 'bone'),
+    track('primary-custom', 'custom-child', undefined, 'bone'),
+    track('prop-track', 'prop-a:x', 'prop-a', 'prop'),
+  ];
+
+  const clonedProject = cloneSceneCharacter(project, project.character.id, 'character-copy', 'Character Copy');
+  const copy = clonedProject.scene.extraCharacters[0];
+  const copyTracks = clonedProject.tracks.filter((item) => item.characterId === copy.id);
+
+  assert.equal(copy.id, 'character-copy');
+  assert.equal(copy.masterId, 'scene-character-character-copy');
+  assert.equal(copy.pose.rootX, project.character.pose.rootX + 180, 'the copy receives an independent scene position');
+  assert.equal(copy.customBones[0].id, 'character-copy_custom-parent');
+  assert.equal(copy.customBones[1].parentId, 'character-copy_custom-parent');
+  assert.equal(copy.customBonePose?.['character-copy_custom-parent'], 14);
+  assert.equal(copy.customBonePose?.['character-copy_custom-child'], -9);
+  assert.equal(copyTracks.length, 2, 'only character-owned tracks are cloned');
+  assert.ok(copyTracks.every((item) => item.characterId === copy.id));
+  assert.ok(copyTracks.every((item) => item.id.startsWith('character-copy_')));
+  assert.equal(copyTracks.find((item) => item.id.includes('primary-custom'))?.targetKey, 'character-copy_custom-child');
+  assert.notEqual(copyTracks[0].keyframes[0].id, project.tracks[0].keyframes[0].id);
+  assert.equal(project.scene.extraCharacters.length, 0, 'the source project remains unchanged');
+  assert.equal(project.character.customBones[1].id, 'custom-child', 'the source rig IDs remain unchanged');
+});
+
+test('scene character deletion removes only that character and its scoped tracks', () => {
+  const project = createDefaultProject();
+  const extraA = JSON.parse(JSON.stringify(project.character)) as typeof project.character;
+  extraA.id = 'character-delete-a';
+  const extraB = JSON.parse(JSON.stringify(project.character)) as typeof project.character;
+  extraB.id = 'character-keep-b';
+  project.scene.extraCharacters = [extraA, extraB];
+  project.tracks = [
+    track('legacy-primary', 'headRot', undefined, 'bone'),
+    { ...track('extra-a-track', 'headRot', undefined, 'bone'), characterId: extraA.id },
+    { ...track('extra-b-track', 'headRot', undefined, 'bone'), characterId: extraB.id },
+    track('scene-prop-track', 'prop-a:x', 'prop-a', 'prop'),
+  ];
+
+  const result = deleteSceneCharacterFromProject(project, extraA.id);
+  assert.deepEqual(result.project.scene.extraCharacters.map((character) => character.id), [extraB.id]);
+  assert.deepEqual(result.project.tracks.map((item) => item.id), ['legacy-primary', 'extra-b-track', 'scene-prop-track']);
+  assert.equal(result.removedTracks, 1);
+  assert.equal(result.removedKeyframes, 2);
+  assert.throws(() => deleteSceneCharacterFromProject(project, project.character.id), /primary character cannot be deleted/);
+  assert.equal(project.scene.extraCharacters.length, 2, 'deletion does not mutate the source project');
+});
+
+test('scene character updates target only the requested character identity', () => {
+  const project = createDefaultProject();
+  const extra = JSON.parse(JSON.stringify(project.character)) as typeof project.character;
+  extra.id = 'character-update-a';
+  project.scene.extraCharacters = [extra];
+
+  const updated = updateSceneCharacterById(project, extra.id, (character) => ({
+    ...character,
+    name: 'Updated Extra',
+    pose: { ...character.pose, headRot: 23 },
+  }));
+
+  assert.equal(updated.character.name, project.character.name);
+  assert.equal(updated.scene.extraCharacters[0].name, 'Updated Extra');
+  assert.equal(updated.scene.extraCharacters[0].pose.headRot, 23);
+  assert.equal(project.scene.extraCharacters[0].name, extra.name);
+  assert.throws(
+    () => updateSceneCharacterById(project, 'missing-character', (character) => character),
+    /does not exist in project/
+  );
 });

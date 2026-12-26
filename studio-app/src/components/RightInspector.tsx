@@ -59,6 +59,11 @@ import {
 
 interface RightInspectorProps {
   project: StudioProject;
+  activeCharacter?: CharacterSpec;
+  selectedCharacterId?: string;
+  onSelectSceneCharacter: (id: string) => void;
+  onAddSceneCharacter: () => void;
+  onDeleteSceneCharacter: (id: string) => void;
   workspace: WorkspaceMode;
   selectedBoneKey: string | null;
   selectedShapeId: string | null;
@@ -112,6 +117,11 @@ const ANCHORS: AnchorId[] = [
 
 export const RightInspector: React.FC<RightInspectorProps> = ({
   project,
+  activeCharacter,
+  selectedCharacterId,
+  onSelectSceneCharacter,
+  onAddSceneCharacter,
+  onDeleteSceneCharacter,
   selectedBoneKey,
   selectedShapeId,
   selectedPropId,
@@ -148,7 +158,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   const [newAccId, setNewAccId] = useState<AccessoryId>('glasses');
   const [newBoneName, setNewBoneName] = useState('Custom Bone');
 
-  const char = project.character;
+  const char = activeCharacter || project.character;
   const allBones: BoneDef[] = [...BASE_BONES, ...(char.customBones || [])];
   const selectedBone = allBones.find((b) => b.poseKey === selectedBoneKey || b.id === selectedBoneKey) || BASE_BONES[1];
   const selectedBoneIsCustom = (char.customBones || []).some((bone) => bone.id === selectedBone.id);
@@ -462,7 +472,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   };
 
   return (
-    <div data-testid="right-inspector" data-project-id={project.id} data-scene-props-count={project.scene.props.length} data-media-items-count={project.mediaItems?.length ?? 0} data-active-vfx={project.scene.activeVfx} className="flex h-full w-full flex-col bg-[#282B30] border-l border-[#3E434B] overflow-hidden">
+    <div data-testid="right-inspector" data-project-id={project.id} data-active-character-id={char.id} data-scene-props-count={project.scene.props.length} data-media-items-count={project.mediaItems?.length ?? 0} data-active-vfx={project.scene.activeVfx} className="flex h-full w-full flex-col bg-[#282B30] border-l border-[#3E434B] overflow-hidden">
       {/* Compact Tab Bar + Reset Active Panel (R) */}
       <div className="flex shrink-0 border-b border-[#3E434B] bg-[#24272C] items-center">
         {TABS.map((t) => (
@@ -1417,6 +1427,89 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
         {tab === 'scene' && (
           <div className="space-y-3">
+            <div data-testid="scene-character-roster" className="border border-[#3E434B] bg-[#22252A] p-2 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10.5px] font-semibold text-[#F4F5F6]">Characters in Scene ({1 + (project.scene.extraCharacters || []).length})</span>
+                <span className="text-[9px] text-[#8C939E]">Independent rigs</span>
+              </div>
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  data-testid={`scene-character-row-${project.character.id}`}
+                  data-selected={selectedCharacterId === project.character.id ? 'true' : 'false'}
+                  aria-pressed={selectedCharacterId === project.character.id}
+                  onClick={() => onSelectSceneCharacter(project.character.id)}
+                  className={`w-full flex items-center justify-between border px-2 py-1.5 text-left text-[10.5px] ${selectedCharacterId === project.character.id ? 'border-[#D6B64C] bg-[#363B43] text-[#D6B64C]' : 'border-[#3E434B] bg-[#1E2126] text-[#B8BDC4]'}`}
+                >
+                  <span className="truncate">{project.character.name}</span>
+                  <span className="shrink-0 text-[9px] text-[#8C939E]">Primary</span>
+                </button>
+                {(project.scene.extraCharacters || []).map((sceneCharacter, index) => (
+                  <div key={sceneCharacter.id} className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      data-testid={`scene-character-row-${sceneCharacter.id}`}
+                      data-selected={selectedCharacterId === sceneCharacter.id ? 'true' : 'false'}
+                      aria-pressed={selectedCharacterId === sceneCharacter.id}
+                      onClick={() => onSelectSceneCharacter(sceneCharacter.id)}
+                      className={`min-w-0 flex-1 flex items-center justify-between border px-2 py-1.5 text-left text-[10.5px] ${selectedCharacterId === sceneCharacter.id ? 'border-[#D6B64C] bg-[#363B43] text-[#D6B64C]' : 'border-[#3E434B] bg-[#1E2126] text-[#B8BDC4]'}`}
+                    >
+                      <span className="truncate">{sceneCharacter.name || `Character ${index + 2}`}</span>
+                      <span className="shrink-0 text-[9px] text-[#8C939E]">Rigged</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid={`scene-character-delete-${sceneCharacter.id}`}
+                      title={`Delete ${sceneCharacter.name}`}
+                      aria-label={`Delete ${sceneCharacter.name}`}
+                      onClick={() => onDeleteSceneCharacter(sceneCharacter.id)}
+                      className="shrink-0 border border-[#3E434B] px-1.5 py-1.5 text-[#E07A5F] hover:bg-[#3A2B2B]"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                data-testid="scene-character-add"
+                onClick={onAddSceneCharacter}
+                className="w-full border border-dashed border-[#8A7440] bg-[#2D2A21] px-2 py-1.5 text-[10px] font-semibold text-[#D6B64C] hover:bg-[#393323]"
+              >
+                <Plus className="inline h-3 w-3 mr-1" /> Add Character Copy
+              </button>
+              <p className="text-[9px] leading-relaxed text-[#8C939E]">Select a character to edit its own appearance, bones, weights and animation. The primary character cannot be deleted.</p>
+            </div>
+
+            <div className="border border-[#3E434B] bg-[#22252A] p-2 space-y-2">
+              <div className="text-[10.5px] font-semibold text-[#F4F5F6]">Selected Character Placement</div>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1 text-[9px] text-[#9AA2AE]">
+                  Scene X
+                  <input
+                    data-testid="scene-character-position-x"
+                    type="number"
+                    step="1"
+                    value={char.pose.rootX ?? 0}
+                    onChange={(event) => onUpdatePose({ rootX: Number(event.target.value) })}
+                    className="w-full border border-[#3E434B] bg-[#1E2126] px-2 py-1 text-[10px] text-[#F4F5F6]"
+                  />
+                </label>
+                <label className="space-y-1 text-[9px] text-[#9AA2AE]">
+                  Scene Y
+                  <input
+                    data-testid="scene-character-position-y"
+                    type="number"
+                    step="1"
+                    value={char.pose.rootY ?? 0}
+                    onChange={(event) => onUpdatePose({ rootY: Number(event.target.value) })}
+                    className="w-full border border-[#3E434B] bg-[#1E2126] px-2 py-1 text-[10px] text-[#F4F5F6]"
+                  />
+                </label>
+              </div>
+              <p className="text-[9px] text-[#8C939E]">Each character keeps its own scene position and root animation.</p>
+            </div>
+
             <label className="block space-y-1">
               <span className="text-[10.5px] font-semibold text-[#B8BDC4]">Environment Backdrop</span>
               <select
