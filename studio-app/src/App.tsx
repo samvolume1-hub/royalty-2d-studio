@@ -1751,10 +1751,13 @@ export default function App() {
       if (clips.length === 0) return;
       const created: Array<{ trackId: string; kfId: string }> = [];
       mutateProject((prev) => {
-        const trackIds = new Set(prev.tracks.map((t) => t.id));
+        const visibleTrackIds = new Set(timelineProject.tracks.map((track) => track.id));
+        const fallbackId = fallbackTrackId && visibleTrackIds.has(fallbackTrackId)
+          ? fallbackTrackId
+          : timelineProject.tracks[0]?.id;
         const byTrack = new Map<string, typeof clips>();
         for (const c of clips) {
-          const destId = trackIds.has(c.trackId) ? c.trackId : (fallbackTrackId || prev.tracks[0]?.id);
+          const destId = visibleTrackIds.has(c.trackId) ? c.trackId : fallbackId;
           if (!destId) continue;
           if (!byTrack.has(destId)) byTrack.set(destId, []);
           byTrack.get(destId)!.push(c);
@@ -1792,7 +1795,7 @@ export default function App() {
         notify(`Pasted ${created.length} keyframe${created.length === 1 ? '' : 's'} at frame ${anchorFrame}.`, 'info');
       }
     },
-    [mutateProject, notify]
+    [mutateProject, notify, timelineProject]
   );
 
   const handleRenameTrack = useCallback(
@@ -2186,25 +2189,36 @@ export default function App() {
                 notify(`Applied motion preset: ${preset.name} to ${activeCharacter.name}.`, 'info');
               }}
               onAddTrack={(targetKey, name, targetType) =>
-                mutateProject((p) => ({
-                  ...p,
-                  tracks: [
-                    ...p.tracks,
-                    {
-                      id: `trk_${activeCharacterId}_${Date.now()}`,
-                      name,
-                      targetType,
-                      targetKey,
-                      ...(targetType === 'bone' || targetType === 'morph' || targetType === 'viseme'
-                        ? (activeCharacterId === p.character.id ? {} : { characterId: activeCharacterId })
-                        : {}),
-                      visible: true,
-                      locked: false,
-                      color: '#D6B64C',
-                      keyframes: [{ id: `kf_${activeCharacterId}_${Date.now()}`, frame: currentFrame, easing: 'easeInOut', value: 0 }],
-                    },
-                  ],
-                }))
+                mutateProject((p) => {
+                  const character = getSceneCharacterById(p, activeCharacterId);
+                  const initialValue = targetType === 'bone'
+                    ? character?.pose[targetKey as keyof typeof character.pose] ?? 0
+                    : targetType === 'morph'
+                      ? character?.morphs[targetKey as keyof typeof character.morphs] ?? 0
+                      : targetType === 'viseme'
+                        ? character?.viseme ?? 'Rest'
+                        : 0;
+                  const timestamp = Date.now();
+                  return {
+                    ...p,
+                    tracks: [
+                      ...p.tracks,
+                      {
+                        id: `trk_${activeCharacterId}_${timestamp}`,
+                        name,
+                        targetType,
+                        targetKey,
+                        ...(targetType === 'bone' || targetType === 'morph' || targetType === 'viseme'
+                          ? (activeCharacterId === p.character.id ? {} : { characterId: activeCharacterId })
+                          : {}),
+                        visible: true,
+                        locked: false,
+                        color: '#D6B64C',
+                        keyframes: [{ id: `kf_${activeCharacterId}_${timestamp}`, frame: currentFrame, easing: 'easeInOut', value: initialValue }],
+                      },
+                    ],
+                  };
+                })
               }
               onDeleteTrack={(tid) => {
                 mutateProject((p) => ({ ...p, tracks: p.tracks.filter((t) => t.id !== tid) }));
