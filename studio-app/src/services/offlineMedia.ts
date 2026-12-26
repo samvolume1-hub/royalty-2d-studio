@@ -15,6 +15,7 @@ export interface OfflineMediaRecord {
   blob: Blob;
   cloudAssetId?: string;
   metadataSynced?: boolean;
+  deletionPending?: boolean;
   createdAt: string;
 }
 
@@ -122,7 +123,7 @@ export async function readPendingLocalMedia(): Promise<OfflineMediaRecord[]> {
     return await new Promise<OfflineMediaRecord[]>((resolve, reject) => {
       const tx = db.transaction(STORE_MEDIA, 'readonly');
       const request = tx.objectStore(STORE_MEDIA).getAll();
-      request.onsuccess = () => resolve((request.result as OfflineMediaRecord[]).filter((record) => !record.metadataSynced));
+      request.onsuccess = () => resolve((request.result as OfflineMediaRecord[]).filter((record) => !record.metadataSynced && !record.deletionPending));
       request.onerror = () => reject(request.error || new Error('Unable to read pending media uploads.'));
     });
   } finally {
@@ -138,6 +139,51 @@ export async function listLocalMediaForProject(projectId: string): Promise<Offli
       const request = tx.objectStore(STORE_MEDIA).getAll();
       request.onsuccess = () => resolve((request.result as OfflineMediaRecord[]).filter((record) => record.projectId === projectId));
       request.onerror = () => reject(request.error || new Error('Unable to list local project media.'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function markLocalMediaPendingDeletion(id: string): Promise<void> {
+  const db = await openMediaDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_MEDIA, 'readwrite');
+      const store = tx.objectStore(STORE_MEDIA);
+      const request = store.get(id);
+      request.onsuccess = () => {
+        const record = request.result as OfflineMediaRecord | undefined;
+        if (record) store.put({ ...record, deletionPending: true });
+      };
+      request.onerror = () => reject(request.error || new Error('Unable to retain media for undo.'));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('Unable to retain media for undo.'));
+      tx.onabort = () => reject(tx.error || new Error('Unable to retain media for undo.'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function clearLocalMediaPendingDeletion(id: string): Promise<void> {
+  const db = await openMediaDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_MEDIA, 'readwrite');
+      const store = tx.objectStore(STORE_MEDIA);
+      const request = store.get(id);
+      request.onsuccess = () => {
+        const record = request.result as OfflineMediaRecord | undefined;
+        if (record?.deletionPending) {
+          const { deletionPending: _deletionPending, ...rest } = record;
+          store.put(rest);
+        }
+      };
+      request.onerror = () => reject(request.error || new Error('Unable to restore media after undo.'));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('Unable to restore media after undo.'));
+      tx.onabort = () => reject(tx.error || new Error('Unable to restore media after undo.'));
     });
   } finally {
     db.close();
