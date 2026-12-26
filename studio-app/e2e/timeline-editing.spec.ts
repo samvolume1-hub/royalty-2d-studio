@@ -162,8 +162,10 @@ test('cubic Bézier tangent handles are draggable and survive save/reload', asyn
   await page.getByRole('button', { name: 'Add keyframe to T6 Test Track at frame 24' }).click();
 
   const key = page.locator('button[title^="F12 · Val 0"]');
-  await key.dblclick();
+  await key.click();
   await expect(page.getByRole('button', { name: 'Handles', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Handles', exact: true }).click();
+  await expect(page.getByText('Curve: T6 Test Track', { exact: false })).toBeVisible();
   const handles = page.locator('circle.cursor-grab');
   await expect(handles).toHaveCount(2);
 
