@@ -366,6 +366,7 @@ export default function App() {
       if (latest.id === project.id) {
         const cleanedProject: StudioProject = {
           ...latest,
+          updatedAt: latest.updatedAt === project.updatedAt ? nextProject.updatedAt : latest.updatedAt,
           pendingMediaAssetDeletes: (latest.pendingMediaAssetDeletes || []).filter((item) => !completedMediaIds.has(item.mediaId)),
         };
         projectRef.current = cleanedProject;
