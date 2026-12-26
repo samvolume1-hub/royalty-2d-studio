@@ -109,9 +109,9 @@ export function deleteObjectsAndAnimationsFromProject(
     nextPendingMediaAssetDeletes = [...pendingByMediaId.values()];
     const removesCurrentAudio = removedMedia.some((media) => {
       if (media.kind !== 'audio') return false;
-      return project.audio.cloudAssetId
-        ? media.cloudAssetId === project.audio.cloudAssetId
-        : media.name === project.audio.fileName;
+      if (project.audio.mediaItemId) return media.id === project.audio.mediaItemId;
+      if (project.audio.cloudAssetId && media.cloudAssetId) return media.cloudAssetId === project.audio.cloudAssetId;
+      return media.name === project.audio.fileName;
     });
     if (removesCurrentAudio) {
       nextAudio = {
@@ -122,6 +122,7 @@ export function deleteObjectsAndAnimationsFromProject(
         markers: [],
         audioUrl: undefined,
         cloudAssetId: undefined,
+        mediaItemId: undefined,
       };
     }
   }
