@@ -217,8 +217,30 @@ export default function App() {
   }, []);
 
   const persistProject = useCallback(async (projectToSave: StudioProject) => {
+    const startingUpdatedAt = projectRef.current.id === projectToSave.id ? projectRef.current.updatedAt : null;
     const result = await saveProjectToDb(projectToSave);
-    setSaveStatus(!result.ok ? 'dirty' : result.warning ? 'local' : 'saved');
+    if (!result.ok || result.warning) {
+      setSaveStatus(!result.ok ? 'dirty' : 'local');
+      return result;
+    }
+
+    // Undo can restore a media item whose upload was paused by a deletion tombstone.
+    // Once its project reference is safely saved, retry pending local media uploads.
+    if ((projectToSave.mediaItems || []).some((media) => !media.cloudAssetId)) {
+      const sync = await syncPendingProjects();
+      const refreshed = await loadProjectFromDb(projectToSave.id);
+      if (
+        refreshed &&
+        projectRef.current.id === projectToSave.id &&
+        projectRef.current.updatedAt === startingUpdatedAt
+      ) {
+        projectRef.current = refreshed;
+        setProject(refreshed);
+      }
+      setSaveStatus(sync.pending > 0 || sync.failed > 0 ? 'local' : 'saved');
+    } else {
+      setSaveStatus('saved');
+    }
     return result;
   }, []);
 
@@ -259,11 +281,17 @@ export default function App() {
   useEffect(() => {
     const retryPendingCloudSync = async () => {
       setSaveStatus((current) => current === 'local' ? 'saving' : current);
+      const activeProjectId = projectRef.current.id;
       const result = await syncPendingProjects();
-      if (result.pending === 0 && result.synced > 0) {
+      const refreshed = await loadProjectFromDb(activeProjectId);
+      if (refreshed && projectRef.current.id === activeProjectId && result.pending === 0 && result.failed === 0) {
+        projectRef.current = refreshed;
+        setProject(refreshed);
+      }
+      if (result.pending === 0 && result.failed === 0 && result.synced > 0) {
         setSaveStatus((current) => current === 'dirty' ? current : 'saved');
         notify('Cloud sync restored. Your local changes are now backed up.', 'info');
-      } else if (result.pending > 0) {
+      } else if (result.pending > 0 || result.failed > 0) {
         setSaveStatus((current) => current === 'dirty' ? current : 'local');
         if (result.conflicts > 0) {
           notify('A newer cloud version exists. Your local copy is preserved on this device; the cloud copy was not overwritten.', 'warning');
