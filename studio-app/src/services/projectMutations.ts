@@ -104,7 +104,7 @@ export function deleteObjectsAndAnimationsFromProject(
   if (kind === 'media') {
     const removedMedia = (project.mediaItems || []).filter((media) => idSet.has(media.id));
     nextMedia = (project.mediaItems || []).filter((media) => !idSet.has(media.id));
-    const pendingByMediaId = new Map(nextPendingMediaAssetDeletes.map((item) => [item.mediaId, item]));
+    const pendingByMediaId = new Map(nextPendingMediaAssetDeletes.map((item) => [item.mediaId, item] as const));
     for (const media of removedMedia) pendingByMediaId.set(media.id, { mediaId: media.id, cloudAssetId: media.cloudAssetId });
     nextPendingMediaAssetDeletes = [...pendingByMediaId.values()];
     const removesCurrentAudio = removedMedia.some((media) => {
