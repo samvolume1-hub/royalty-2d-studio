@@ -149,6 +149,7 @@ async function seedAudioMedia(page: Page, projectName: string): Promise<string> 
       markers: [{ id: 't8-marker', timeSec: 0.5, frame: 12, viseme: 'AI', label: 'AI' }],
       audioUrl: undefined,
       cloudAssetId,
+      mediaItemId: mediaId,
     };
     project.updatedAt = new Date(Date.now() + 10_000).toISOString();
 
