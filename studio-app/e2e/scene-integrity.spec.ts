@@ -354,8 +354,8 @@ test('scene prop deletion cascades tracks and links through undo, redo, and relo
   await saveProject(page);
   await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(2);
 
-  await page.getByRole('button', { name: 'Scene', exact: true }).first().click();
-  await page.getByRole('button', { name: 'Scene', exact: true }).last().click();
+  await page.getByTestId('workspace-tabs').getByRole('button', { name: 'Scene', exact: true }).click();
+  await page.getByTestId('right-inspector').getByRole('button', { name: 'Scene', exact: true }).click();
   await expect(page.getByText('Scene Props (2)', { exact: true })).toBeVisible();
   await page.getByTitle('Delete prop & its animations').first().click();
 
