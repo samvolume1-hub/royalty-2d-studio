@@ -452,6 +452,8 @@ export interface ScenePropInstance {
   name: string;
   x: number;
   y: number;
+  width?: number;
+  height?: number;
   scale: number;
   rotation: number;
   opacity: number;
