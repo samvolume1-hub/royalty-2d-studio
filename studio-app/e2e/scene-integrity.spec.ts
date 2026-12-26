@@ -220,6 +220,46 @@ async function readOfflineMediaRecord(page: Page, id: string): Promise<{ blobSiz
   }, id);
 }
 
+async function seedSceneGrounding(page: Page, projectName: string): Promise<string> {
+  return page.evaluate(async (name) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('Royalty2DStudioDB', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Unable to open Studio database.'));
+    });
+    try {
+      const project = await new Promise<any>((resolve, reject) => {
+        const tx = db.transaction('projects', 'readonly');
+        const request = tx.objectStore('projects').getAll();
+        request.onsuccess = () => resolve((request.result as any[]).find((item) => item.name === name) || null);
+        request.onerror = () => reject(request.error || new Error('Unable to find test project.'));
+      });
+      if (!project) throw new Error('Test project was not found in IndexedDB.');
+      project.settings.groundY = 200;
+      const prop = (id: string, x: number, y: number, rotation: number, grounded: boolean) => ({
+        id, assetId: id, name: id, x, y, width: 100, height: 200, scale: 1, rotation, opacity: 1, layer: 'mid',
+        grounded, unglued: !grounded,
+      });
+      project.scene.props = [
+        prop('t8-grounded-prop', 0, 15, 0, true),
+        prop('t8-rotated-grounded-prop', 200, 15, 90, true),
+        prop('t8-unglued-prop', 100, 15, 0, false),
+      ];
+      project.updatedAt = new Date(Date.now() + 10_000).toISOString();
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('projects', 'readwrite');
+        tx.objectStore('projects').put(project);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Unable to seed grounding scene.'));
+        tx.onabort = () => reject(tx.error || new Error('Unable to seed grounding scene.'));
+      });
+      return project.id as string;
+    } finally {
+      db.close();
+    }
+  }, projectName);
+}
+
 async function seedSceneVfx(page: Page, projectName: string): Promise<string> {
   return page.evaluate(async (name) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -407,4 +447,31 @@ test('scene VFX settings persist and render the selected particle overlay', asyn
   await expect(particleCanvas).toHaveAttribute('data-intensity', '72');
   await expect(particleCanvas).toHaveAttribute('data-wind', '18');
   await expect.poll(() => particleCanvas.evaluate((canvas: HTMLCanvasElement) => canvas.width > 0 && canvas.height > 0)).toBe(true);
+});
+
+
+test('grounded props stay on the floor through rotation while unglued props remain free', async ({ page }) => {
+  const cloud = await installCloudMock(page);
+  const projectName = 'T8 Grounding Integrity';
+  await createProject(page, projectName);
+  await saveProject(page);
+  await expect.poll(() => [...cloud.projects.values()].some((item) => item.name === projectName)).toBe(true);
+
+  const projectId = await seedSceneGrounding(page, projectName);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'file', exact: true })).toBeVisible();
+  await saveProject(page);
+  await expect.poll(() => cloud.projects.get(projectId)?.scene?.props?.length).toBe(3);
+
+  await page.getByRole('button', { name: 'Scene', exact: true }).first().click();
+  const grounded = page.locator('[data-scene-prop-id="t8-grounded-prop"]').first();
+  const rotated = page.locator('[data-scene-prop-id="t8-rotated-grounded-prop"]').first();
+  const unglued = page.locator('[data-scene-prop-id="t8-unglued-prop"]').first();
+
+  await expect(grounded).toHaveAttribute('data-grounded', 'true');
+  await expect(grounded).toHaveAttribute('transform', /translate\(0, 100\)/);
+  await expect(rotated).toHaveAttribute('data-grounded', 'true');
+  await expect(rotated).toHaveAttribute('transform', /translate\(200, 150\) rotate\(90\)/);
+  await expect(unglued).toHaveAttribute('data-grounded', 'false');
+  await expect(unglued).toHaveAttribute('transform', /translate\(100, 15\)/);
 });
